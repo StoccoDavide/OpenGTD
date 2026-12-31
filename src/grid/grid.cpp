@@ -222,7 +222,7 @@ void GridChangeOwner(Owner old_owner, Owner new_owner)
  */
 static Fix GridSpanRating()
 {
-	return FixFromInt(200);
+	return FixFromInt(200) / _grid_test_rating_divisor;
 }
 
 /**

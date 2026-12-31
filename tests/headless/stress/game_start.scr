@@ -1,0 +1,4 @@
+gtd_company
+gtd_stressbuild
+gtd_rating_divisor 8
+schedule on-next-calendar-month scripts/monthly.scr

@@ -348,8 +348,13 @@ static void GridRebuildTopology()
  */
 Fix GridTownPeakDemand(const Town *town)
 {
-	return FixFromRatio(town->cache.population, 100);
+	return FixFromRatio(static_cast<int64_t>(town->cache.population) * _grid_test_demand_scale, 100);
 }
+
+/** Test-only demand multiplier set by the 'gtd_demand_scale' console command (not saved, not for multiplayer). */
+uint _grid_test_demand_scale = 1;
+/** Test-only line rating divisor set by the 'gtd_rating_divisor' console command (not saved, not for multiplayer). */
+uint _grid_test_rating_divisor = 1;
 
 /**
  * Demand of an industry load.
@@ -501,7 +506,7 @@ static std::vector<GridFlowBranch> GridMakeFlowBranches()
 		fb.to = br.bus_b;
 		fb.susceptance = GRID_SUSCEPTANCE_PER_TILE / std::max<uint32_t>(1, br.length);
 		fb.phase_shift = FixFromRatio(br.phase_shift, 1000);
-		fb.rating = GRID_SPAN_RATING;
+		fb.rating = GRID_SPAN_RATING / _grid_test_rating_divisor;
 		fb.in_service = true;
 		for (auto [id, forward] : br.spans) {
 			if (!GridSpan::Get(id)->IsInService()) fb.in_service = false;
@@ -633,7 +638,7 @@ static void GridRunDynamics(uint hour, const std::vector<GridFlowBranch> &pre_br
 					GridDynMachine m;
 					m.bus = lb;
 					m.M = GridPlantInertia(p->GetCapacity());
-					m.D = p->GetCapacity() / 314;
+					m.D = p->GetCapacity() * 2 / 314; // damper windings: 2 per unit
 					m.Pm0 = out;
 					m.Pref = out;
 					m.Pmax = p->GetCapacity();
@@ -678,6 +683,12 @@ static void GridRunDynamics(uint hour, const std::vector<GridFlowBranch> &pre_br
 		cfg.load_damping = total_load * 3 / 628;
 		GridDynResult res = GridSimulateDynamics(static_cast<int>(island.size()), dbr, machines, load_before, load_after, cfg);
 		_grid_stats.dynamic_runs++;
+		if (res.unstable) {
+			Fix max_w = 0;
+			for (Fix w : res.max_abs_w) max_w = std::max(max_w, w);
+			Debug(Facility::Grid, Severity::Debug1, "unstable island: buses={} machines={} branches={} fault={} nadir={} zenith={} damping={} max_w={} steps={}",
+				island.size(), machines.size(), dbr.size(), fault, FixToInt(res.nadir * 1000), FixToInt(res.zenith * 1000), FixToInt(res.damping_ratio_estimate * 1000), FixToInt(max_w * 1000), res.steps_done);
+		}
 
 		/* Consequences on the served load of this hour. */
 		bool ufls = res.nadir < GRID_UFLS_HZ;

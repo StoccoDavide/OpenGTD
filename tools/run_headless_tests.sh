@@ -43,6 +43,14 @@ printf 'gtd_report\n' > "$S/report.scr"
 L=$(run load_tutorial 30 1 "$S/report.scr" -g "$ROOT/scenario/opengtd_tutorial.sav"); check "tutorial scenario loads" "scenario=1 step=0" "$L"
 L=$(run load_weak 30 1 "$S/report.scr" -g "$ROOT/scenario/opengtd_weak_region.sav"); check "weak scenario loads" "scenario=2" "$L"
 
+# Meshed grid built by the planner, with test-only reduced ratings: overload trips and cascades.
+L=$(run stress 12000 4242 tests/headless/stress -g); check "overload trips in game" "trips=[1-9]" "$L"
+check "cascades in game" "cascade_rounds=[1-9]" "$L"
+grep GTD_HASH "$L" | sed 's/.*GTD_HASH/GTD_HASH/' > run/tests/stress1.hashes
+L=$(run stress_again 12000 4242 tests/headless/stress -g)
+grep GTD_HASH "$L" | sed 's/.*GTD_HASH/GTD_HASH/' > run/tests/stress2.hashes
+if [ -s run/tests/stress1.hashes ] && cmp -s run/tests/stress1.hashes run/tests/stress2.hashes; then echo "PASS stress grid deterministic"; else echo "FAIL stress grid deterministic"; FAIL=1; fi
+
 # Determinism and resume.
 if tools/test_determinism.sh 4242 12000 > run/tests/determinism.log 2>&1; then echo "PASS determinism and resume"; else echo "FAIL determinism and resume"; cat run/tests/determinism.log; FAIL=1; fi
 

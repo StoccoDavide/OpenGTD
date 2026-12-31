@@ -30,8 +30,7 @@ static constexpr Fix PEAK_HYSTERESIS = 16; ///< Reversal (rad/s, raw units) need
 static constexpr Fix PEAK_FLOOR = 64; ///< Peak to peak amplitude (rad/s, raw units) below which oscillations are ignored.
 static constexpr Fix PIVOT_EPSILON = FIX_ONE / 1024; ///< Smallest usable pivot (MW per rad) of the network factorisation.
 static constexpr int DAMPING_PEAKS = 8; ///< Maximum number of peak to peak amplitudes used for the damping estimate.
-static constexpr int GROWTH_PERIODS = 3; ///< Consecutive full periods of growth that mark an oscillation as unstable.
-static constexpr Fix GROWTH_FACTOR = FIX_ONE + FIX_ONE / 20; ///< Amplitude growth per period that counts as growing.
+static constexpr int GROWTH_PERIODS = 3; ///< Minimum number of periods (times four half cycles) needed before growth is judged.
 
 /**
  * Multiply two fixed point numbers, rounding to nearest.
@@ -373,25 +372,22 @@ bool EstimateDamping(const std::vector<Fix> &pp, Fix &zeta)
 }
 
 /**
- * Detect a growing oscillation: amplitude grows over several consecutive periods.
+ * Detect a growing oscillation: the envelope at the end of the run is more than twice the envelope after the first transient.
  * @param pp Peak to peak amplitudes of successive half cycles.
  * @return True if the oscillation grows.
  */
 bool IsGrowing(const std::vector<Fix> &pp)
 {
-	const size_t span = 2 * GROWTH_PERIODS;
-	for (size_t k = span; k < pp.size(); k++) {
-		if (pp[k - span] < PEAK_FLOOR) continue;
-		bool growing = true;
-		for (size_t j = k - span; j < k; j += 2) {
-			if (pp[j + 2] <= MulR(pp[j], GROWTH_FACTOR)) {
-				growing = false;
-				break;
-			}
-		}
-		if (growing) return true;
-	}
-	return false;
+	/* Compare the oscillation envelope late in the run with the envelope after the first transient.
+	 * Two modes beating against each other make the amplitude rise and fall for a few periods;
+	 * a real instability keeps growing, so require the late amplitude to be clearly larger. */
+	const size_t n = pp.size();
+	if (n < 4 * GROWTH_PERIODS) return false;
+	Fix early = 0, late = 0;
+	for (size_t k = n / 4; k < n / 2; k++) early = std::max(early, pp[k]);
+	for (size_t k = 3 * n / 4; k < n; k++) late = std::max(late, pp[k]);
+	if (late < PEAK_FLOOR) return false;
+	return late > 2 * early;
 }
 
 } // namespace

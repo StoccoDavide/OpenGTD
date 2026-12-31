@@ -55,6 +55,8 @@ struct Industry;
 struct Town;
 
 /* grid_sim.cpp */
+extern uint _grid_test_demand_scale;
+extern uint _grid_test_rating_divisor;
 void GridSimInitialize();
 void GridSimMarkTopologyDirty();
 void GridRunHour(uint hour);

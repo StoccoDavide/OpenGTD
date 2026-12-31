@@ -31,6 +31,8 @@
 #include "grid_cmd.h"
 #include "grid_console.h"
 #include "grid_sim.h"
+#include "grid_planner.h"
+#include "grid_planner_cmd.h"
 #include "../industry.h"
 
 #include "../safeguards.h"
@@ -370,6 +372,80 @@ static bool ConGridTileInfo(std::span<std::string_view> argv)
 }
 
 /** @copydoc IConsoleCmdProc */
+static bool ConGridRatingDivisor(std::span<std::string_view> argv)
+{
+	if (argv.size() != 2) {
+		IConsolePrint(CC_HELP, "Test only: divide all line ratings. Not saved and not multiplayer safe. Usage: 'gtd_rating_divisor <divisor>'.");
+		return true;
+	}
+	auto v = ParseInteger(argv[1]);
+	if (!v.has_value() || *v < 1 || *v > 1000) return false;
+	_grid_test_rating_divisor = static_cast<uint>(*v);
+	GridConsoleReport(fmt::format("GTD_RATING_DIVISOR {}", *v));
+	return true;
+}
+
+/** @copydoc IConsoleCmdProc */
+static bool ConGridDemandScale(std::span<std::string_view> argv)
+{
+	if (argv.size() != 2) {
+		IConsolePrint(CC_HELP, "Test only: multiply all town demand. Not saved and not multiplayer safe. Usage: 'gtd_demand_scale <factor>'.");
+		return true;
+	}
+	auto v = ParseInteger(argv[1]);
+	if (!v.has_value() || *v < 1 || *v > 1000) return false;
+	_grid_test_demand_scale = static_cast<uint>(*v);
+	GridConsoleReport(fmt::format("GTD_DEMAND_SCALE {}", *v));
+	return true;
+}
+
+/**
+ * Connect every town above a size with its nearest power station through the route planner, building a meshed grid.
+ * @return Number of routes built.
+ */
+static uint GridStressBuild()
+{
+	Company::Get(_local_company)->money = INT64_MAX / 4;
+	std::vector<TileIndex> station_subs;
+	for (const Industry *ind : Industry::Iterate()) {
+		if (!GridIsPowerStation(ind)) continue;
+		TileIndex s = GridConsoleBuildNear(TileAddXY(ind->location.tile, ind->location.w / 2, ind->location.h / 2), OBJECT_SUBSTATION, 6);
+		if (s != INVALID_TILE) station_subs.push_back(s);
+	}
+	uint built = 0;
+	std::vector<TileIndex> town_subs;
+	for (const Town *t : Town::Iterate()) {
+		if (t->cache.population < 200) continue;
+		TileIndex s = GridConsoleBuildNear(t->xy, OBJECT_SUBSTATION, 8);
+		if (s == INVALID_TILE) continue;
+		/* Two nearest power stations, so that the grid is meshed. */
+		std::vector<TileIndex> sorted = station_subs;
+		std::sort(sorted.begin(), sorted.end(), [&](TileIndex a, TileIndex b) { return DistanceMax(a, s) < DistanceMax(b, s); });
+		for (size_t i = 0; i < std::min<size_t>(2, sorted.size()); i++) {
+			if (Command<Commands::BuildPowerRoute>::Do({DoCommandFlag::Execute, DoCommandFlag::Auto}, sorted[i], s, GridRouteProfile::Balanced).Succeeded()) built++;
+		}
+		if (!town_subs.empty() && Command<Commands::BuildPowerRoute>::Do({DoCommandFlag::Execute, DoCommandFlag::Auto}, town_subs.back(), s, GridRouteProfile::Cheap).Succeeded()) built++;
+		town_subs.push_back(s);
+	}
+	return built;
+}
+
+/** @copydoc IConsoleCmdProc */
+static bool ConGridStressBuild(std::span<std::string_view> argv)
+{
+	if (argv.empty()) {
+		IConsolePrint(CC_HELP, "Build a meshed grid connecting towns and power stations with the route planner. Usage: 'gtd_stressbuild'.");
+		return true;
+	}
+	if (!Company::IsValidID(_local_company)) return false;
+	Backup<CompanyID> cur_company(_current_company, _local_company);
+	uint built = GridStressBuild();
+	cur_company.Restore();
+	GridConsoleReport(fmt::format("GTD_STRESSBUILD routes={} spans={}", built, GridSpan::GetNumItems()));
+	return true;
+}
+
+/** @copydoc IConsoleCmdProc */
 static bool ConGridSaveDated(std::span<std::string_view> argv)
 {
 	if (argv.empty()) {
@@ -391,6 +467,9 @@ void GridRegisterConsoleCommands()
 	IConsole::CmdRegister("gtd_save_dated", ConGridSaveDated);
 	IConsole::CmdRegister("gtd_governor", ConGridGovernor);
 	IConsole::CmdRegister("gtd_scenario", ConGridScenario);
+	IConsole::CmdRegister("gtd_demand_scale", ConGridDemandScale);
+	IConsole::CmdRegister("gtd_rating_divisor", ConGridRatingDivisor);
+	IConsole::CmdRegister("gtd_stressbuild", ConGridStressBuild);
 	IConsole::CmdRegister("gtd_tileinfo", ConGridTileInfo);
 	IConsole::CmdRegister("gtd_tutorial_autoplay", ConGridTutorialAutoplay);
 	IConsole::CmdRegister("gtd_selftest", ConGridSelfTest);
