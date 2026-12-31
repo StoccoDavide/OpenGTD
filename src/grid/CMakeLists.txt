@@ -1,0 +1,13 @@
+add_files(
+    grid.cpp
+    grid.h
+    grid_base.h
+    grid_cmd.cpp
+    grid_cmd.h
+    grid_console.cpp
+    grid_console.h
+    grid_fixed.h
+    grid_gui.cpp
+    grid_gui.h
+    grid_type.h
+)

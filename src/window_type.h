@@ -743,6 +743,30 @@ enum class WindowClass : uint16_t {
 	 */
 	Help,
 
+	/**
+	 * OpenGTD power grid construction toolbar; %Window numbers:
+	 *   - 0 = #GridToolbarWidgets
+	 */
+	GridToolbar,
+
+	/**
+	 * OpenGTD power grid overview; %Window numbers:
+	 *   - 0 = #GridOverviewWidgets
+	 */
+	GridOverview,
+
+	/**
+	 * OpenGTD grid structure (substation or plant) details; %Window numbers:
+	 *   - #TileIndex = #GridStructureWidgets
+	 */
+	GridStructure,
+
+	/**
+	 * OpenGTD route planner; %Window numbers:
+	 *   - 0 = #GridPlannerWidgets
+	 */
+	GridPlanner,
+
 	Invalid = 0xFFFF, ///< Invalid window.
 };
 

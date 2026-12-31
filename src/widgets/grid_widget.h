@@ -1,0 +1,60 @@
+/*
+ * This file is part of OpenGTD, a fork of OpenTTD.
+ * OpenGTD is free software; you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, version 2.
+ * OpenGTD is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ * See the GNU General Public License for more details. You should have received a copy of the GNU General Public License along with OpenGTD. If not, see <https://www.gnu.org/licenses/old-licenses/gpl-2.0>.
+ */
+
+/** @file grid_widget.h Types related to the power grid widgets. */
+
+#ifndef WIDGETS_GRID_WIDGET_H
+#define WIDGETS_GRID_WIDGET_H
+
+/** Widgets of the #GridToolbarWindow class. */
+enum GridToolbarWidgets : WidgetID {
+	WID_GRT_CAPTION, ///< Caption.
+	WID_GRT_PYLON, ///< Build pylon.
+	WID_GRT_SUBSTATION, ///< Build substation.
+	WID_GRT_LINE, ///< Build line spans (and pylons on empty land).
+	WID_GRT_REMOVE_LINE, ///< Remove a line span.
+	WID_GRT_WIND, ///< Build wind turbine.
+	WID_GRT_SOLAR, ///< Build solar farm.
+	WID_GRT_BATTERY, ///< Build battery.
+	WID_GRT_PLANNER, ///< Open the route planner.
+	WID_GRT_DEMOLISH, ///< Demolish.
+	WID_GRT_OVERLAY, ///< Cycle the grid overlay mode.
+	WID_GRT_OVERVIEW, ///< Open the grid overview.
+};
+
+/** Widgets of the #GridOverviewWindow class. */
+enum GridOverviewWidgets : WidgetID {
+	WID_GRO_CAPTION, ///< Caption.
+	WID_GRO_PANEL, ///< Main text panel.
+	WID_GRO_SCROLLBAR, ///< Scrollbar of the panel.
+};
+
+/** Widgets of the #GridStructureWindow class. */
+enum GridStructureWidgets : WidgetID {
+	WID_GRS_CAPTION, ///< Caption.
+	WID_GRS_PANEL, ///< Main text panel.
+	WID_GRS_GOV_GAIN_DOWN, ///< Decrease governor gain.
+	WID_GRS_GOV_GAIN_UP, ///< Increase governor gain.
+	WID_GRS_GOV_DELAY_DOWN, ///< Decrease governor delay.
+	WID_GRS_GOV_DELAY_UP, ///< Increase governor delay.
+	WID_GRS_PST_DOWN, ///< Decrease phase shift of the selected line.
+	WID_GRS_PST_UP, ///< Increase phase shift of the selected line.
+	WID_GRS_PST_LINE, ///< Select line for the phase shifter.
+	WID_GRS_RECLOSE, ///< Reclose tripped lines.
+	WID_GRS_LOCATION, ///< Centre view on the structure.
+};
+
+/** Widgets of the #GridPlannerWindow class. */
+enum GridPlannerWidgets : WidgetID {
+	WID_GRP_CAPTION, ///< Caption.
+	WID_GRP_PANEL, ///< Option list.
+	WID_GRP_CHEAP, ///< Build the cheap route.
+	WID_GRP_BALANCED, ///< Build the balanced route.
+	WID_GRP_ACCEPTED, ///< Build the accepted route.
+};
+
+#endif /* WIDGETS_GRID_WIDGET_H */

@@ -44,6 +44,8 @@
 #include "table/strings.h"
 #include "table/object_land.h"
 
+#include "grid/grid.h"
+
 #include "safeguards.h"
 
 ObjectPool _object_pool("Object");
@@ -363,6 +365,19 @@ CommandCost CmdBuildObject(DoCommandFlags flags, TileIndex tile, ObjectType type
 			/* This may never be constructed using this method. */
 			return CMD_ERROR;
 
+		case OBJECT_PYLON:
+		case OBJECT_SUBSTATION:
+		case OBJECT_WIND_TURBINE:
+		case OBJECT_SOLAR_FARM:
+		case OBJECT_BATTERY: {
+			/* OpenGTD power grid structures are not limited by the object build limit. */
+			build_object_size = 0;
+			CommandCost ret = GridCheckStructureBuild(tile, type);
+			if (ret.Failed()) return ret;
+			cost.AddCost(ret.GetCost());
+			break;
+		}
+
 		default: // i.e. NewGRF provided.
 			build_object_size = size_x * size_y;
 			break;
@@ -380,11 +395,17 @@ CommandCost CmdBuildObject(DoCommandFlags flags, TileIndex tile, ObjectType type
 		/* Make sure the HQ starts at the right size. */
 		if (type == OBJECT_HQ) UpdateCompanyHQ(tile, hq_score);
 
+		if (IsGridObjectType(type)) GridOnStructureBuilt(tile, type, GetTileOwner(tile));
+
 		/* Subtract the tile from the build limit. */
 		if (c != nullptr) c->build_object_limit -= build_object_size << 16;
 	}
 
-	cost.AddCost(spec->GetBuildCost() * build_object_size);
+	if (IsGridObjectType(type)) {
+		cost.AddCost(GridGetStructureBuildCost(type));
+	} else {
+		cost.AddCost(spec->GetBuildCost() * build_object_size);
+	}
 	return cost;
 }
 
@@ -515,6 +536,7 @@ static int GetSlopePixelZ_Object(TileIndex tile, uint x, uint y, [[maybe_unused]
  */
 static void ReallyClearObjectTile(Object *o)
 {
+	if (IsGridObjectType(o->type)) GridOnStructureRemoved(o->location.tile, o->type);
 	Object::DecTypeCount(o->type);
 	for (TileIndex tile_cur : o->location) {
 		DeleteNewGRFInspectWindow(GrfSpecFeature::Objects, tile_cur.base());
@@ -552,7 +574,7 @@ static CommandCost ClearTile_Object(TileIndex tile, DoCommandFlags flags)
 	ObjectType type = o->type;
 	const ObjectSpec *spec = ObjectSpec::Get(type);
 
-	CommandCost cost(ExpensesType::Construction, spec->GetClearCost() * ta.w * ta.h / 5);
+	CommandCost cost(ExpensesType::Construction, IsGridObjectType(type) ? GridGetStructureClearCost(type) : spec->GetClearCost() * ta.w * ta.h / 5);
 	if (spec->flags.Test(ObjectFlag::ClearIncome)) cost.MultiplyCost(-1); // They get an income!
 
 	/* Towns can't remove any objects. */
@@ -954,7 +976,7 @@ static void ChangeTileOwner_Object(TileIndex tile, Owner old_owner, Owner new_ow
 	bool do_clear = false;
 
 	ObjectType type = GetObjectType(tile);
-	if ((type == OBJECT_OWNED_LAND || type >= NEW_OBJECT_OFFSET) && new_owner != INVALID_OWNER) {
+	if ((type == OBJECT_OWNED_LAND || type >= NEW_OBJECT_OFFSET || IsGridObjectType(type)) && new_owner != INVALID_OWNER) {
 		SetTileOwner(tile, new_owner);
 		if (GetWaterClass(tile) == WaterClass::Canal) {
 			Company::Get(old_owner)->infrastructure.water--;

@@ -21,10 +21,31 @@ static const ObjectType OBJECT_STATUE       =   2;    ///< Statue in towns
 static const ObjectType OBJECT_OWNED_LAND   =   3;    ///< Owned land 'flag'
 static const ObjectType OBJECT_HQ           =   4;    ///< HeadQuarter of a player
 
-static const ObjectType NEW_OBJECT_OFFSET   =   5;    ///< Offset for new objects
+/* OpenGTD power grid structures. */
+static const ObjectType OBJECT_PYLON        =   5;    ///< High voltage pylon
+static const ObjectType OBJECT_SUBSTATION   =   6;    ///< Substation (grid bus)
+static const ObjectType OBJECT_WIND_TURBINE =   7;    ///< Wind turbine
+static const ObjectType OBJECT_SOLAR_FARM   =   8;    ///< Solar farm
+static const ObjectType OBJECT_BATTERY      =   9;    ///< Battery storage
+
+static const ObjectType OBJECT_GRID_FIRST   = OBJECT_PYLON;   ///< First power grid object type
+static const ObjectType OBJECT_GRID_LAST    = OBJECT_BATTERY; ///< Last power grid object type
+static const ObjectType OLD_NEW_OBJECT_OFFSET = 5;    ///< Offset for new objects in savegames before SaveLoadVersion::GridBase
+
+static const ObjectType NEW_OBJECT_OFFSET   =  10;    ///< Offset for new objects
 static const ObjectType NUM_OBJECTS         = 64000;  ///< Number of supported objects overall
 static const ObjectType NUM_OBJECTS_PER_GRF = NUM_OBJECTS; ///< Number of supported objects per NewGRF
 static const ObjectType INVALID_OBJECT_TYPE = 0xFFFF; ///< An invalid object
+
+/**
+ * Check whether an object type is an OpenGTD power grid structure.
+ * @param type The object type.
+ * @return True for pylons, substations and power plants built as objects.
+ */
+inline bool IsGridObjectType(ObjectType type)
+{
+	return type >= OBJECT_GRID_FIRST && type <= OBJECT_GRID_LAST;
+}
 
 /** Unique identifier for an object. */
 using ObjectID = PoolID<uint32_t, struct ObjectIDTag, 0xFF0000, 0xFFFFFFFF>;

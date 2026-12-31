@@ -1,0 +1,287 @@
+/*
+ * This file is part of OpenGTD, a fork of OpenTTD.
+ * OpenGTD is free software; you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, version 2.
+ * OpenGTD is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ * See the GNU General Public License for more details. You should have received a copy of the GNU General Public License along with OpenGTD. If not, see <https://www.gnu.org/licenses/old-licenses/gpl-2.0>.
+ */
+
+/** @file grid.cpp Power grid structures and line spans management. */
+
+#include "../stdafx.h"
+#include "../core/pool_func.hpp"
+#include "../map_func.h"
+#include "../object_map.h"
+#include "../object_base.h"
+#include "../economy_func.h"
+#include "../viewport_func.h"
+#include "../window_func.h"
+#include "../command_func.h"
+#include "../debug.h"
+#include "../strings_func.h"
+#include "../tile_map.h"
+#include "../table/strings.h"
+#include "grid.h"
+#include "grid_base.h"
+
+#include "../safeguards.h"
+
+GridSpanPool _grid_span_pool("GridSpan");
+INSTANTIATE_POOL_METHODS(GridSpan)
+
+/**
+ * Distance metric used for span lengths: the larger of the axis distances.
+ * @param a First tile.
+ * @param b Second tile.
+ * @return Length in tiles.
+ */
+uint GetGridSpanDistance(TileIndex a, TileIndex b)
+{
+	return DistanceMax(a, b);
+}
+
+/**
+ * Length of a span in tiles.
+ * @return Length, at least 1.
+ */
+uint GridSpan::GetLength() const
+{
+	return std::max(1u, GetGridSpanDistance(this->tile_a, this->tile_b));
+}
+
+/**
+ * Build cost of a grid structure.
+ * @param type Object type of the structure.
+ * @return Cost.
+ */
+Money GridGetStructureBuildCost(ObjectType type)
+{
+	switch (type) {
+		case OBJECT_PYLON:        return GetPrice(Price::BuildObject, 100, nullptr);
+		case OBJECT_SUBSTATION:   return GetPrice(Price::BuildObject, 2000, nullptr);
+		case OBJECT_WIND_TURBINE: return GetPrice(Price::BuildObject, 3000, nullptr);
+		case OBJECT_SOLAR_FARM:   return GetPrice(Price::BuildObject, 2500, nullptr);
+		case OBJECT_BATTERY:      return GetPrice(Price::BuildObject, 4000, nullptr);
+		default: NOT_REACHED();
+	}
+}
+
+/**
+ * Demolition cost of a grid structure.
+ * @param type Object type of the structure.
+ * @return Cost.
+ */
+Money GridGetStructureClearCost(ObjectType type)
+{
+	return GridGetStructureBuildCost(type) / 10;
+}
+
+/**
+ * Build cost of a line span.
+ * @param length Length in tiles.
+ * @return Cost.
+ */
+Money GridGetLineBuildCost(uint length)
+{
+	return GetPrice(Price::BuildObject, 25, nullptr) * length;
+}
+
+/**
+ * Get the grid structure type on a tile.
+ * @param tile Tile to look at.
+ * @return The object type, or #INVALID_OBJECT_TYPE when there is no grid structure.
+ */
+ObjectType GetGridStructureType(TileIndex tile)
+{
+	if (!IsValidTile(tile) || !IsTileType(tile, TileType::Object)) return INVALID_OBJECT_TYPE;
+	ObjectType type = GetObjectType(tile);
+	return IsGridObjectType(type) ? type : INVALID_OBJECT_TYPE;
+}
+
+/**
+ * Whether a tile holds a structure that lines can end at (pylon or substation).
+ * @param tile Tile to look at.
+ * @return True for pylons and substations.
+ */
+bool IsGridLineEndpoint(TileIndex tile)
+{
+	ObjectType type = GetGridStructureType(tile);
+	return type == OBJECT_PYLON || type == OBJECT_SUBSTATION;
+}
+
+/**
+ * Get all spans ending at a tile.
+ * @param tile Structure tile.
+ * @return The spans, in pool order.
+ */
+std::vector<GridSpan *> GetGridSpansAt(TileIndex tile)
+{
+	std::vector<GridSpan *> result;
+	for (GridSpan *s : GridSpan::Iterate()) {
+		if (s->Touches(tile)) result.push_back(s);
+	}
+	return result;
+}
+
+/**
+ * Find the span between two structures.
+ * @param a One end.
+ * @param b Other end.
+ * @return The span or nullptr.
+ */
+GridSpan *FindGridSpan(TileIndex a, TileIndex b)
+{
+	for (GridSpan *s : GridSpan::Iterate()) {
+		if ((s->tile_a == a && s->tile_b == b) || (s->tile_a == b && s->tile_b == a)) return s;
+	}
+	return nullptr;
+}
+
+/**
+ * Check whether a grid structure may be built.
+ * @param tile Tile of the structure.
+ * @param type Object type.
+ * @return Success or an error.
+ */
+CommandCost GridCheckStructureBuild([[maybe_unused]] TileIndex tile, [[maybe_unused]] ObjectType type)
+{
+	return CommandCost();
+}
+
+/**
+ * Called after a grid structure has been built.
+ * @param tile Tile of the structure.
+ * @param type Object type.
+ * @param owner Owner of the structure.
+ */
+void GridOnStructureBuilt([[maybe_unused]] TileIndex tile, [[maybe_unused]] ObjectType type, [[maybe_unused]] Owner owner)
+{
+	GridMarkTopologyDirty();
+}
+
+/**
+ * Called when a grid structure is removed (demolished, flooded or bankrupt owner).
+ * Removes all spans ending at the structure.
+ * @param tile Tile of the structure.
+ * @param type Object type.
+ */
+void GridOnStructureRemoved(TileIndex tile, [[maybe_unused]] ObjectType type)
+{
+	for (GridSpan *s : GetGridSpansAt(tile)) delete s;
+	GridMarkTopologyDirty();
+	MarkWholeScreenDirty();
+}
+
+/**
+ * Transfer or remove grid ownership when a company is merged or goes bankrupt.
+ * Structures themselves are handled by the object tile owner change.
+ * @param old_owner Previous owner.
+ * @param new_owner New owner, or #INVALID_OWNER to remove.
+ */
+void GridChangeOwner(Owner old_owner, Owner new_owner)
+{
+	for (GridSpan *s : GridSpan::Iterate()) {
+		if (s->owner != old_owner) continue;
+		if (new_owner == INVALID_OWNER) {
+			delete s;
+		} else {
+			s->owner = new_owner;
+		}
+	}
+	GridMarkTopologyDirty();
+}
+
+/**
+ * Thermal rating of a span.
+ * @return Rating in MW.
+ */
+static Fix GridSpanRating()
+{
+	return FixFromInt(200);
+}
+
+/**
+ * Loading of a span in percent of its rating.
+ * @param s Span.
+ * @return Loading in percent.
+ */
+int GridGetSpanLoadingPercent(const GridSpan *s)
+{
+	return static_cast<int>(FixToInt(FixDiv(FixAbs(s->flow), GridSpanRating()) * 100));
+}
+
+/**
+ * Build the text lines of the grid overview for a company.
+ * @param company Company to describe.
+ * @param lines Output lines.
+ */
+void GridBuildOverviewLines(CompanyID company, std::vector<std::string> &lines)
+{
+	uint counts[OBJECT_GRID_LAST - OBJECT_GRID_FIRST + 1] = {};
+	for (const Object *o : Object::Iterate()) {
+		if (!IsGridObjectType(o->type) || GetTileOwner(o->location.tile) != company) continue;
+		counts[o->type - OBJECT_GRID_FIRST]++;
+	}
+	uint spans = 0, length = 0, tripped = 0;
+	for (const GridSpan *s : GridSpan::Iterate()) {
+		if (s->owner != company) continue;
+		spans++;
+		length += s->GetLength();
+		if (!s->IsInService()) tripped++;
+	}
+	lines.push_back(GetString(STR_GRID_OVERVIEW_STRUCTURES, counts[OBJECT_SUBSTATION - OBJECT_GRID_FIRST], counts[OBJECT_PYLON - OBJECT_GRID_FIRST]));
+	lines.push_back(GetString(STR_GRID_OVERVIEW_LINES, spans, length, tripped));
+	lines.push_back(GetString(STR_GRID_OVERVIEW_PLANTS, counts[OBJECT_WIND_TURBINE - OBJECT_GRID_FIRST], counts[OBJECT_SOLAR_FARM - OBJECT_GRID_FIRST], counts[OBJECT_BATTERY - OBJECT_GRID_FIRST]));
+}
+
+static bool _grid_topology_dirty = true; ///< The electrical topology must be rebuilt (not saved; derived data).
+
+/** Mark the electrical topology as changed. */
+void GridMarkTopologyDirty()
+{
+	_grid_topology_dirty = true;
+}
+
+/** Reset all grid state for a new game. Pools are cleaned by the pool system. */
+void InitializeGrid()
+{
+	_grid_topology_dirty = true;
+}
+
+/**
+ * Mix a value into a running FNV-1a hash.
+ * @param h Hash state.
+ * @param v Value.
+ */
+static void HashMix(uint64_t &h, uint64_t v)
+{
+	for (int i = 0; i < 8; i++) {
+		h ^= (v >> (i * 8)) & 0xFF;
+		h *= 0x100000001B3ULL;
+	}
+}
+
+/**
+ * Hash of all persistent grid state, used by tests for determinism and save/load checks.
+ * @return The hash.
+ */
+uint64_t GridStateHash()
+{
+	uint64_t h = 0xCBF29CE484222325ULL;
+	for (const GridSpan *s : GridSpan::Iterate()) {
+		HashMix(h, s->index.base());
+		HashMix(h, s->tile_a.base());
+		HashMix(h, s->tile_b.base());
+		HashMix(h, s->owner.base());
+		HashMix(h, s->flags.base());
+		HashMix(h, s->reclose_hours);
+		HashMix(h, static_cast<uint64_t>(s->phase_shift));
+		HashMix(h, static_cast<uint64_t>(s->temperature));
+		HashMix(h, static_cast<uint64_t>(s->flow));
+	}
+	for (const Object *o : Object::Iterate()) {
+		if (!IsGridObjectType(o->type)) continue;
+		HashMix(h, o->location.tile.base());
+		HashMix(h, o->type);
+	}
+	return h;
+}

@@ -75,6 +75,8 @@
 
 #include "dropdown_common_type.h"
 
+#include "grid/grid_gui.h"
+
 #include "safeguards.h"
 
 
@@ -1003,6 +1005,8 @@ static CallBackFunction ToolbarForestClick(Window *w)
 	if (ObjectClass::GetUIClassCount() != 0) {
 		list.push_back(MakeDropDownListIconItem(SPR_IMG_TRANSMITTER, PAL_NONE, STR_LANDSCAPING_MENU_PLACE_OBJECT, 3));
 	}
+	list.push_back(MakeDropDownListIconItem(SPR_IMG_TRANSMITTER, PAL_NONE, STR_LANDSCAPING_MENU_POWER_GRID, 4));
+	list.push_back(MakeDropDownListIconItem(SPR_IMG_TRANSMITTER, PAL_NONE, STR_LANDSCAPING_MENU_POWER_GRID_OVERVIEW, 5));
 	ShowDropDownList(w, std::move(list), 0, WID_TN_LANDSCAPE, 100, GetToolbarDropDownOptions());
 	return CallBackFunction::None;
 }
@@ -1020,6 +1024,8 @@ static CallBackFunction MenuClickForest(int index)
 		case 1: ShowBuildTreesToolbar(); break;
 		case 2: return SelectSignTool();
 		case 3: ShowBuildObjectPicker(); break;
+		case 4: ShowGridToolbar(); break;
+		case 5: ShowGridOverviewWindow(); break;
 	}
 	return CallBackFunction::None;
 }

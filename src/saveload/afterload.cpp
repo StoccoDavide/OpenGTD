@@ -3040,6 +3040,13 @@ bool AfterLoadGame()
 		}
 	}
 
+	if (IsSavegameVersionBefore(SaveLoadVersion::GridBase)) {
+		/* OpenGTD inserted its power grid object types before NEW_OBJECT_OFFSET. */
+		for (Object *o : Object::Iterate()) {
+			if (o->type >= OLD_NEW_OBJECT_OFFSET && o->type != INVALID_OBJECT_TYPE) o->type += NEW_OBJECT_OFFSET - OLD_NEW_OBJECT_OFFSET;
+		}
+	}
+
 	/* Beyond this point, tile types which can be accessed by vehicles must be in a valid state. */
 
 	/* Update all vehicles: Phase 2 */

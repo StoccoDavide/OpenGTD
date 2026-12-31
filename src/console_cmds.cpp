@@ -53,6 +53,8 @@
 
 #include "table/strings.h"
 
+#include "grid/grid_console.h"
+
 #include "safeguards.h"
 
 /* scriptfile handling */
@@ -2977,6 +2979,7 @@ void IConsoleStdLibRegister()
 	IConsole::CmdRegister("restart",                 ConRestart);
 	IConsole::CmdRegister("reload",                  ConReload);
 	IConsole::CmdRegister("getseed",                 ConGetSeed);
+	GridRegisterConsoleCommands();
 	IConsole::CmdRegister("getdate",                 ConGetDate);
 	IConsole::CmdRegister("getsysdate",              ConGetSysDate);
 	IConsole::CmdRegister("quit",                    ConExit);

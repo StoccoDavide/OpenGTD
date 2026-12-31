@@ -63,6 +63,8 @@
 #include "table/strings.h"
 #include "table/pricebase.h"
 
+#include "grid/grid.h"
+
 #include "safeguards.h"
 
 
@@ -482,6 +484,9 @@ void ChangeOwnershipOfCompanyItems(Owner old_owner, Owner new_owner)
 		for (const auto tile : Map::Iterate()) {
 			ChangeTileOwner(tile, old_owner, new_owner);
 		}
+
+		/* OpenGTD: power line spans and plants follow their structures. */
+		GridChangeOwner(old_owner, new_owner);
 
 		if (new_owner != INVALID_OWNER) {
 			/* Update all signals because there can be new segment that was owned by two companies

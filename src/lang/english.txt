@@ -6071,3 +6071,52 @@ STR_BADGE_CONFIG_FILTERS                                        :{WHITE}Badge Fi
 STR_BADGE_CONFIG_PREVIEW                                        :Preview Image
 STR_BADGE_CONFIG_NAME                                           :Name
 STR_BADGE_FILTER_ANY_LABEL                                      :Any {STRING}
+
+# OpenGTD power grid strings
+STR_LAI_OBJECT_DESCRIPTION_PYLON                                :High voltage pylon
+STR_LAI_OBJECT_DESCRIPTION_SUBSTATION                           :Substation
+STR_LAI_OBJECT_DESCRIPTION_WIND_TURBINE                         :Wind turbine
+STR_LAI_OBJECT_DESCRIPTION_SOLAR_FARM                           :Solar farm
+STR_LAI_OBJECT_DESCRIPTION_BATTERY                              :Battery storage
+
+STR_LANDSCAPING_MENU_POWER_GRID                                 :Power grid construction
+STR_LANDSCAPING_MENU_POWER_GRID_OVERVIEW                        :Power grid overview
+
+STR_GRID_TOOLBAR_CAPTION                                        :{WHITE}Power Grid
+STR_GRID_TOOLBAR_PYLON                                          :Pylon
+STR_GRID_TOOLBAR_PYLON_TOOLTIP                                  :{BLACK}Build a high voltage pylon
+STR_GRID_TOOLBAR_SUBSTATION                                     :Substation
+STR_GRID_TOOLBAR_SUBSTATION_TOOLTIP                             :{BLACK}Build a substation. Substations connect power stations, wind, solar and batteries within {NUM} tiles, and supply towns within {NUM} tiles of their centre
+STR_GRID_TOOLBAR_LINE                                           :Line
+STR_GRID_TOOLBAR_LINE_TOOLTIP                                   :{BLACK}Build power lines: click a pylon or substation, then click further pylons or substations. Clicking empty land builds a pylon and connects it
+STR_GRID_TOOLBAR_REMOVE_LINE                                    :Cut
+STR_GRID_TOOLBAR_REMOVE_LINE_TOOLTIP                            :{BLACK}Remove a power line: click both ends of the span
+STR_GRID_TOOLBAR_WIND                                           :Wind
+STR_GRID_TOOLBAR_WIND_TOOLTIP                                   :{BLACK}Build a wind turbine
+STR_GRID_TOOLBAR_SOLAR                                          :Solar
+STR_GRID_TOOLBAR_SOLAR_TOOLTIP                                  :{BLACK}Build a solar farm
+STR_GRID_TOOLBAR_BATTERY                                        :Battery
+STR_GRID_TOOLBAR_BATTERY_TOOLTIP                                :{BLACK}Build a battery storage
+STR_GRID_TOOLBAR_PLANNER                                        :Planner
+STR_GRID_TOOLBAR_PLANNER_TOOLTIP                                :{BLACK}Open the route planner to connect two substations
+STR_GRID_TOOLBAR_OVERLAY_TOOLTIP                                :{BLACK}Change what the grid overlay shows: hidden, wires, line loading or stability
+STR_GRID_TOOLBAR_OVERLAY_OFF                                    :Hidden
+STR_GRID_TOOLBAR_OVERLAY_WIRES                                  :Wires
+STR_GRID_TOOLBAR_OVERLAY_LOADING                                :Loading
+STR_GRID_TOOLBAR_OVERLAY_STABILITY                              :Stability
+STR_GRID_TOOLBAR_OVERVIEW                                       :Overview
+STR_GRID_TOOLBAR_OVERVIEW_TOOLTIP                               :{BLACK}Show the overview of your power grid
+
+STR_GRID_OVERVIEW_CAPTION                                       :{WHITE}Power Grid Overview
+STR_GRID_OVERVIEW_STRUCTURES                                    :Substations: {NUM}   Pylons: {NUM}
+STR_GRID_OVERVIEW_LINES                                         :Line spans: {NUM} (total {NUM} tiles), tripped: {NUM}
+STR_GRID_OVERVIEW_PLANTS                                        :Wind turbines: {NUM}   Solar farms: {NUM}   Batteries: {NUM}
+
+STR_ERROR_GRID_CAN_T_BUILD_HERE                                 :{WHITE}Can't build power grid structure here...
+STR_ERROR_GRID_CAN_T_BUILD_LINE                                 :{WHITE}Can't build power line...
+STR_ERROR_GRID_CAN_T_REMOVE_LINE                                :{WHITE}Can't remove power line...
+STR_ERROR_GRID_LINE_NEEDS_PYLON                                 :{WHITE}... lines must end at a pylon or substation
+STR_ERROR_GRID_LINE_SAME_END                                    :{WHITE}... both ends are the same structure
+STR_ERROR_GRID_LINE_TOO_LONG                                    :{WHITE}... span too long (maximum 10 tiles)
+STR_ERROR_GRID_TOO_MANY_LINES                                   :{WHITE}... too many lines at this structure
+STR_ERROR_GRID_NO_LINE_HERE                                     :{WHITE}... there is no line between these structures

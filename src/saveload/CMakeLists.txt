@@ -16,6 +16,7 @@ add_files(
     game_sl.cpp
     gamelog_sl.cpp
     goal_sl.cpp
+    grid_sl.cpp
     group_sl.cpp
     industry_sl.cpp
     labelmaps_sl.cpp

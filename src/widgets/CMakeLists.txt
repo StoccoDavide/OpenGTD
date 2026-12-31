@@ -20,6 +20,7 @@ add_files(
     genworld_widget.h
     goal_widget.h
     graph_widget.h
+    grid_widget.h
     group_widget.h
     help_widget.h
     highscore_widget.h

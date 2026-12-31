@@ -69,6 +69,21 @@ struct OBJSChunkHandler : ChunkHandler {
 
 struct OBIDChunkHandler : NewGRFMappingChunkHandler {
 	OBIDChunkHandler() : NewGRFMappingChunkHandler("OBID", _object_mngr) {}
+
+	void Load() const override
+	{
+		this->NewGRFMappingChunkHandler::Load();
+
+		/* OpenGTD inserted its power grid object types before NEW_OBJECT_OFFSET; move the NewGRF ids up. */
+		if (IsSavegameVersionBefore(SaveLoadVersion::GridBase)) {
+			const uint shift = NEW_OBJECT_OFFSET - OLD_NEW_OBJECT_OFFSET;
+			auto &mappings = _object_mngr.mappings;
+			for (size_t i = mappings.size(); i-- > OLD_NEW_OBJECT_OFFSET;) {
+				if (i + shift < mappings.size()) mappings[i + shift] = mappings[i];
+				mappings[i] = {};
+			}
+		}
+	}
 };
 
 static const OBIDChunkHandler OBID;

@@ -100,6 +100,8 @@
 #include "table/strings.h"
 #include "table/string_colours.h"
 
+#include "grid/grid_gui.h"
+
 #include "safeguards.h"
 
 Point _tile_fract_coords;
@@ -1863,6 +1865,11 @@ void ViewportDoDraw(const Viewport &vp, int left, int top, int right, int bottom
 		dp.top = y;
 		vp.overlay->Draw(&dp);
 	}
+
+	/* OpenGTD: power lines and procedurally drawn grid structures. */
+	dp.left = x;
+	dp.top = y;
+	DrawGridViewportOverlay(vp, &dp);
 
 	if (!_vd.string_sprites_to_draw.empty()) {
 		/* translate to world coordinates */

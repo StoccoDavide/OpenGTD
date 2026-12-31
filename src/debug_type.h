@@ -41,6 +41,7 @@ enum class Facility : uint8_t {
 	Desync, ///< Desync message facility.
 	Console, ///< Console message facility.
 	Random, ///< Random message facility.
+	Grid, ///< Power grid simulation (OpenGTD) message facility.
 	End, ///< End marker.
 };
 

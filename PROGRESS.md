@@ -18,3 +18,10 @@ Resume notes for another session. Newest entries at the bottom.
     cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo && ninja -C build
     (cd build && ctest)
     Headless: cd run && ../build/openttd -c openttd.cfg -v null:ticks=N -s null -m null -g -G SEED
+
+## Step 2 (done)
+- Grid structures are objects (types 5-9), spans in `GridSpan` pool, chunk `GSPN`, version `GridBase` (369).
+- Toolbar: Landscaping dropdown -> "Power grid construction". Line tool chains pylons.
+- Console: `gtd_company` (create company in headless runs), `gtd_selftest`, `gtd_hash`.
+- Test: `tools/headless_run.sh NAME TICKS SEED script.scr -g [save]`; selftest PASS, hash identical after save/load.
+- Headless screenshots are not possible (null driver forces null blitter; an attempt hung) -> visual check not done.

@@ -27,11 +27,33 @@ static const DrawTileSeqStruct _object_owned_land_seq[] = {
 	{   8,  8,  0,  1,  1,  6, {SPR_BOUGHT_LAND    | (1 << PALETTE_MODIFIER_COLOUR), PAL_NONE}},
 };
 
+/* OpenGTD: high voltage pylon, reusing the lattice transmitter tower of the base set. */
+static const DrawTileSeqStruct _object_pylon_seq[] = {
+	{   7,  7,  0,  2,  2, 70, {SPR_TRANSMITTER, PAL_NONE}},
+};
+
+/* OpenGTD: substation, reusing the transformer tile of the power station industry. */
+static const DrawTileSeqStruct _object_substation_seq[] = {
+	{   0,  0,  0, 16, 16, 20, {SPR_IT_POWER_PLANT_TRANSFORMERS, PAL_NONE}},
+};
+
+/* OpenGTD: wind turbines, solar farms and batteries only draw their ground here; the structure
+ * itself is drawn procedurally by the grid viewport overlay (no base set sprite exists). */
+static const DrawTileSeqStruct _object_grid_ground_only_seq[] = {
+	{   8,  8,  0,  1,  1,  6, {SPR_BOUGHT_LAND | (1 << PALETTE_MODIFIER_COLOUR), PAL_NONE}},
+};
+
 extern const DrawTileSpriteSpan _objects[] = {
 	{ { SPR_FLAT_2_THIRD_GRASS_TILE, PAL_NONE }, _object_transmitter_seq },
 	{ { SPR_FLAT_2_THIRD_GRASS_TILE, PAL_NONE }, _object_lighthouse_seq  },
 	{ { SPR_CONCRETE_GROUND,         PAL_NONE }, _object_statue_seq      },
 	{ { SPR_FLAT_BARE_LAND,          PAL_NONE }, _object_owned_land_seq  },
+	{ {}, {} }, // OBJECT_HQ is drawn from _object_hq
+	{ { SPR_FLAT_2_THIRD_GRASS_TILE, PAL_NONE }, _object_pylon_seq },
+	{ { SPR_CONCRETE_GROUND,         PAL_NONE }, _object_substation_seq },
+	{ { SPR_FLAT_GRASS_TILE,         PAL_NONE }, _object_grid_ground_only_seq },
+	{ { SPR_FLAT_GRASS_TILE,         PAL_NONE }, _object_grid_ground_only_seq },
+	{ { SPR_CONCRETE_GROUND,         PAL_NONE }, _object_grid_ground_only_seq },
 };
 
 
@@ -123,6 +145,12 @@ extern const ObjectSpec _original_objects[] = {
 	M(STR_TOWN_BUILDING_NAME_STATUE_1,                 0x11,   0,   0,  5, TimerGameCalendar::Date{}, LandscapeTypes({T,S,A,Y}),  0, ObjectFlags({ObjectFlag::CannotRemove, ObjectFlag::OnlyInGame, ObjectFlag::OnlyInScenedit})), // Yes, we disallow building this everywhere. Happens in "special" case!
 	M(STR_LAI_OBJECT_DESCRIPTION_COMPANY_OWNED_LAND,   0x11,  10,  10,  0, TimerGameCalendar::Date{}, LandscapeTypes({T,S,A,Y}),  0, ObjectFlags({ObjectFlag::Autoremove, ObjectFlag::OnlyInGame, ObjectFlag::ClearIncome, ObjectFlag::HasNoFoundation})), // Only non-silly use case is to use it when you cannot build a station, so disallow bridges
 	M(STR_LAI_OBJECT_DESCRIPTION_COMPANY_HEADQUARTERS, 0x22,   0,   0,  7, TimerGameCalendar::Date{}, LandscapeTypes({T,S,A,Y}),  0, ObjectFlags({ObjectFlag::CannotRemove, ObjectFlag::OnlyInGame})),
+	/* OpenGTD power grid structures; build and clear costs come from the grid module. */
+	M(STR_LAI_OBJECT_DESCRIPTION_PYLON,                0x11,   1,   1, 10, TimerGameCalendar::Date{}, LandscapeTypes({T,S,A,Y}),  0, ObjectFlags({ObjectFlag::OnlyInGame})),
+	M(STR_LAI_OBJECT_DESCRIPTION_SUBSTATION,           0x11,   1,   1,  3, TimerGameCalendar::Date{}, LandscapeTypes({T,S,A,Y}),  0, ObjectFlags({ObjectFlag::OnlyInGame})),
+	M(STR_LAI_OBJECT_DESCRIPTION_WIND_TURBINE,         0x11,   1,   1, 10, TimerGameCalendar::Date{}, LandscapeTypes({T,S,A,Y}),  0, ObjectFlags({ObjectFlag::OnlyInGame})),
+	M(STR_LAI_OBJECT_DESCRIPTION_SOLAR_FARM,           0x11,   1,   1,  1, TimerGameCalendar::Date{}, LandscapeTypes({T,S,A,Y}),  0, ObjectFlags({ObjectFlag::OnlyInGame})),
+	M(STR_LAI_OBJECT_DESCRIPTION_BATTERY,              0x11,   1,   1,  2, TimerGameCalendar::Date{}, LandscapeTypes({T,S,A,Y}),  0, ObjectFlags({ObjectFlag::OnlyInGame})),
 };
 
 #undef M
