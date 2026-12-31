@@ -80,3 +80,6 @@ was chosen each time.
     an off-screen buffer) and drains its main-thread queue, so console screenshots work in tests.
 26. **Overlay drawing**: wires and procedural structures are drawn after the sprites (like the
     link graph overlay), so they are not depth sorted and can appear in front of buildings.
+
+## 27. Shipped identity is "opengtd"
+The executable, package, bundle (OpenGTD.app, io.github.opengtd.opengtd), install directory and desktop entry are named OpenGTD/opengtd, so an install never overwrites or shadows a real OpenTTD. The CMake target stays `openttd` so upstream tests and scripts keep working. The package homepage points at the upstream OpenTTD repository as the source this fork is based on; the description says "not an official OpenTTD project".

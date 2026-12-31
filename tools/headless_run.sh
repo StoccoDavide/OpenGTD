@@ -8,7 +8,7 @@
 set -e
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 NAME="$1"; TICKS="$2"; SEED="$3"; SCRIPT="$4"; shift 4
-BIN="${OPENGTD_BIN:-$ROOT/build/openttd}"
+BIN="${OPENGTD_BIN:-$ROOT/build/opengtd}"
 DIR="$ROOT/run/tests/$NAME"
 mkdir -p "$DIR/scripts" "$DIR/baseset" "$DIR/save"
 [ -f "$DIR/baseset/opengfx-7.1.tar" ] || cp "$ROOT/build/baseset/opengfx-7.1.tar" "$DIR/baseset/"

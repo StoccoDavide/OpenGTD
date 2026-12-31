@@ -1,6 +1,6 @@
 #!/bin/sh
 # All OpenGTD headless game tests. Exit code 0 when everything passes.
-# Usage: tools/run_headless_tests.sh   (uses build/openttd, or $OPENGTD_BIN)
+# Usage: tools/run_headless_tests.sh   (uses build/opengtd, or $OPENGTD_BIN)
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 FAIL=0

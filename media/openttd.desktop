@@ -2,10 +2,10 @@
 [Desktop Entry]
 Type=Application
 Version=1.0
-Name=OpenTTD
+Name=OpenGTD
 Icon=${BINARY_NAME}
 Exec=${BINARY_NAME}
 Terminal=false
 Categories=Game;Simulation;
-Keywords=game;simulation;transport;tycoon;deluxe;economics;multiplayer;money;train;ship;bus;truck;aircraft;cargo;
+Keywords=game;simulation;power;grid;electricity;tycoon;economics;
 @Comment_STR_DESKTOP_SHORTCUT_COMMENT@

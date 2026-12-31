@@ -5556,7 +5556,7 @@ STR_ERROR_CAN_T_DELETE_SIGN                                     :Can't delete si
 
 # Translatable comment for OpenTTD's desktop shortcut
 ###external 1
-STR_DESKTOP_SHORTCUT_COMMENT                                    :A simulation game based on Transport Tycoon Deluxe
+STR_DESKTOP_SHORTCUT_COMMENT                                    :OpenGTD, a power grid tycoon game based on OpenTTD
 
 # Translatable descriptions in media/baseset/*.ob* files
 ###external 10
