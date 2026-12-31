@@ -1,0 +1,101 @@
+# OpenGTD - final report
+
+OpenGTD is an unofficial power grid tycoon built as a fork of OpenTTD 16.0 (GPLv2). All
+nine steps of the task were implemented and tested headlessly. The GUI compiles and its
+logic runs in tests, but it was never seen on screen (see "What does not work / not verified").
+
+## Build and play
+
+    git clone <this repository> opengtd && cd opengtd
+    tools/fetch_opengfx.sh build                      # OpenGFX 7.1 graphics (needs curl, unzip)
+    cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo
+    ninja -C build
+    build/openttd                                     # start the game (binary keeps its upstream name)
+    build/openttd -g scenario/opengtd_tutorial.sav    # tutorial
+    build/openttd -g scenario/opengtd_weak_region.sav # weak, unstable region
+
+In game: Landscaping menu (toolbar) > **Power grid construction** (or the "Power grid
+overview"). Toolbar: Pylon, Substation, Line (click a substation, then click land/pylons;
+empty land gets a pylon automatically), Cut, Wind, Solar, Battery, Planner (click two
+substations), dynamite, overlay mode (hidden / wires / loading / stability), Overview.
+Click any substation or pylon for its details, governor tuning and phase shifter.
+Substations connect power stations, wind, solar and batteries within 6 tiles and supply
+towns within 12 tiles of the centre (industries within 6 tiles are customers too).
+
+## Tests
+
+    (cd build && ninja openttd_test && ctest)   # 119 tests: upstream unit + regression,
+                                                # 20 new [grid] unit test cases, headless suite
+    tools/run_headless_tests.sh                 # 15 headless game checks (also run by ctest)
+    tools/test_determinism.sh 4242 12000        # same seed twice + resume from a mid-game save
+    tools/soak.sh 200000 1 4242 31337 777 2024  # 5 long games (~7.3 game years each)
+
+Results of the last run (all on macOS, Apple clang 21):
+- ctest: 119/119 pass (98 upstream, unchanged, including the AI regression test).
+- Unit tests `[grid]` (`src/tests/grid_flow.cpp`, `src/tests/grid_dynamics.cpp`), 102230 assertions:
+  - fixed point helpers vs double (20000 random cases);
+  - node balance on 20 random networks and against a double reference solver;
+  - hand computed 3-bus case: flows 81.82 / 18.18 / -18.18 MW within 0.01 MW;
+  - phase shifter on parallel lines and on two paths;
+  - cascades: ordered trips over several rounds, islanding with load shedding;
+  - 200-bus mesh / chain at 1e5 MW/rad without overflow;
+  - one machine against an infinite bus: period 1.98684 s vs analytic 1.98682 s;
+    two machines 1.62226 s vs 1.62231 s; damping ratio 0.04996 vs 0.05; droop steady state;
+  - governor instability emerges with high gain + delay, not with low gain or no delay;
+  - bitwise determinism of repeated runs.
+- Headless game checks (`tools/run_headless_tests.sh`): build/demolish selftest, save/load
+  hash round trip, a power station supplying a town, sales booked, well tuned governors stable
+  vs badly tuned collapsing, route planner (3 profiles, cheap < accepted cost, accepted <
+  cheap opposition), tutorial completes 5/5 steps when auto-played, weak region recovers after
+  retuning, both scenarios load, meshed stress grid with overload trips and cascades,
+  same-seed determinism and resume-from-save determinism.
+- Soak: 5 seeds x 200000 ticks with an active grid: no crash, 88 monthly reports each.
+
+## What works
+- Pylons, substations, wind turbines, solar farms, batteries as company objects; power line
+  spans (max 10 tiles) with build, remove, demolition cascade, bankruptcy/merger handling;
+  all saved (savegame versions 369-374, chunks GSPN, GPLT, GTWN, GRDS, GCMP, GIND).
+- Hourly simulation (24 steps per day): daily demand curve, merit order dispatch
+  (renewables, thermal, batteries for the evening peak / deficits, night charging), DC power
+  flow per island in fixed point, instantaneous protection (>150 %), conductor heating trips,
+  cascades, auto reclose after 6 hours, news on trips.
+- Economy: tariff per company (50-300 %), sales, fuel from deliveries (coal and oil to power
+  stations) or bought on the market, maintenance, blackout penalties; booked daily as "Other";
+  ledger in the overview window.
+- Society: reliable/cheap power speeds up town growth, blackouts slow it and lower the
+  supplier's rating; opposition from pylons, pollution, blackouts and price, with causes in
+  the town window; high opposition makes construction near the town expensive and, from 60 %,
+  refused; powered industries tend to increase production.
+- Weather (wind, clouds, seasons) and storms that fault lines.
+- Swing dynamics after faults and ramps with per-plant governors (gain, delay), under-frequency
+  load shedding, island collapse; phase-shifting transformers; stability overlay.
+- Route planner (YAPF A*) with cheap / balanced / accepted options, previews and a build command.
+- Tutorial (goals + news) and weak region scenarios.
+
+## What does not work / not verified
+- **Never seen on screen**: no GUI window, sprite placement, wire attach height or procedural
+  drawing was visually checked (see BLOCKERS.md).
+- Fuel delivery by real vehicles was not tested end to end (the hook in
+  `DeliverGoodsToIndustry` is in place; tests use market fuel).
+- Solar output and the battery evening discharge are only exercised indirectly.
+- Old OpenTTD saves with NewGRF objects: the object type shift is implemented but untested.
+- Multiplayer was not tested (all player actions are commands and the state is
+  deterministic, but no network game was run). The test-only console knobs are not
+  multiplayer safe.
+- Translations: only English strings exist for the new features.
+- The binary is still called `openttd`; window titles and texts say OpenGTD.
+
+## Key decisions
+See DECISIONS.md (21 entries). Most important: grid structures are OpenTTD objects; lines are
+a span pool drawn as a viewport overlay; Q20 fixed point everywhere in the simulation; the grid
+has its own saved random generator; money is booked as "Other" with a separate ledger; the
+route planner reuses the YAPF core (AyStar no longer exists in 16.0).
+
+## Layout
+- `src/grid/` - all new game code (`grid_sim.cpp` hourly step, `grid_flow.*` DC flow,
+  `grid_dynamics.*` swing, `grid_economy.cpp`, `grid_society.cpp`, `grid_weather.cpp`,
+  `grid_planner*`, `grid_scenario.cpp`, `grid_gui.cpp`, `grid_cmd.*`, `grid_console.cpp`).
+- `src/saveload/grid_sl.cpp` - savegame chunks.
+- Hooks in upstream files: object_cmd.cpp, economy.cpp, town_cmd.cpp, town_gui.cpp,
+  viewport.cpp, toolbar_gui.cpp, misc.cpp, command/network tables, afterload.cpp, object_sl.cpp.
+- `tests/headless/`, `tools/` - headless test scripts. `scenario/` - shipped scenarios.
