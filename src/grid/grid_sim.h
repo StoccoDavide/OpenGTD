@@ -22,7 +22,32 @@ struct GridSimStats {
 	uint64_t trips = 0; ///< Line trips.
 	uint64_t cascade_rounds = 0; ///< Extra protection rounds caused by trips.
 	uint64_t storm_faults = 0; ///< Spans faulted by storms.
+	uint64_t dynamic_runs = 0; ///< Swing simulations run.
+	uint64_t ufls = 0; ///< Under-frequency load shedding events.
+	uint64_t collapses = 0; ///< Island collapses caused by instability.
 };
+
+/** Dynamic stability of a bus after the last event (GUI only). */
+struct GridBusStability {
+	Fix angle_dev = 0; ///< Largest angle swing relative to the centre of inertia (rad).
+	Fix damping = FIX_ONE; ///< Damping ratio estimate of the island.
+	Fix nadir = 0; ///< Lowest frequency deviation (Hz).
+	bool unstable = false; ///< The island lost stability.
+};
+
+/** Summary of the last dynamic event (GUI only). */
+struct GridDynamicEvent {
+	TileIndex tile = INVALID_TILE; ///< A bus of the affected island.
+	Fix nadir = 0; ///< Lowest frequency deviation (Hz).
+	Fix zenith = 0; ///< Highest frequency deviation (Hz).
+	Fix damping = FIX_ONE; ///< Damping ratio estimate.
+	bool unstable = false; ///< The island collapsed.
+	bool ufls = false; ///< Load shedding was triggered.
+	std::vector<Fix> trace; ///< Sampled frequency deviation (Hz), every 0.5 s.
+};
+
+extern std::map<TileIndex, GridBusStability> _grid_stability;
+extern GridDynamicEvent _grid_last_event;
 extern GridSimStats _grid_stats;
 
 struct Industry;

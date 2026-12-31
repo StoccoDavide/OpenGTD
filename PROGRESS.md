@@ -33,3 +33,9 @@ Resume notes for another session. Newest entries at the bottom.
 - `grid_society.cpp`: opposition with causes (pylons, pollution, blackouts, price), refuses construction >= 60%, cost surcharge; growth factor; ratings; industry production drift; town window lines.
 - `grid_weather.cpp`: wind/cloud random walk, seasons, storms faulting spans. Grid uses its own saved Randomizer (keeps upstream regression test unchanged).
 - Tests: ctest 118/118; tools/test_determinism.sh PASS (same seed identical, resume from save identical).
+
+## Step 7 (done)
+- Hourly: if an island had a fault (protection/heating/storm trip) or a load ramp >8%, `GridSimulateDynamics` runs (h=0.02 s, 15 s) with one machine per thermal plant (H=4 s), governors (gain MW/Hz, delay 0.1 s units, lag 0.5 s), renewables/batteries as constant injections.
+- Unstable -> island collapse (served 0 this hour); nadir < -0.8 Hz -> UFLS 20%.
+- Commands: SetGovernor (per substation), SetPhaseShift (installs PST, +-300 mrad). Structure window buttons. Stability overlay mode.
+- Headless: tests/headless/dyn_good (0 collapses) vs dyn_bad (gtd_governor 400 20 -> collapses, reliability 73.5%).

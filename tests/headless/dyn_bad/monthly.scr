@@ -1,0 +1,3 @@
+gtd_governor 400 20
+gtd_report
+schedule on-next-calendar-month scripts/monthly.scr

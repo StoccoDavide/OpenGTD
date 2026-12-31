@@ -243,6 +243,27 @@ void DrawGridViewportOverlay(const Viewport &vp, const DrawPixelInfo *dpi)
 		GfxDrawLine(mid.x, mid.y, b.x, b.y, colour, width, dash);
 	}
 
+	/* Stability overlay: a square at every bus of the last dynamic events. */
+	if (_grid_overlay_mode == GridOverlayMode::Stability) {
+		for (const auto &[tile, st] : _grid_stability) {
+			if (GetGridStructureType(tile) == INVALID_OBJECT_TYPE) continue;
+			Point p = GridProject(vp, tile, 20);
+			if (!GridIsVisible(p, p, dpi, margin)) continue;
+			Colours c = Colours::Green;
+			if (st.unstable) {
+				c = Colours::Red;
+			} else if (st.damping < FixFromRatio(5, 100) || st.nadir < FixFromRatio(-5, 10)) {
+				c = Colours::Orange;
+			} else if (st.damping < FixFromRatio(15, 100)) {
+				c = Colours::Yellow;
+			}
+			/* Size grows with the angle swing of the bus. */
+			int size = GridScreenLen(vp, 3 + static_cast<int>(std::min<int64_t>(8, FixToInt(st.angle_dev * 20))));
+			GfxFillRect(p.x - size, p.y - size, p.x + size, p.y + size, GetColourGradient(c, Shade::Normal));
+			GfxDrawLine(p.x - size, p.y - size, p.x + size, p.y - size, GetColourGradient(Colours::Grey, Shade::Darkest));
+		}
+	}
+
 	/* Rubber band of the line tool. */
 	if (_grid_line_tool_active && _grid_line_start != INVALID_TILE && IsGridLineEndpoint(_grid_line_start) && _thd.pos.x >= 0 && _thd.pos.y >= 0) {
 		TileIndex cursor = TileVirtXY(_thd.pos.x, _thd.pos.y);
@@ -634,10 +655,11 @@ void ShowGridPlannerWindow()
 {
 }
 
-/** Details of a substation, pylon or plant. */
+/** Details of a substation, pylon or plant, with governor and phase shifter controls. */
 struct GridStructureWindow : GridTextWindow {
 	TileIndex tile; ///< The structure.
 	uint refresh_ticks = 0; ///< Ticks since the last refresh.
+	size_t pst_index = 0; ///< Selected span (index into the spans at this structure) for the phase shifter.
 
 	GridStructureWindow(WindowDesc &desc, WindowNumber number) : GridTextWindow(desc, WID_GRS_PANEL, INVALID_WIDGET), tile(TileIndex(static_cast<uint32_t>(number)))
 	{
@@ -645,9 +667,32 @@ struct GridStructureWindow : GridTextWindow {
 		this->Refresh();
 	}
 
+	/**
+	 * The span selected for phase shifter control.
+	 * @return The span or nullptr.
+	 */
+	GridSpan *SelectedSpan() const
+	{
+		std::vector<GridSpan *> spans = GetGridSpansAt(this->tile);
+		if (spans.empty()) return nullptr;
+		return spans[this->pst_index % spans.size()];
+	}
+
 	void BuildLines() override
 	{
 		GridBuildStructureLines(this->tile, this->lines);
+		const GridSpan *s = this->SelectedSpan();
+		if (s != nullptr) {
+			TileIndex other = s->GetOtherEnd(this->tile);
+			int shift = s->flags.Test(GridSpanFlag::PhaseShifter) ? (s->tile_a == this->tile ? s->phase_shift : -s->phase_shift) : 0;
+			this->lines.push_back(GetString(STR_GRID_STRUCTURE_PST_SELECTED, TileX(other), TileY(other), shift));
+		}
+		auto it = _grid_stability.find(this->tile);
+		if (it != _grid_stability.end()) {
+			Fix nadir = it->second.nadir;
+			this->lines.push_back(GetString(STR_GRID_STRUCTURE_STABILITY, nadir < 0 ? GetString(STR_GRID_MINUS) : std::string{}, FixToInt(FixAbs(nadir) * 1000),
+				FixToInt(it->second.damping * 100), it->second.unstable ? GetString(STR_GRID_STRUCTURE_STABILITY_UNSTABLE) : std::string{}));
+		}
 	}
 
 	std::string GetWidgetString(WidgetID widget, StringID stringid) const override
@@ -663,7 +708,52 @@ struct GridStructureWindow : GridTextWindow {
 
 	void OnClick([[maybe_unused]] Point pt, WidgetID widget, [[maybe_unused]] int click_count) override
 	{
-		if (widget == WID_GRS_LOCATION) ScrollMainWindowToTile(this->tile);
+		switch (widget) {
+			case WID_GRS_LOCATION:
+				ScrollMainWindowToTile(this->tile);
+				break;
+
+			case WID_GRS_GOV_GAIN_DOWN:
+			case WID_GRS_GOV_GAIN_UP:
+			case WID_GRS_GOV_DELAY_DOWN:
+			case WID_GRS_GOV_DELAY_UP: {
+				int gain = -1, delay = 0;
+				for (GridPlantID id : GridGetBusPlants(this->tile)) {
+					const GridPlant *p = GridPlant::Get(id);
+					if (p->kind != GridPlantKind::Thermal || p->owner != _local_company) continue;
+					gain = static_cast<int>(FixToInt(p->gov_gain));
+					delay = p->gov_delay;
+					break;
+				}
+				if (gain < 0) {
+					ShowErrorMessage(GetEncodedString(STR_ERROR_GRID_CAN_T_CHANGE), GetEncodedString(STR_ERROR_GRID_NO_THERMAL_PLANT), WarningLevel::Info);
+					break;
+				}
+				if (widget == WID_GRS_GOV_GAIN_DOWN) gain = std::max(0, gain - 10);
+				if (widget == WID_GRS_GOV_GAIN_UP) gain = std::min(400, gain + 10);
+				if (widget == WID_GRS_GOV_DELAY_DOWN) delay = std::max(0, delay - 1);
+				if (widget == WID_GRS_GOV_DELAY_UP) delay = std::min(30, delay + 1);
+				Command<Commands::SetGovernor>::Post(STR_ERROR_GRID_CAN_T_CHANGE, this->tile, static_cast<uint16_t>(gain), static_cast<uint8_t>(delay));
+				break;
+			}
+
+			case WID_GRS_PST_LINE:
+				this->pst_index++;
+				this->Refresh();
+				break;
+
+			case WID_GRS_PST_DOWN:
+			case WID_GRS_PST_UP: {
+				const GridSpan *s = this->SelectedSpan();
+				if (s == nullptr) break;
+				int shift = s->flags.Test(GridSpanFlag::PhaseShifter) ? (s->tile_a == this->tile ? s->phase_shift : -s->phase_shift) : 0;
+				shift = Clamp(shift + (widget == WID_GRS_PST_UP ? 20 : -20), -300, 300);
+				Command<Commands::SetPhaseShift>::Post(STR_ERROR_GRID_CAN_T_CHANGE, this->tile, s->GetOtherEnd(this->tile), static_cast<int16_t>(shift));
+				break;
+			}
+
+			default: break;
+		}
 	}
 
 	void OnGameTick() override
@@ -688,6 +778,17 @@ static constexpr std::initializer_list<NWidgetPart> _nested_grid_structure_widge
 		NWidget(WWT_STICKYBOX, Colours::Grey),
 	EndContainer(),
 	NWidget(WWT_PANEL, Colours::Grey, WID_GRS_PANEL), SetResize(1, 1), EndContainer(),
+	NWidget(NWID_HORIZONTAL),
+		NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_GRS_GOV_GAIN_DOWN), SetFill(1, 1), SetStringTip(STR_GRID_STRUCTURE_GOV_GAIN_DOWN, STR_GRID_STRUCTURE_GOV_TOOLTIP),
+		NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_GRS_GOV_GAIN_UP), SetFill(1, 1), SetStringTip(STR_GRID_STRUCTURE_GOV_GAIN_UP, STR_GRID_STRUCTURE_GOV_TOOLTIP),
+		NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_GRS_GOV_DELAY_DOWN), SetFill(1, 1), SetStringTip(STR_GRID_STRUCTURE_GOV_DELAY_DOWN, STR_GRID_STRUCTURE_GOV_TOOLTIP),
+		NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_GRS_GOV_DELAY_UP), SetFill(1, 1), SetStringTip(STR_GRID_STRUCTURE_GOV_DELAY_UP, STR_GRID_STRUCTURE_GOV_TOOLTIP),
+	EndContainer(),
+	NWidget(NWID_HORIZONTAL),
+		NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_GRS_PST_LINE), SetFill(1, 1), SetStringTip(STR_GRID_STRUCTURE_PST_LINE, STR_GRID_STRUCTURE_PST_LINE_TOOLTIP),
+		NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_GRS_PST_DOWN), SetFill(1, 1), SetStringTip(STR_GRID_STRUCTURE_PST_DOWN, STR_GRID_STRUCTURE_PST_TOOLTIP),
+		NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_GRS_PST_UP), SetFill(1, 1), SetStringTip(STR_GRID_STRUCTURE_PST_UP, STR_GRID_STRUCTURE_PST_TOOLTIP),
+	EndContainer(),
 };
 
 /** Window definition of the structure details. */

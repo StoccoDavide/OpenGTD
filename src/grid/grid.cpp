@@ -259,6 +259,11 @@ void GridBuildOverviewLines(CompanyID company, std::vector<std::string> &lines)
 	lines.push_back(GetString(STR_GRID_OVERVIEW_PLANTS, counts[OBJECT_WIND_TURBINE - OBJECT_GRID_FIRST], counts[OBJECT_SOLAR_FARM - OBJECT_GRID_FIRST], counts[OBJECT_BATTERY - OBJECT_GRID_FIRST]));
 	lines.push_back(GetString(STR_GRID_OVERVIEW_WEATHER, _grid_state.wind / 10, _grid_state.cloud / 10,
 		_grid_state.storm_hours > 0 ? GetString(STR_GRID_OVERVIEW_WEATHER_STORM, _grid_state.storm_hours) : std::string{}));
+	lines.push_back(GetString(STR_GRID_OVERVIEW_DYNAMICS, _grid_stats.trips, _grid_stats.ufls, _grid_stats.collapses));
+	if (_grid_last_event.tile != INVALID_TILE) {
+		lines.push_back(GetString(STR_GRID_OVERVIEW_LAST_EVENT, FixToInt(_grid_last_event.nadir * 1000), FixToInt(_grid_last_event.zenith * 1000),
+			FixToInt(_grid_last_event.damping * 100), _grid_last_event.unstable ? GetString(STR_GRID_STRUCTURE_STABILITY_UNSTABLE) : std::string{}));
+	}
 	if (Company::IsValidID(company)) GridBuildEconomyLines(company, lines);
 }
 

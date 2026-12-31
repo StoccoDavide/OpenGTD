@@ -33,6 +33,7 @@
 #include "grid.h"
 #include "grid_base.h"
 #include "grid_flow.h"
+#include "grid_dynamics.h"
 #include "grid_sim.h"
 #include "grid_gui.h"
 
@@ -271,7 +272,10 @@ static void GridRebuildTopology()
 	for (const Industry *ind : Industry::Iterate()) {
 		if (!GridIsPowerStation(ind) || have_plant.contains(ind->index)) continue;
 		if (!GridPlant::CanAllocateItem()) break;
-		GridPlant::Create(GridPlantKind::Thermal, INVALID_OWNER, ind->location.tile, ind->index);
+		GridPlant *p = GridPlant::Create(GridPlantKind::Thermal, INVALID_OWNER, ind->location.tile, ind->index);
+		/* Default governor: about 5% droop of a 80 MW plant, 0.2 s delay. */
+		p->gov_gain = FixFromInt(30);
+		p->gov_delay = 2;
 	}
 
 	for (GridPlant *p : GridPlant::Iterate()) {
@@ -562,6 +566,148 @@ static void GridSolveAll(uint hour, const std::vector<GridFlowBranch> &branches,
 	}
 }
 
+std::map<TileIndex, GridBusStability> _grid_stability; ///< Stability of buses after the last dynamic event (GUI only, derived).
+GridDynamicEvent _grid_last_event; ///< Summary of the last dynamic event (GUI only, derived).
+
+static constexpr Fix GRID_UFLS_HZ = FixFromRatio(-8, 10); ///< Under-frequency load shedding threshold in Hz.
+
+/**
+ * Inertia constant of a thermal plant.
+ * @param cap Capacity in MW.
+ * @return M in MW s^2/rad (H = 4 s on a 50 Hz system).
+ */
+static Fix GridPlantInertia(Fix cap)
+{
+	return cap * 8 / 314;
+}
+
+/**
+ * Simulate the swing dynamics of every island that saw a disturbance in this hour and apply the
+ * consequences: under-frequency load shedding, or a collapse of an unstable island.
+ * @param hour Hour of the day.
+ * @param pre_branches Branches of the network before the disturbance.
+ * @param faulted Branches opened during this hour.
+ * @param pre_hour Bus results of the first solve of the hour (pre-fault dispatch).
+ * @param pre_output Plant outputs of the first solve of the hour.
+ */
+static void GridRunDynamics(uint hour, const std::vector<GridFlowBranch> &pre_branches, const std::vector<bool> &faulted,
+		const std::vector<GridBusHour> &pre_hour, const std::vector<std::pair<GridPlantID, Fix>> &pre_output)
+{
+	const GridTopology &t = _grid_topo;
+	uint32_t n = static_cast<uint32_t>(t.bus_tiles.size());
+	if (n == 0 || pre_hour.size() != n) return;
+	std::map<GridPlantID, Fix> output(pre_output.begin(), pre_output.end());
+	Fix prev_curve = GridDemandCurve((hour + GRID_HOURS_PER_DAY - 1) % GRID_HOURS_PER_DAY);
+	Fix curve = GridDemandCurve(hour);
+
+	for (const std::vector<uint32_t> &island : GridFindIslands(n, pre_branches)) {
+		/* Local numbering. */
+		std::map<uint32_t, int> local;
+		for (uint32_t b : island) local[b] = static_cast<int>(local.size());
+
+		std::vector<GridDynBranch> dbr;
+		bool fault = false;
+		for (size_t i = 0; i < pre_branches.size(); i++) {
+			const GridFlowBranch &fb = pre_branches[i];
+			if (!fb.in_service || !local.contains(fb.from)) continue;
+			GridDynBranch db;
+			db.from = local[fb.from];
+			db.to = local[fb.to];
+			db.b = fb.susceptance;
+			db.trip_at_start = faulted[i];
+			if (faulted[i]) fault = true;
+			dbr.push_back(db);
+		}
+
+		std::vector<GridDynMachine> machines;
+		std::vector<Fix> load_after(island.size(), 0), load_before(island.size(), 0);
+		Fix total_load = 0, ramp = 0;
+		for (uint32_t b : island) {
+			int lb = local[b];
+			Fix inverter = 0;
+			for (GridPlantID id : t.bus_plants[b]) {
+				const GridPlant *p = GridPlant::Get(id);
+				Fix out = output.contains(id) ? output[id] : 0;
+				if (p->kind == GridPlantKind::Thermal) {
+					if (p->GetCapacity() <= 0) continue;
+					GridDynMachine m;
+					m.bus = lb;
+					m.M = GridPlantInertia(p->GetCapacity());
+					m.D = p->GetCapacity() / 314;
+					m.Pm0 = out;
+					m.Pref = out;
+					m.Pmax = p->GetCapacity();
+					m.K = FixDiv(p->gov_gain, FIX_TWO_PI);
+					m.T = FixFromRatio(1, 2);
+					m.delay_steps = p->gov_delay * 5; // tenths of a second at h = 0.02 s
+					machines.push_back(m);
+				} else {
+					inverter += out;
+				}
+			}
+			Fix served = pre_hour[b].served;
+			load_after[lb] = served - inverter;
+			Fix before = curve > 0 ? FixMul(served, FixDiv(prev_curve, curve)) : served;
+			load_before[lb] = before - inverter;
+			total_load += served;
+			ramp += served - before;
+		}
+		if (machines.empty()) continue;
+		bool big_ramp = total_load > 0 && FixAbs(ramp) * 100 > total_load * 8;
+		if (!fault && !big_ramp) continue;
+
+		/* The machines were dispatched for the load after the ramp; before it they carried the earlier load. */
+		Fix net_before = 0, net_after = 0;
+		for (size_t i = 0; i < island.size(); i++) {
+			net_before += load_before[i];
+			net_after += load_after[i];
+		}
+		if (net_after > 0 && net_before > 0 && net_before != net_after) {
+			Fix scale = FixDiv(net_before, net_after);
+			for (GridDynMachine &m : machines) {
+				m.Pm0 = FixMul(m.Pm0, scale);
+				m.Pref = m.Pm0;
+				m.Pmax = std::max(m.Pmax, m.Pm0);
+			}
+		}
+
+		GridDynConfig cfg;
+		cfg.h = FixFromRatio(2, 100);
+		cfg.steps = 750;
+		cfg.record_every = 25;
+		cfg.load_damping = total_load * 3 / 628;
+		GridDynResult res = GridSimulateDynamics(static_cast<int>(island.size()), dbr, machines, load_before, load_after, cfg);
+		_grid_stats.dynamic_runs++;
+
+		/* Consequences on the served load of this hour. */
+		bool ufls = res.nadir < GRID_UFLS_HZ;
+		if (res.unstable || ufls) {
+			for (uint32_t b : island) {
+				GridBusHour &bh = _grid_bus_hour[b];
+				bh.served = res.unstable ? 0 : bh.served * 8 / 10;
+			}
+			if (res.unstable) _grid_stats.collapses++; else _grid_stats.ufls++;
+			Owner owner = t.bus_owner[island.front()];
+			if (owner == _local_company) {
+				const Town *town = ClosestTownFromTile(t.bus_tiles[island.front()], UINT_MAX);
+				if (town != nullptr) {
+					AddTileNewsItem(GetEncodedString(res.unstable ? STR_NEWS_GRID_COLLAPSE : STR_NEWS_GRID_UFLS, town->index), NewsType::Accident, t.bus_tiles[island.front()]);
+				}
+			}
+		}
+
+		/* Information for the stability overlay and windows. */
+		for (uint32_t b : island) {
+			GridBusStability &st = _grid_stability[t.bus_tiles[b]];
+			st.angle_dev = res.max_angle_dev[local[b]];
+			st.damping = res.damping_ratio_estimate;
+			st.nadir = res.nadir;
+			st.unstable = res.unstable;
+		}
+		_grid_last_event = { t.bus_tiles[island.front()], res.nadir, res.zenith, res.damping_ratio_estimate, res.unstable, ufls, res.coi_freq_dev };
+	}
+}
+
 /**
  * Run one grid hour: demand, dispatch, flows, heating, protection and cascades.
  * @param hour Hour of the day.
@@ -572,6 +718,10 @@ void GridRunHour(uint hour)
 	 * just loaded the game computes exactly what a running server computes. */
 	GridRebuildTopology();
 	const GridTopology &t = _grid_topo;
+	std::set<GridSpanID> in_service_before;
+	for (const GridSpan *sp : GridSpan::Iterate()) {
+		if (sp->IsInService()) in_service_before.insert(sp->index);
+	}
 	GridWeatherHour();
 	uint32_t n = static_cast<uint32_t>(t.bus_tiles.size());
 
@@ -599,15 +749,36 @@ void GridRunHour(uint hour)
 
 	/* Protection loop: instantaneous trips cascade within the hour. */
 	std::vector<GridFlowBranch> branches = GridMakeFlowBranches();
+	/* Branches that were in service before this hour's storm faults; they are the pre-fault network of the dynamics. */
+	std::vector<GridFlowBranch> pre_branches = branches;
+	std::vector<bool> faulted(branches.size(), false);
+	for (size_t i = 0; i < branches.size(); i++) {
+		if (branches[i].in_service) continue;
+		bool all_before = true;
+		for (auto [id, forward] : t.branches[i].spans) {
+			if (!in_service_before.contains(id)) all_before = false;
+		}
+		if (all_before) {
+			pre_branches[i].in_service = true;
+			faulted[i] = true;
+		}
+	}
+	std::vector<GridBusHour> pre_hour;
+	std::vector<std::pair<GridPlantID, Fix>> pre_output;
 	std::vector<Fix> flows;
 	for (uint round = 0; round < 16; round++) {
 		GridSolveAll(hour, branches, flows);
+		if (round == 0) {
+			pre_hour = _grid_bus_hour;
+			for (const GridPlant *p : GridPlant::Iterate()) pre_output.emplace_back(p->index, p->output);
+		}
 		bool tripped = false;
 		for (size_t i = 0; i < branches.size(); i++) {
 			if (!branches[i].in_service) continue;
 			if (FixAbs(flows[i]) > FixMul(branches[i].rating, GRID_INSTANT_TRIP)) {
 				GridTripBranch(i, static_cast<int>(FixToInt(FixDiv(FixAbs(flows[i]), branches[i].rating) * 100)));
 				branches[i].in_service = false;
+				faulted[i] = true;
 				tripped = true;
 			}
 		}
@@ -630,6 +801,9 @@ void GridRunHour(uint hour)
 		}
 		if (trip && branches[i].in_service) GridTripBranch(i, static_cast<int>(FixToInt(ratio * 100)));
 	}
+
+	/* Frequency dynamics after faults and fast load changes. */
+	GridRunDynamics(hour, pre_branches, faulted, pre_hour, pre_output);
 
 	/* Storage state of charge, fuel use. */
 	for (GridPlant *p : GridPlant::Iterate()) {
@@ -765,6 +939,8 @@ void GridSimInitialize()
 	_grid_state.random_state[0] ^= _settings_game.game_creation.generation_seed;
 	_grid_state.random_state[1] ^= _settings_game.game_creation.generation_seed * 2654435761U;
 	_grid_stats = {};
+	_grid_stability.clear();
+	_grid_last_event = {};
 }
 
 /**

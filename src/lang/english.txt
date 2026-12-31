@@ -6157,3 +6157,23 @@ STR_GRID_OVERVIEW_WEATHER_STORM                                 :{RED}, storm ({
 STR_GRID_OVERVIEW_TARIFF_DOWN                                   :Tariff -10%
 STR_GRID_OVERVIEW_TARIFF_UP                                     :Tariff +10%
 STR_GRID_OVERVIEW_TARIFF_TOOLTIP                                :{BLACK}Change the electricity price. Higher prices earn more but slow town growth and raise public opposition
+STR_NEWS_GRID_COLLAPSE                                          :{BIG_FONT}{BLACK}Grid collapse near {TOWN}!{}Generators lost synchronism - check governor tuning
+STR_NEWS_GRID_UFLS                                              :{BIG_FONT}{BLACK}Frequency dip near {TOWN}!{}Automatic load shedding cut 20% of customers
+STR_ERROR_GRID_NO_THERMAL_PLANT                                 :{WHITE}... no power station of yours is connected to this substation
+STR_ERROR_GRID_CAN_T_CHANGE                                     :{WHITE}Can't change this...
+STR_GRID_STRUCTURE_GOV_GAIN_DOWN                                :Gain -
+STR_GRID_STRUCTURE_GOV_GAIN_UP                                  :Gain +
+STR_GRID_STRUCTURE_GOV_DELAY_DOWN                               :Delay -
+STR_GRID_STRUCTURE_GOV_DELAY_UP                                 :Delay +
+STR_GRID_STRUCTURE_GOV_TOOLTIP                                  :{BLACK}Tune the governors of the connected power stations. More gain stops frequency dips faster, but a high gain with a long delay makes the grid oscillate and collapse
+STR_GRID_STRUCTURE_PST_LINE                                     :PST line
+STR_GRID_STRUCTURE_PST_LINE_TOOLTIP                             :{BLACK}Select the line for the phase-shifting transformer
+STR_GRID_STRUCTURE_PST_DOWN                                     :Shift -
+STR_GRID_STRUCTURE_PST_UP                                       :Shift +
+STR_GRID_STRUCTURE_PST_TOOLTIP                                  :{BLACK}Change the phase shift of the selected line, pushing power away from it or towards it. The first change installs a phase-shifting transformer
+STR_GRID_STRUCTURE_PST_SELECTED                                 :Phase shifter control: line to {NUM},{NUM}, shift {NUM} mrad
+STR_GRID_STRUCTURE_STABILITY                                    :Last event: lowest frequency {STRING}{NUM} mHz, damping {NUM}%{STRING}
+STR_GRID_STRUCTURE_STABILITY_UNSTABLE                           :{RED} UNSTABLE
+STR_GRID_OVERVIEW_LAST_EVENT                                    :Last frequency event: lowest {NUM} mHz, highest {NUM} mHz, damping {NUM}%{STRING}
+STR_GRID_OVERVIEW_DYNAMICS                                      :Line trips: {NUM}, load shedding events: {NUM}, collapses: {NUM}
+STR_GRID_MINUS                                                  :-

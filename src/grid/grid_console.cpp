@@ -25,6 +25,7 @@
 #include "../map_func.h"
 #include "../tile_map.h"
 #include "../debug.h"
+#include "../core/string_consumer.hpp"
 #include "../timer/timer_game_economy.h"
 #include "grid.h"
 #include "grid_cmd.h"
@@ -269,8 +270,9 @@ static bool ConGridReport(std::span<std::string_view> argv)
 		IConsolePrint(CC_HELP, "Print the state of the power grid simulation. Usage: 'gtd_report'.");
 		return true;
 	}
-	GridConsoleReport(fmt::format("GTD_REPORT hours={} trips={} cascade_rounds={} storm_faults={} spans={} plants={} wind={} cloud={}",
-		_grid_stats.hours, _grid_stats.trips, _grid_stats.cascade_rounds, _grid_stats.storm_faults, GridSpan::GetNumItems(), GridPlant::GetNumItems(), _grid_state.wind, _grid_state.cloud));
+	GridConsoleReport(fmt::format("GTD_REPORT hours={} trips={} cascade_rounds={} storm_faults={} spans={} plants={} wind={} cloud={} dyn_runs={} ufls={} collapses={} last_nadir_mhz={} last_damping_pct={}",
+		_grid_stats.hours, _grid_stats.trips, _grid_stats.cascade_rounds, _grid_stats.storm_faults, GridSpan::GetNumItems(), GridPlant::GetNumItems(), _grid_state.wind, _grid_state.cloud,
+		_grid_stats.dynamic_runs, _grid_stats.ufls, _grid_stats.collapses, FixToInt(_grid_last_event.nadir * 1000), FixToInt(_grid_last_event.damping * 100)));
 	for (const auto &[tid, ts] : _grid_towns) {
 		if (!Company::IsValidID(ts.supplier)) continue;
 		const Town *t = Town::Get(tid);
@@ -285,6 +287,27 @@ static bool ConGridReport(std::span<std::string_view> argv)
 		if (!Company::IsValidID(p->owner)) continue;
 		GridConsoleReport(fmt::format("GTD_PLANT {} kind={} owner={} output={} fuel={} soc={}", p->index.base(), to_underlying(p->kind), p->owner.base(), FixToInt(p->output), FixToInt(p->fuel), FixToInt(p->soc)));
 	}
+	return true;
+}
+
+/** @copydoc IConsoleCmdProc */
+static bool ConGridGovernor(std::span<std::string_view> argv)
+{
+	if (argv.size() != 3) {
+		IConsolePrint(CC_HELP, "Set governor gain (MW/Hz) and delay (0.1 s) of all thermal plants of the local company. Usage: 'gtd_governor <gain> <delay>'.");
+		return true;
+	}
+	auto gain = ParseInteger(argv[1]);
+	auto delay = ParseInteger(argv[2]);
+	if (!gain.has_value() || !delay.has_value()) return false;
+	uint count = 0;
+	for (GridPlant *p : GridPlant::Iterate()) {
+		if (p->kind != GridPlantKind::Thermal || p->owner != _local_company) continue;
+		p->gov_gain = FixFromInt(*gain);
+		p->gov_delay = static_cast<uint8_t>(*delay);
+		count++;
+	}
+	GridConsoleReport(fmt::format("GTD_GOVERNOR plants={} gain={} delay={}", count, *gain, *delay));
 	return true;
 }
 
@@ -308,5 +331,6 @@ void GridRegisterConsoleCommands()
 	IConsole::CmdRegister("gtd_buildtest", ConGridBuildTest);
 	IConsole::CmdRegister("gtd_report", ConGridReport);
 	IConsole::CmdRegister("gtd_save_dated", ConGridSaveDated);
+	IConsole::CmdRegister("gtd_governor", ConGridGovernor);
 	IConsole::CmdRegister("gtd_selftest", ConGridSelfTest);
 }
