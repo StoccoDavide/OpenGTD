@@ -476,9 +476,15 @@ include(InstallAndPackage)
 # OpenGTD: make the shipped scenarios available in the "Load Game" dialog of the build directory.
 file(GLOB OPENGTD_SCENARIOS "${CMAKE_SOURCE_DIR}/scenario/*.sav")
 file(COPY ${OPENGTD_SCENARIOS} DESTINATION "${CMAKE_BINARY_DIR}/save")
+# Same layout as the installed game: "Play Scenario" lists *.scn files from scenario/.
+foreach(OPENGTD_SCENARIO IN LISTS OPENGTD_SCENARIOS)
+    get_filename_component(OPENGTD_SCENARIO_NAME "${OPENGTD_SCENARIO}" NAME_WE)
+    configure_file("${OPENGTD_SCENARIO}" "${CMAKE_BINARY_DIR}/scenario/${OPENGTD_SCENARIO_NAME}.scn" COPYONLY)
+endforeach()
 
 # OpenGTD: headless game tests (need the OpenGFX base set in build/baseset, see tools/fetch_opengfx.sh).
-if(EXISTS "${CMAKE_BINARY_DIR}/baseset/opengfx-7.1.tar")
+# The test is a POSIX shell script, so it is not registered on Windows.
+if(EXISTS "${CMAKE_BINARY_DIR}/baseset/opengfx-7.1.tar" AND NOT WIN32)
     add_test(NAME opengtd_headless
         COMMAND ${CMAKE_COMMAND} -E env OPENGTD_BIN=$<TARGET_FILE:openttd> ${CMAKE_SOURCE_DIR}/tools/run_headless_tests.sh
         WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})

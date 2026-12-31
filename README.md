@@ -16,7 +16,9 @@ towns, industries, vehicles, economy and windows, and adds a power grid:
 - a route planner offering a cheap, a balanced and an accepted route;
 - a tutorial and a weak-region scenario (`scenario/`).
 
-See `REPORT.md` for the state of the project, how to build and play, and how it was tested.
+See `INSTALL.md` to install OpenGTD on macOS, Windows or Linux and to build the installers
+yourself (`tools/package.sh`). See `REPORT.md` for the state of the project, how to build and
+play, and how it was tested.
 OpenGTD is licensed under the GNU General Public License version 2, like OpenTTD; all
 OpenTTD copyright notices and credits are kept (see `COPYING.md` and `CREDITS.md`).
 Graphics come from OpenGFX (`tools/fetch_opengfx.sh`); no original Transport Tycoon assets are used.

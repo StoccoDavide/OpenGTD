@@ -74,25 +74,16 @@ jobs:
 
     - name: Get OpenGFX
       run: |
-        mkdir -p ~/.local/share/openttd/baseset
-        cd ~/.local/share/openttd/baseset
-
-        echo "::group::Download OpenGFX"
-        curl -L https://cdn.openttd.org/opengfx-releases/0.6.0/opengfx-0.6.0-all.zip -o opengfx-all.zip
-        echo "::endgroup::"
-
-        echo "::group::Unpack OpenGFX"
-        unzip opengfx-all.zip
-        echo "::endgroup::"
-
-        rm -f opengfx-all.zip
+        # OpenGTD: the base set goes into build/baseset, where the game (binary
+        # directory search path) and the opengtd_headless test find it.
+        tools/fetch_opengfx.sh build
 
     - name: Install GCC problem matcher
       uses: ammaraskar/gcc-problem-matcher@master
 
     - name: Build
       run: |
-        mkdir build
+        mkdir -p build
         cd build
 
         echo "::group::CMake"
@@ -108,7 +99,12 @@ jobs:
       run: |
         (
           cd build
-          ctest -j $(nproc) --timeout 120
+          # The OpenGTD headless game test needs the null video driver, which a dedicated build lacks.
+          case "${{ inputs.extra-cmake-parameters }}" in
+            *OPTION_DEDICATED=ON*) EXCLUDE="-E opengtd_headless" ;;
+            *) EXCLUDE="" ;;
+          esac
+          ctest -j $(nproc) --timeout 120 ${EXCLUDE}
         )
 
         # Re-enable vcpkg.
