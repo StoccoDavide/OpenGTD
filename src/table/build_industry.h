@@ -1147,7 +1147,7 @@ extern const IndustrySpec _origin_industry_specs[NEW_INDUSTRYOFFSET] = {
 	   240,  0xFFFFFFFF,                       2, 2, 0, 0,    5, 5, 0, 0,        184,
 	   IT_COAL_MINE,      IT_INVALID,          IT_INVALID,       IndustryCheck::None,
 	   CT_INVALID,     0, CT_INVALID,       0, 5,
-	   CT_COAL,      256, CT_INVALID,     256, CT_INVALID,   256,
+	   CT_COAL,      256, CT_OIL,         256, CT_INVALID,   256, /* OpenGTD: power stations also burn oil */
 	   INDUSTRYLIFE_BLACK_HOLE,                LandscapeTypes({LandscapeType::Temperate, LandscapeType::Arctic}),
 	   {},
 	   STR_INDUSTRY_NAME_POWER_STATION,                 STR_NEWS_INDUSTRY_CONSTRUCTION,
@@ -1515,8 +1515,8 @@ static const IndustryTileSpec _origin_industry_tile_specs[NEW_INDUSTRYTILEOFFSET
 	{0, CT_INVALID, 0, CT_INVALID, false},
 	{0, CT_INVALID, 0, CT_INVALID, false},
 
-	/* Power Station */
-	{0, CT_INVALID, 0, CT_INVALID, false},
+	/* Power Station (OpenGTD: the first tile also accepts oil as fuel) */
+	{0, CT_INVALID, 8, CT_OIL, false},
 	{1, CT_PASSENGERS, 8, CT_COAL, false},
 	{0, CT_INVALID, 0, CT_INVALID, false},
 	{0, CT_INVALID, 0, CT_INVALID, false},
