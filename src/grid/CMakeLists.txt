@@ -14,6 +14,7 @@ add_files(
     grid_flow.h
     grid_gui.cpp
     grid_gui.h
+    grid_scenario.cpp
     grid_sim.cpp
     grid_sim.h
     grid_society.cpp

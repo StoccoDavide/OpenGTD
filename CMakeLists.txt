@@ -472,3 +472,7 @@ if(APPLE OR WIN32)
 endif()
 
 include(InstallAndPackage)
+
+# OpenGTD: make the shipped scenarios available in the "Load Game" dialog of the build directory.
+file(GLOB OPENGTD_SCENARIOS "${CMAKE_SOURCE_DIR}/scenario/*.sav")
+file(COPY ${OPENGTD_SCENARIOS} DESTINATION "${CMAKE_BINARY_DIR}/save")

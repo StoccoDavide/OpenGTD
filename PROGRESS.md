@@ -44,3 +44,8 @@ Resume notes for another session. Newest entries at the bottom.
 - YAPF-based planner (`grid_planner.cpp`, cloned from the river builder pattern), command BuildPowerRoute, console `gtd_plantest`.
 - Opposition includes a "in sight of the town" buffer (2x town radius), so Accepted keeps away from towns: e.g. seed 4242 cheap 39k/opp 25, balanced 39k/opp 2, accepted 45k/opp 0. Test asserts accepted < cheap opposition (strict) and cheap <= accepted cost. PASS on 6 seeds.
 - GUI: toolbar Planner tool -> click 2 substations -> window with three options, coloured previews in the viewport, build buttons.
+
+## Step 9 (done)
+- `grid_scenario.cpp`: tutorial (5 goal steps via the Goal pool + news), weak region (one ~70 tile line, wind+battery, governors 300 MW/Hz / 1.2 s).
+- Created with `gtd_scenario tutorial|weak` (tests/headless/mk_*), shipped in `scenario/*.sav`, copied to build/save by CMake.
+- Tests: tests/headless/tutorial (autoplay completes 5/5 steps), weak (collapses continue) vs weak_fixed (gtd_governor 30 2 -> no further collapses, reliability 100%).

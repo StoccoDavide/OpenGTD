@@ -25,6 +25,7 @@ struct GridSimStats {
 	uint64_t dynamic_runs = 0; ///< Swing simulations run.
 	uint64_t ufls = 0; ///< Under-frequency load shedding events.
 	uint64_t collapses = 0; ///< Island collapses caused by instability.
+	uint64_t tutorial_steps_done = 0; ///< Tutorial steps completed.
 };
 
 /** Dynamic stability of a bus after the last event (GUI only). */
@@ -83,6 +84,11 @@ uint16_t GridAdjustTownGrowthRate(const Town *t, uint16_t rate);
 CommandCost GridCheckOpposition(TileIndex tile, uint &extra);
 void GridBuildTownLines(const Town *t, std::vector<std::string> &lines);
 void GridOnIndustryMonth(Industry *ind, int powered);
+
+/* grid_scenario.cpp */
+void GridScenarioHour();
+void GridScenarioTopology();
+std::string GridCreateScenario(std::string_view name);
 
 /* grid_weather.cpp */
 Fix GridWindFactor();

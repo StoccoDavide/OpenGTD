@@ -344,6 +344,9 @@ uint64_t GridStateHash()
 	HashMix(h, _grid_state.storm_tile.base());
 	HashMix(h, _grid_state.random_state[0]);
 	HashMix(h, _grid_state.random_state[1]);
+	HashMix(h, to_underlying(_grid_state.scenario));
+	HashMix(h, _grid_state.tutorial_step);
+	HashMix(h, _grid_state.tutorial_goal);
 	for (const auto &[iid, is] : _grid_industries) {
 		HashMix(h, iid.base());
 		HashMix(h, static_cast<uint64_t>(is.month_demand));

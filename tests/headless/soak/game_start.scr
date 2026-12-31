@@ -1,0 +1,4 @@
+gtd_company
+gtd_selftest
+gtd_buildtest
+schedule on-next-calendar-month scripts/monthly.scr

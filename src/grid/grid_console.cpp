@@ -60,7 +60,7 @@ TileIndex GridConsoleBuildNear(TileIndex centre, ObjectType type, uint radius)
 				if (std::max(std::abs(dx), std::abs(dy)) != static_cast<int>(r)) continue;
 				TileIndex t = TileAddWrap(centre, dx, dy);
 				if (t == INVALID_TILE) continue;
-				if (Command<Commands::BuildObject>::Do(DoCommandFlag::Execute, t, type, 0).Succeeded()) return t;
+				if (Command<Commands::BuildObject>::Do({DoCommandFlag::Execute, DoCommandFlag::Auto}, t, type, 0).Succeeded()) return t;
 			}
 		}
 	}
@@ -205,7 +205,7 @@ std::string GridConsoleConnect(TileIndex from, TileIndex to)
 				for (int oy = -static_cast<int>(r); oy <= static_cast<int>(r) && p == INVALID_TILE; oy++) {
 					TileIndex t = TileAddWrap(target, ox, oy);
 					if (t == INVALID_TILE || GetGridSpanDistance(prev, t) > GRID_MAX_SPAN_LENGTH) continue;
-					if (Command<Commands::BuildObject>::Do(DoCommandFlag::Execute, t, OBJECT_PYLON, 0).Succeeded()) p = t;
+					if (Command<Commands::BuildObject>::Do({DoCommandFlag::Execute, DoCommandFlag::Auto}, t, OBJECT_PYLON, 0).Succeeded()) p = t;
 				}
 			}
 		}
@@ -270,14 +270,15 @@ static bool ConGridReport(std::span<std::string_view> argv)
 		IConsolePrint(CC_HELP, "Print the state of the power grid simulation. Usage: 'gtd_report'.");
 		return true;
 	}
+	GridConsoleReport(fmt::format("GTD_SCENARIO_STATE scenario={} step={} steps_done={}", to_underlying(_grid_state.scenario), _grid_state.tutorial_step, _grid_stats.tutorial_steps_done));
 	GridConsoleReport(fmt::format("GTD_REPORT hours={} trips={} cascade_rounds={} storm_faults={} spans={} plants={} wind={} cloud={} dyn_runs={} ufls={} collapses={} last_nadir_mhz={} last_damping_pct={}",
 		_grid_stats.hours, _grid_stats.trips, _grid_stats.cascade_rounds, _grid_stats.storm_faults, GridSpan::GetNumItems(), GridPlant::GetNumItems(), _grid_state.wind, _grid_state.cloud,
 		_grid_stats.dynamic_runs, _grid_stats.ufls, _grid_stats.collapses, FixToInt(_grid_last_event.nadir * 1000), FixToInt(_grid_last_event.damping * 100)));
 	for (const auto &[tid, ts] : _grid_towns) {
-		if (!Company::IsValidID(ts.supplier)) continue;
+		if (!Company::IsValidID(ts.supplier) && tid != _grid_state.tutorial_town) continue;
 		const Town *t = Town::Get(tid);
-		GridConsoleReport(fmt::format("GTD_TOWN {} pop={} demand={} served={} reliability={} blackout_h={} opposition={} growth_factor={}",
-			tid.base(), t->cache.population, FixToInt(ts.demand), FixToInt(ts.served), ts.last_reliability, ts.last_blackout_hours, ts.opposition, GridTownGrowthFactor(t)));
+		GridConsoleReport(fmt::format("GTD_TOWN {} supplier={} pop={} demand={} served={} reliability={} blackout_h={} opposition={} growth_factor={}",
+			tid.base(), ts.supplier.base(), t->cache.population, FixToInt(ts.demand), FixToInt(ts.served), ts.last_reliability, ts.last_blackout_hours, ts.opposition, GridTownGrowthFactor(t)));
 	}
 	for (const auto &[cid, cs] : _grid_companies) {
 		GridConsoleReport(fmt::format("GTD_LEDGER company={} tariff={} sales={} fuel={} maint={} penalties={} last_sales={} energy={} last_energy={}",
@@ -312,6 +313,63 @@ static bool ConGridGovernor(std::span<std::string_view> argv)
 }
 
 /** @copydoc IConsoleCmdProc */
+static bool ConGridScenario(std::span<std::string_view> argv)
+{
+	if (argv.size() != 2) {
+		IConsolePrint(CC_HELP, "Turn the current game into a scenario. Usage: 'gtd_scenario tutorial|weak'.");
+		return true;
+	}
+	std::string result = GridCreateScenario(argv[1]);
+	GridConsoleReport(result.empty() ? "GTD_SCENARIO PASS" : "GTD_SCENARIO FAIL " + result);
+	return true;
+}
+
+/** @copydoc IConsoleCmdProc */
+static bool ConGridTutorialAutoplay(std::span<std::string_view> argv)
+{
+	if (argv.empty()) {
+		IConsolePrint(CC_HELP, "Play the tutorial steps automatically (test). Usage: 'gtd_tutorial_autoplay'.");
+		return true;
+	}
+	const Town *town = Town::GetIfValid(_grid_state.tutorial_town);
+	const Industry *ind = Industry::GetIfValid(_grid_state.tutorial_station);
+	std::string result;
+	if (town == nullptr || ind == nullptr || !Company::IsValidID(_local_company)) {
+		result = "no tutorial";
+	} else {
+		Backup<CompanyID> cur_company(_current_company, _local_company);
+		Company::Get(_local_company)->money = INT64_MAX / 4;
+		TileIndex s2 = GridConsoleBuildNear(town->xy, OBJECT_SUBSTATION, 8);
+		TileIndex s1 = GridConsoleBuildNear(TileAddXY(ind->location.tile, ind->location.w / 2, ind->location.h / 2), OBJECT_SUBSTATION, 6);
+		if (s1 == INVALID_TILE || s2 == INVALID_TILE) {
+			result = "no substation site";
+		} else {
+			result = GridConsoleConnect(s1, s2);
+			if (result.empty() && GridConsoleBuildNear(TileAddWrap(s2, 3, 3) != INVALID_TILE ? TileAddWrap(s2, 3, 3) : s2, OBJECT_WIND_TURBINE, 3) == INVALID_TILE) result = "no wind site";
+		}
+		cur_company.Restore();
+	}
+	GridConsoleReport(result.empty() ? "GTD_AUTOPLAY PASS" : "GTD_AUTOPLAY FAIL " + result);
+	return true;
+}
+
+/** @copydoc IConsoleCmdProc */
+static bool ConGridTileInfo(std::span<std::string_view> argv)
+{
+	if (argv.size() != 2) {
+		IConsolePrint(CC_HELP, "Describe the grid structure on a tile. Usage: 'gtd_tileinfo <tile>'.");
+		return true;
+	}
+	auto tile = ParseInteger(argv[1]);
+	if (!tile.has_value() || *tile >= Map::Size()) return false;
+	std::vector<std::string> lines;
+	GridBuildStructureLines(TileIndex(*tile), lines);
+	GridConsoleReport(fmt::format("GTD_TILE {} type={} lines={}", *tile, GetGridStructureType(TileIndex(*tile)), lines.size()));
+	for (const std::string &l : lines) GridConsoleReport("GTD_TILE  " + l);
+	return true;
+}
+
+/** @copydoc IConsoleCmdProc */
 static bool ConGridSaveDated(std::span<std::string_view> argv)
 {
 	if (argv.empty()) {
@@ -332,6 +390,9 @@ void GridRegisterConsoleCommands()
 	IConsole::CmdRegister("gtd_report", ConGridReport);
 	IConsole::CmdRegister("gtd_save_dated", ConGridSaveDated);
 	IConsole::CmdRegister("gtd_governor", ConGridGovernor);
+	IConsole::CmdRegister("gtd_scenario", ConGridScenario);
+	IConsole::CmdRegister("gtd_tileinfo", ConGridTileInfo);
+	IConsole::CmdRegister("gtd_tutorial_autoplay", ConGridTutorialAutoplay);
 	IConsole::CmdRegister("gtd_selftest", ConGridSelfTest);
 	GridPlannerRegisterConsoleCommands();
 }

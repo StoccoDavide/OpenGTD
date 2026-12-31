@@ -94,6 +94,13 @@ struct GridTownState {
 	uint16_t opp_price = 0; ///< Opposition caused by the electricity price, permille.
 };
 
+/** Scenario running in this game. */
+enum class GridScenario : uint8_t {
+	None, ///< Free play.
+	Tutorial, ///< Tutorial with goals.
+	WeakRegion, ///< Weak and unstable remote region.
+};
+
 /** Global grid state that must be saved for deterministic continuation. */
 struct GridGlobalState {
 	uint8_t last_hour = 0xFF; ///< Hour of the last grid step (0xFF = none yet).
@@ -103,6 +110,13 @@ struct GridGlobalState {
 	TileIndex storm_tile = INVALID_TILE; ///< Centre of the current storm.
 	uint8_t storm_radius = 0; ///< Radius of the current storm in tiles.
 	std::array<uint32_t, 2> random_state = { 0x2545F491, 0x6C8E9CF5 }; ///< State of the grid's own random generator.
+	GridScenario scenario = GridScenario::None; ///< Scenario of this game.
+	uint8_t tutorial_step = 0; ///< Current tutorial step.
+	uint16_t tutorial_goal = 0xFFFF; ///< Goal of the current tutorial step (0xFFFF = not created yet).
+	TownID tutorial_town = TownID::Invalid(); ///< Town of the scenario.
+	IndustryID tutorial_station = IndustryID::Invalid(); ///< Power station of the scenario.
+	int32_t tutorial_since = 0; ///< Economy date the current step started.
+	uint8_t weak_governor = 0; ///< Weak region: governor detuning still to be applied.
 };
 
 uint32_t GridRandom(uint32_t limit);

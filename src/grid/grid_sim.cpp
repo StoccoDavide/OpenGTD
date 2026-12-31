@@ -717,6 +717,7 @@ void GridRunHour(uint hour)
 	/* Rebuild every hour so the result only depends on the current game state; a client that
 	 * just loaded the game computes exactly what a running server computes. */
 	GridRebuildTopology();
+	GridScenarioTopology();
 	const GridTopology &t = _grid_topo;
 	std::set<GridSpanID> in_service_before;
 	for (const GridSpan *sp : GridSpan::Iterate()) {
@@ -840,6 +841,7 @@ void GridRunHour(uint hour)
 	}
 
 	_grid_stats.hours++;
+	GridScenarioHour();
 	GridGuiOnStep();
 }
 

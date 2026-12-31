@@ -150,6 +150,13 @@ static const SaveLoad _grid_global_desc[] = {
 	SaveLoad::Variable<VarFileType::U32>("storm_tile", SLE_OBJECT_ADDRESS(GridGlobalState, storm_tile), SaveLoadVersion::GridWeather),
 	SaveLoad::Variable<VarFileType::U8>("storm_radius", SLE_OBJECT_ADDRESS(GridGlobalState, storm_radius), SaveLoadVersion::GridWeather),
 	SaveLoad::Array<VarFileType::U32, 2>("random_state", SLE_OBJECT_ADDRESS(GridGlobalState, random_state), SaveLoadVersion::GridWeather),
+	SaveLoad::Variable<VarFileType::U8>("scenario", SLE_OBJECT_ADDRESS(GridGlobalState, scenario), SaveLoadVersion::GridScenarios),
+	SaveLoad::Variable<VarFileType::U8>("tutorial_step", SLE_OBJECT_ADDRESS(GridGlobalState, tutorial_step), SaveLoadVersion::GridScenarios),
+	SaveLoad::Variable<VarFileType::U16>("tutorial_goal", SLE_OBJECT_ADDRESS(GridGlobalState, tutorial_goal), SaveLoadVersion::GridScenarios),
+	SaveLoad::Variable<VarFileType::U16>("tutorial_town", SLE_OBJECT_ADDRESS(GridGlobalState, tutorial_town), SaveLoadVersion::GridScenarios),
+	SaveLoad::Variable<VarFileType::U16>("tutorial_station", SLE_OBJECT_ADDRESS(GridGlobalState, tutorial_station), SaveLoadVersion::GridScenarios),
+	SaveLoad::Variable<VarFileType::I32>("tutorial_since", SLE_OBJECT_ADDRESS(GridGlobalState, tutorial_since), SaveLoadVersion::GridScenarios),
+	SaveLoad::Variable<VarFileType::U8>("weak_governor", SLE_OBJECT_ADDRESS(GridGlobalState, weak_governor), SaveLoadVersion::GridScenarios),
 };
 
 /** Global grid state. */

@@ -430,6 +430,7 @@ enum class SaveLoadVersion : uint16_t {
 	GridEconomy, ///< Saveload version: 371, OpenGTD\n Per-company grid ledger and tariff.
 	GridSociety, ///< Saveload version: 372, OpenGTD\n Per-industry power supply statistics.
 	GridWeather, ///< Saveload version: 373, OpenGTD\n Weather and storms.
+	GridScenarios, ///< Saveload version: 374, OpenGTD\n Tutorial and scenario state.
 
 	MaxVersion, ///< Highest possible saveload version.
 };
