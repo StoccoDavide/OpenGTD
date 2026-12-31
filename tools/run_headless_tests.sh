@@ -1,0 +1,49 @@
+#!/bin/sh
+# All OpenGTD headless game tests. Exit code 0 when everything passes.
+# Usage: tools/run_headless_tests.sh   (uses build/openttd, or $OPENGTD_BIN)
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$ROOT"
+FAIL=0
+S="$ROOT/run/tests/scripts"
+mkdir -p "$S"
+check() { # name, pattern, log
+	if grep -q "$2" "$3"; then echo "PASS $1"; else echo "FAIL $1"; FAIL=1; grep "GTD_" "$3" | sed 's/.*GTD_/  GTD_/' | tail -5; fi
+}
+run() { # name ticks seed script-or-dir [args]
+	N="$1"; shift
+	tools/headless_run.sh "$N" "$@" > "run/tests/$N.log" 2>&1
+	echo "run/tests/$N.log"
+}
+
+# Step 2: build/demolish and save/load round trip.
+printf 'gtd_company\ngtd_selftest\ngtd_hash\nsave rt\n' > "$S/selftest.scr"
+L=$(run selftest 30 4242 "$S/selftest.scr" -g); check "build/demolish selftest" "GTD_SELFTEST PASS" "$L"
+H1=$(grep GTD_HASH "$L" | sed 's/.*GTD_HASH //' | cut -d' ' -f1)
+[ -n "$H1" ] || { echo "FAIL no hash from selftest"; FAIL=1; H1=missing; }
+printf 'gtd_hash\n' > "$S/hash.scr"
+L=$(run roundtrip 1 4242 "$S/hash.scr" -g "$ROOT/run/tests/selftest/save/rt.sav"); check "save/load round trip" "GTD_HASH $H1" "$L"
+
+# Step 3-6: simulation serves the town.
+L=$(run sim 4000 4242 tests/headless/sim -g); check "grid serves town" "GTD_TOWN 3 supplier=0 pop=[0-9]* demand=[1-9][0-9]* served=[1-9]" "$L"
+check "electricity sales booked" "GTD_LEDGER company=0 tariff=100 sales=[1-9]" "$L"
+
+# Step 7: governor tuning.
+L=$(run dyn_good 5000 4242 tests/headless/dyn_good -g); check "well tuned governors stay stable" "collapses=0 " "$L"
+L=$(run dyn_bad 5000 4242 tests/headless/dyn_bad -g); check "badly tuned governors collapse" "collapses=[1-9]" "$L"
+
+# Step 8: route planner.
+L=$(run plan 20 4242 tests/headless/plan -g); check "route planner" "GTD_PLANTEST PASS" "$L"
+
+# Step 9: scenarios.
+L=$(run tutorial 9000 4242 tests/headless/tutorial -g); check "tutorial completes" "steps_done=5" "$L"
+L=$(run weak_fixed 9000 4242 tests/headless/weak_fixed -g)
+LAST=$(grep "GTD_TOWN 26" "$L" | tail -1)
+case "$LAST" in *reliability=1000*) echo "PASS weak region recovers after retuning";; *) echo "FAIL weak region recovers after retuning: $LAST"; FAIL=1;; esac
+printf 'gtd_report\n' > "$S/report.scr"
+L=$(run load_tutorial 30 1 "$S/report.scr" -g "$ROOT/scenario/opengtd_tutorial.sav"); check "tutorial scenario loads" "scenario=1 step=0" "$L"
+L=$(run load_weak 30 1 "$S/report.scr" -g "$ROOT/scenario/opengtd_weak_region.sav"); check "weak scenario loads" "scenario=2" "$L"
+
+# Determinism and resume.
+if tools/test_determinism.sh 4242 12000 > run/tests/determinism.log 2>&1; then echo "PASS determinism and resume"; else echo "FAIL determinism and resume"; cat run/tests/determinism.log; FAIL=1; fi
+
+exit $FAIL
