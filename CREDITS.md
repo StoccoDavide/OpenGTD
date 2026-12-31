@@ -1,3 +1,9 @@
+# OpenGTD
+
+OpenGTD (unofficial power grid fork of OpenTTD 16.0) adds the power grid code in
+`src/grid/`. All credit for the underlying game goes to the OpenTTD team and contributors
+listed below.
+
 ### The OpenTTD team (in alphabetical order):
 
 - Matthijs Kooijman (blathijs) - Pathfinder-guru, Debian port (since 0.3)

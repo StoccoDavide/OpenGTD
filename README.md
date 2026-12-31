@@ -1,3 +1,30 @@
+# OpenGTD - a power grid tycoon
+
+OpenGTD is an **unofficial** fork of [OpenTTD](https://www.openttd.org) 16.0. It is not an
+official OpenTTD project and is not endorsed by the OpenTTD team. It keeps OpenTTD's map,
+towns, industries, vehicles, economy and windows, and adds a power grid:
+
+- pylons, substations and overhead lines (Landscaping menu > *Power grid construction*);
+- power stations (industries, fuelled by delivered coal or oil, or by bought fuel), wind
+  turbines, solar farms and batteries;
+- an hourly DC power flow per island with line ratings, heating, protection trips and cascades;
+- frequency dynamics after faults (swing equation with tunable governors), phase-shifting
+  transformers and a stability overlay;
+- an economy of electricity sales, fuel, maintenance and blackout penalties;
+- towns that grow with reliable, cheap power and oppose pylons, pollution and blackouts;
+- weather and storms;
+- a route planner offering a cheap, a balanced and an accepted route;
+- a tutorial and a weak-region scenario (`scenario/`).
+
+See `REPORT.md` for the state of the project, how to build and play, and how it was tested.
+OpenGTD is licensed under the GNU General Public License version 2, like OpenTTD; all
+OpenTTD copyright notices and credits are kept (see `COPYING.md` and `CREDITS.md`).
+Graphics come from OpenGFX (`tools/fetch_opengfx.sh`); no original Transport Tycoon assets are used.
+
+The original OpenTTD README follows.
+
+---
+
 # OpenTTD
 
 ## Table of contents
