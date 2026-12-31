@@ -6120,3 +6120,6 @@ STR_ERROR_GRID_LINE_SAME_END                                    :{WHITE}... both
 STR_ERROR_GRID_LINE_TOO_LONG                                    :{WHITE}... span too long (maximum 10 tiles)
 STR_ERROR_GRID_TOO_MANY_LINES                                   :{WHITE}... too many lines at this structure
 STR_ERROR_GRID_NO_LINE_HERE                                     :{WHITE}... there is no line between these structures
+STR_ERROR_GRID_ROUTE_NEEDS_SUBSTATIONS                          :{WHITE}... a route must connect two of your substations
+STR_ERROR_GRID_ROUTE_TOO_FAR                                    :{WHITE}... substations too far apart (maximum 200 tiles)
+STR_ERROR_GRID_ROUTE_NOT_FOUND                                  :{WHITE}... no suitable route for the power line found

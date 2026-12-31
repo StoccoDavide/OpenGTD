@@ -183,4 +183,5 @@ void GridRegisterConsoleCommands()
 	IConsole::CmdRegister("gtd_company", ConGridCompany);
 	IConsole::CmdRegister("gtd_hash", ConGridHash);
 	IConsole::CmdRegister("gtd_selftest", ConGridSelfTest);
+	GridPlannerRegisterConsoleCommands();
 }

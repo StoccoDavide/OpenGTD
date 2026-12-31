@@ -56,6 +56,7 @@
 #include "water_cmd.h"
 #include "waypoint_cmd.h"
 #include "grid/grid_cmd.h"
+#include "grid/grid_planner_cmd.h"
 #include "misc/endian_buffer.hpp"
 #include "string_func.h"
 

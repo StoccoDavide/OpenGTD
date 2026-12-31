@@ -9,5 +9,9 @@ add_files(
     grid_fixed.h
     grid_gui.cpp
     grid_gui.h
+    grid_planner.cpp
+    grid_planner.h
+    grid_planner_cmd.h
+    grid_planner_console.cpp
     grid_type.h
 )
