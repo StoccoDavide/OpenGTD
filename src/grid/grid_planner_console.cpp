@@ -77,7 +77,7 @@ static std::string GridPlanTestInner()
 		sub_b = GridConsoleBuildNear(cb, OBJECT_SUBSTATION, 8);
 	}
 	if (sub_a == INVALID_TILE || sub_b == INVALID_TILE) return "could not build the substations";
-	GridConsoleReport(fmt::format("GTD_PLAN substations a=({},{}) b=({},{}) town=({},{}) distance={}",
+	GridConsoleReport(fmt::format("GTD_PLANINFO substations a=({},{}) b=({},{}) town=({},{}) distance={}",
 			TileX(sub_a), TileY(sub_a), TileX(sub_b), TileY(sub_b), TileX(town->xy), TileY(town->xy), DistanceMax(sub_a, sub_b)));
 
 	std::array<GridRoutePlan, to_underlying(GridRouteProfile::End)> plans;
@@ -93,7 +93,7 @@ static std::string GridPlanTestInner()
 
 	std::string failure;
 	auto fail = [&](const std::string &reason) {
-		GridConsoleReport("GTD_PLANTEST FAIL reason: " + reason);
+		GridConsoleReport("GTD_PLANINFO check failed: " + reason);
 		if (failure.empty()) failure = reason;
 	};
 	if (!cheap.found || !balanced.found || !accepted.found) return "a profile found no route";
@@ -130,7 +130,7 @@ static std::string GridPlanTestInner()
 		if (s->owner != _current_company || s->GetLength() > GRID_MAX_SPAN_LENGTH) return "invalid new span";
 	}
 	if (!GridPlanTestConnected(sub_a, sub_b, new_spans)) return "substations not connected by the new spans";
-	GridConsoleReport(fmt::format("GTD_PLAN built balanced spans={} cost={}", new_spans.size(), static_cast<int64_t>(res.GetCost())));
+	GridConsoleReport(fmt::format("GTD_PLANINFO built balanced spans={} cost={}", new_spans.size(), static_cast<int64_t>(res.GetCost())));
 	return {};
 }
 
