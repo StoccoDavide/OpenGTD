@@ -64,6 +64,7 @@
 #include "table/pricebase.h"
 
 #include "grid/grid.h"
+#include "grid/grid_sim.h"
 
 #include "safeguards.h"
 
@@ -1069,6 +1070,7 @@ static uint DeliverGoodsToIndustry(const Station *st, CargoType cargo_type, uint
 		it->waiting += amount;
 		it->GetOrCreateHistory()[THIS_MONTH].accepted += amount;
 		it->last_accepted = TimerGameEconomy::date;
+		GridOnFuelDelivered(ind, cargo_type, amount);
 		num_pieces -= amount;
 		accepted += amount;
 

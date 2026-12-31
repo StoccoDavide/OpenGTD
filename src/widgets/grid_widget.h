@@ -31,6 +31,8 @@ enum GridOverviewWidgets : WidgetID {
 	WID_GRO_CAPTION, ///< Caption.
 	WID_GRO_PANEL, ///< Main text panel.
 	WID_GRO_SCROLLBAR, ///< Scrollbar of the panel.
+	WID_GRO_TARIFF_DOWN, ///< Lower the tariff.
+	WID_GRO_TARIFF_UP, ///< Raise the tariff.
 };
 
 /** Widgets of the #GridStructureWindow class. */

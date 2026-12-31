@@ -13,6 +13,9 @@
 #include "../core/pool_type.hpp"
 #include "../company_type.h"
 #include "../tile_type.h"
+#include "../industry_type.h"
+#include "../town_type.h"
+#include "../economy_type.h"
 #include "grid_type.h"
 #include "grid_fixed.h"
 
@@ -50,5 +53,89 @@ struct GridSpan : GridSpanPool::PoolItem<&_grid_span_pool> {
 	 */
 	bool Touches(TileIndex tile) const { return tile == this->tile_a || tile == this->tile_b; }
 };
+
+using GridPlantPool = Pool<GridPlant, GridPlantID, 64>;
+extern GridPlantPool _grid_plant_pool;
+
+/** A generator or storage unit connected to the grid. */
+struct GridPlant : GridPlantPool::PoolItem<&_grid_plant_pool> {
+	GridPlantKind kind = GridPlantKind::Thermal; ///< Kind of plant.
+	Owner owner = INVALID_OWNER; ///< Owner (company whose grid it feeds).
+	TileIndex tile = INVALID_TILE; ///< Object tile (renewables, batteries) or industry location (thermal).
+	IndustryID industry = IndustryID::Invalid(); ///< Industry of a thermal plant.
+	Fix fuel = 0; ///< Fuel stock in tonnes (thermal).
+	Fix soc = 0; ///< State of charge in MWh (battery).
+	Fix output = 0; ///< Output of the last hour in MW (negative = charging).
+	Fix gov_gain = 0; ///< Governor gain in MW per Hz of frequency deviation (thermal).
+	uint8_t gov_delay = 0; ///< Governor delay in tenths of a second (thermal).
+
+	GridPlant(GridPlantID index) : GridPlantPool::PoolItem<&_grid_plant_pool>(index) {}
+	GridPlant(GridPlantID index, GridPlantKind kind, Owner owner, TileIndex tile, IndustryID industry) :
+		GridPlantPool::PoolItem<&_grid_plant_pool>(index), kind(kind), owner(owner), tile(tile), industry(industry) {}
+
+	Fix GetCapacity() const;
+	Fix GetEnergyCapacity() const;
+};
+
+/** Per-town grid statistics. */
+struct GridTownState {
+	CompanyID supplier = INVALID_OWNER; ///< Company whose substation serves the town, or INVALID_OWNER.
+	Fix demand = 0; ///< Demand in the last hour (MW).
+	Fix served = 0; ///< Served load in the last hour (MW).
+	Fix month_demand = 0; ///< Energy demanded this month (MWh).
+	Fix month_served = 0; ///< Energy served this month (MWh).
+	uint16_t month_blackout_hours = 0; ///< Hours with less than 90% served this month.
+	uint16_t last_reliability = 1000; ///< Served energy share of the last month, permille.
+	uint16_t last_blackout_hours = 0; ///< Blackout hours of the last month.
+	uint16_t opposition = 0; ///< Public opposition, permille.
+	uint16_t opp_pylons = 0; ///< Opposition caused by nearby pylons and lines, permille.
+	uint16_t opp_pollution = 0; ///< Opposition caused by pollution of nearby thermal plants, permille.
+	uint16_t opp_blackouts = 0; ///< Opposition caused by blackouts, permille.
+	uint16_t opp_price = 0; ///< Opposition caused by the electricity price, permille.
+};
+
+/** Global grid state that must be saved for deterministic continuation. */
+struct GridGlobalState {
+	uint8_t last_hour = 0xFF; ///< Hour of the last grid step (0xFF = none yet).
+	uint16_t wind = 400; ///< Wind speed in permille of the turbine rated speed.
+	uint16_t cloud = 300; ///< Cloud cover in permille.
+	uint16_t storm_hours = 0; ///< Remaining hours of the current storm (0 = no storm).
+	TileIndex storm_tile = INVALID_TILE; ///< Centre of the current storm.
+	uint8_t storm_radius = 0; ///< Radius of the current storm in tiles.
+	std::array<uint32_t, 2> random_state = { 0x2545F491, 0x6C8E9CF5 }; ///< State of the grid's own random generator.
+};
+
+uint32_t GridRandom(uint32_t limit);
+bool GridChance(uint32_t a, uint32_t b);
+
+/** Categories of the grid ledger. */
+enum class GridLedger : uint8_t {
+	Sales, ///< Electricity sales (negative = income).
+	Fuel, ///< Bought fuel.
+	Maintenance, ///< Maintenance of structures, lines and plants.
+	Penalties, ///< Penalties for unserved demand.
+	End, ///< End marker.
+};
+
+/** Per-company grid economy. */
+struct GridCompanyState {
+	uint16_t tariff = 100; ///< Electricity tariff in percent of the standard price.
+	std::array<Fix, to_underlying(GridLedger::End)> pending{}; ///< Accumulated, not yet booked amounts (positive = cost).
+	std::array<Money, to_underlying(GridLedger::End)> month_money{}; ///< Booked this month (positive = cost).
+	std::array<Money, to_underlying(GridLedger::End)> last_money{}; ///< Booked last month.
+	Fix month_energy = 0; ///< Energy sold this month (MWh).
+	Fix last_energy = 0; ///< Energy sold last month (MWh).
+};
+
+/** Per-industry power supply statistics. */
+struct GridIndustryState {
+	Fix month_demand = 0; ///< Energy demanded this month (MWh).
+	Fix month_served = 0; ///< Energy served this month (MWh).
+};
+
+extern std::map<TownID, GridTownState> _grid_towns;
+extern std::map<IndustryID, GridIndustryState> _grid_industries;
+extern std::map<CompanyID, GridCompanyState> _grid_companies;
+extern GridGlobalState _grid_state;
 
 #endif /* GRID_BASE_H */

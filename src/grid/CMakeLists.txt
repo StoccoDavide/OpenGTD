@@ -6,8 +6,17 @@ add_files(
     grid_cmd.h
     grid_console.cpp
     grid_console.h
+    grid_dynamics.cpp
+    grid_dynamics.h
+    grid_economy.cpp
     grid_fixed.h
+    grid_flow.cpp
+    grid_flow.h
     grid_gui.cpp
     grid_gui.h
+    grid_sim.cpp
+    grid_sim.h
+    grid_society.cpp
     grid_type.h
+    grid_weather.cpp
 )

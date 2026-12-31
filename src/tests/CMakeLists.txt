@@ -3,6 +3,8 @@ add_test_files(
     bitmath_func.cpp
     enum_over_optimisation.cpp
     flatset_type.cpp
+    grid_dynamics.cpp
+    grid_flow.cpp
     history_func.cpp
     landscape_partial_pixel_z.cpp
     math_func.cpp

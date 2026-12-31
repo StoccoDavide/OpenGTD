@@ -45,6 +45,7 @@
 #include "table/object_land.h"
 
 #include "grid/grid.h"
+#include "grid/grid_gui.h"
 
 #include "safeguards.h"
 
@@ -758,6 +759,10 @@ static void TileLoop_Object(TileIndex tile)
 /** @copydoc ClickTileProc */
 static bool ClickTile_Object(TileIndex tile)
 {
+	if (IsGridObjectType(GetObjectType(tile))) {
+		ShowGridStructureWindow(Object::GetByTile(tile)->location.tile);
+		return true;
+	}
 	if (!IsObjectType(tile, OBJECT_HQ)) return false;
 
 	ShowCompany(GetTileOwner(tile));

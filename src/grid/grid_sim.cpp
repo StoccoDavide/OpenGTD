@@ -1,0 +1,842 @@
+/*
+ * This file is part of OpenGTD, a fork of OpenTTD.
+ * OpenGTD is free software; you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, version 2.
+ * OpenGTD is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ * See the GNU General Public License for more details. You should have received a copy of the GNU General Public License along with OpenGTD. If not, see <https://www.gnu.org/licenses/old-licenses/gpl-2.0>.
+ */
+
+/**
+ * @file grid_sim.cpp Hourly power grid simulation: topology, demand, dispatch, DC flow, heating, trips and cascades.
+ *
+ * Everything here runs inside the game loop and only uses fixed point integers,
+ * so all clients compute identical results.
+ */
+
+#include "../stdafx.h"
+#include "../core/pool_func.hpp"
+#include "../map_func.h"
+#include "../tile_map.h"
+#include "../object_map.h"
+#include "../object_base.h"
+#include "../industry.h"
+#include "../town.h"
+#include "../company_base.h"
+#include "../news_func.h"
+#include "../company_func.h"
+#include "../strings_func.h"
+#include "../window_func.h"
+#include "../timer/timer.h"
+#include "../timer/timer_game_tick.h"
+#include "../timer/timer_game_economy.h"
+#include "../debug.h"
+#include "../settings_type.h"
+#include "grid.h"
+#include "grid_base.h"
+#include "grid_flow.h"
+#include "grid_sim.h"
+#include "grid_gui.h"
+
+#include "../table/strings.h"
+
+#include "../safeguards.h"
+
+GridPlantPool _grid_plant_pool("GridPlant");
+INSTANTIATE_POOL_METHODS(GridPlant)
+
+std::map<TownID, GridTownState> _grid_towns; ///< Per town grid statistics.
+std::map<IndustryID, GridIndustryState> _grid_industries; ///< Per industry grid statistics.
+GridGlobalState _grid_state; ///< Saved global grid state.
+
+static constexpr IndustryType GRID_POWER_STATION_TYPE = 1; ///< The original power station industry type.
+
+/** Demand of towns per hour of the day, permille of the peak. */
+static const uint16_t _grid_demand_curve[GRID_HOURS_PER_DAY] = {
+	600, 560, 540, 530, 540, 600, 720, 850, 900, 880, 860, 850,
+	850, 840, 830, 840, 880, 950, 1000, 980, 920, 820, 720, 650,
+};
+
+/** Solar output per hour of the day, permille of the capacity on a clear day. */
+static const uint16_t _grid_solar_curve[GRID_HOURS_PER_DAY] = {
+	0, 0, 0, 0, 0, 0, 50, 200, 400, 600, 780, 900,
+	950, 900, 780, 600, 400, 200, 50, 0, 0, 0, 0, 0,
+};
+
+/**
+ * Demand curve factor of an hour.
+ * @param hour Hour of the day.
+ * @return Factor in fixed point (1.0 = peak).
+ */
+Fix GridDemandCurve(uint hour)
+{
+	return FixFromRatio(_grid_demand_curve[hour % GRID_HOURS_PER_DAY], 1000);
+}
+
+/**
+ * Solar availability of an hour on a clear day.
+ * @param hour Hour of the day.
+ * @return Factor in fixed point.
+ */
+Fix GridSolarCurve(uint hour)
+{
+	return FixFromRatio(_grid_solar_curve[hour % GRID_HOURS_PER_DAY], 1000);
+}
+
+/**
+ * Power capacity of a plant.
+ * @return Capacity in MW.
+ */
+Fix GridPlant::GetCapacity() const
+{
+	switch (this->kind) {
+		case GridPlantKind::Thermal: {
+			const Industry *ind = Industry::GetIfValid(this->industry);
+			if (ind == nullptr) return 0;
+			/* Bigger power stations (by production level) have more units. */
+			return FixFromInt(40) * std::max<int>(1, ind->prod_level / 16);
+		}
+		case GridPlantKind::Wind: return FixFromInt(6);
+		case GridPlantKind::Solar: return FixFromInt(5);
+		case GridPlantKind::Battery: return FixFromInt(20);
+		default: NOT_REACHED();
+	}
+}
+
+/**
+ * Energy capacity of a storage plant.
+ * @return Capacity in MWh (0 for generators).
+ */
+Fix GridPlant::GetEnergyCapacity() const
+{
+	return this->kind == GridPlantKind::Battery ? FixFromInt(80) : 0;
+}
+
+/**
+ * Whether an industry is a thermal power station.
+ * @param ind Industry.
+ * @return True for power stations.
+ */
+bool GridIsPowerStation(const Industry *ind)
+{
+	return ind != nullptr && ind->type == GRID_POWER_STATION_TYPE;
+}
+
+/* ---------- Topology ---------- */
+
+/** One electrical branch: a chain of spans between two buses. */
+struct GridTopoBranch {
+	uint32_t bus_a; ///< First bus.
+	uint32_t bus_b; ///< Second bus.
+	uint32_t length; ///< Total length in tiles.
+	std::vector<std::pair<GridSpanID, bool>> spans; ///< Spans and whether they point from bus_a to bus_b.
+	int32_t phase_shift = 0; ///< Phase shift of the branch in milliradians.
+};
+
+/** Electrical topology derived from the structures and spans. Not saved; rebuilt when dirty. */
+struct GridTopology {
+	std::vector<TileIndex> bus_tiles; ///< Tile of each bus.
+	std::vector<Owner> bus_owner; ///< Owner of each bus.
+	std::map<TileIndex, uint32_t> bus_of_tile; ///< Bus index of a structure tile.
+	std::vector<GridTopoBranch> branches; ///< All branches.
+	std::vector<std::vector<GridPlantID>> bus_plants; ///< Plants per bus.
+	std::vector<std::vector<TownID>> bus_towns; ///< Towns per bus.
+	std::vector<std::vector<IndustryID>> bus_industries; ///< Industry loads per bus.
+	bool valid = false; ///< Whether this topology is up to date.
+};
+
+static GridTopology _grid_topo; ///< Cached topology.
+static bool _grid_topo_dirty = true; ///< Topology must be rebuilt.
+
+/** Mark the topology for rebuilding at the next grid step. */
+void GridSimMarkTopologyDirty()
+{
+	_grid_topo_dirty = true;
+}
+
+/**
+ * Find the closest substation of an owner (or of any owner) to a tile.
+ * @param tile Tile.
+ * @param radius Maximum distance (DistanceMax).
+ * @param owner Owner filter or INVALID_OWNER for any owner.
+ * @return The substation tile or INVALID_TILE.
+ */
+static TileIndex FindClosestSubstation(TileIndex tile, uint radius, Owner owner)
+{
+	TileIndex best = INVALID_TILE;
+	uint best_dist = UINT_MAX;
+	for (TileIndex sub : _grid_topo.bus_tiles) {
+		if (GetGridStructureType(sub) != OBJECT_SUBSTATION) continue;
+		if (owner != INVALID_OWNER && GetTileOwner(sub) != owner) continue;
+		uint d = DistanceMax(tile, sub);
+		if (d <= radius && (d < best_dist || (d == best_dist && sub < best))) {
+			best = sub;
+			best_dist = d;
+		}
+	}
+	return best;
+}
+
+/**
+ * Distance from a tile to the nearest tile of an industry.
+ * @param ind Industry.
+ * @param tile Tile.
+ * @return Distance.
+ */
+static uint DistanceToIndustry(const Industry *ind, TileIndex tile)
+{
+	const TileArea &a = ind->location;
+	int x = Clamp<int>(TileX(tile), TileX(a.tile), TileX(a.tile) + a.w - 1);
+	int y = Clamp<int>(TileY(tile), TileY(a.tile), TileY(a.tile) + a.h - 1);
+	return DistanceMax(tile, TileXY(x, y));
+}
+
+/** Rebuild the electrical topology, plant ownership and load attachments. */
+static void GridRebuildTopology()
+{
+	GridTopology &t = _grid_topo;
+	t = {};
+
+	/* Degree of every structure. */
+	std::map<TileIndex, std::vector<GridSpan *>> adjacency;
+	for (GridSpan *s : GridSpan::Iterate()) {
+		adjacency[s->tile_a].push_back(s);
+		adjacency[s->tile_b].push_back(s);
+	}
+
+	/* Buses: all substations, and pylons that are not simple pass-through pylons. Object pool order is deterministic. */
+	for (const Object *o : Object::Iterate()) {
+		if (o->type != OBJECT_SUBSTATION && o->type != OBJECT_PYLON) continue;
+		TileIndex tile = o->location.tile;
+		if (o->type == OBJECT_PYLON) {
+			auto it = adjacency.find(tile);
+			size_t degree = it == adjacency.end() ? 0 : it->second.size();
+			if (degree == 2 || degree == 0) continue;
+		}
+		t.bus_of_tile[tile] = static_cast<uint32_t>(t.bus_tiles.size());
+		t.bus_tiles.push_back(tile);
+		t.bus_owner.push_back(GetTileOwner(tile));
+	}
+
+	/* Branches: walk from every bus along each span through pass-through pylons. */
+	std::set<GridSpanID> used;
+	for (uint32_t bus = 0; bus < t.bus_tiles.size(); bus++) {
+		TileIndex start = t.bus_tiles[bus];
+		auto it = adjacency.find(start);
+		if (it == adjacency.end()) continue;
+		for (GridSpan *first : it->second) {
+			if (used.contains(first->index)) continue;
+			GridTopoBranch br{};
+			br.bus_a = bus;
+			TileIndex prev = start;
+			GridSpan *cur = first;
+			uint32_t end_bus = UINT32_MAX;
+			while (cur != nullptr) {
+				used.insert(cur->index);
+				br.spans.emplace_back(cur->index, cur->tile_a == prev);
+				br.length += cur->GetLength();
+				if (cur->flags.Test(GridSpanFlag::PhaseShifter)) br.phase_shift += (cur->tile_a == prev) ? cur->phase_shift : -cur->phase_shift;
+				TileIndex next = cur->GetOtherEnd(prev);
+				auto bit = t.bus_of_tile.find(next);
+				if (bit != t.bus_of_tile.end()) {
+					end_bus = bit->second;
+					break;
+				}
+				/* Pass-through pylon: continue with its other span. */
+				GridSpan *following = nullptr;
+				for (GridSpan *s : adjacency[next]) {
+					if (s != cur && !used.contains(s->index)) following = s;
+				}
+				prev = next;
+				cur = following;
+			}
+			if (end_bus == UINT32_MAX || end_bus == bus) continue; // dangling chain or loop back to the same bus
+			br.bus_b = end_bus;
+			t.branches.push_back(std::move(br));
+		}
+	}
+
+	t.bus_plants.resize(t.bus_tiles.size());
+	t.bus_towns.resize(t.bus_tiles.size());
+	t.bus_industries.resize(t.bus_tiles.size());
+
+	/* Thermal plants: one per power station industry; owned by the company of the closest substation. */
+	std::set<IndustryID> have_plant;
+	for (GridPlant *p : GridPlant::Iterate()) {
+		if (p->kind != GridPlantKind::Thermal) continue;
+		if (!Industry::IsValidID(p->industry) || have_plant.contains(p->industry)) {
+			delete p;
+			continue;
+		}
+		have_plant.insert(p->industry);
+	}
+	for (const Industry *ind : Industry::Iterate()) {
+		if (!GridIsPowerStation(ind) || have_plant.contains(ind->index)) continue;
+		if (!GridPlant::CanAllocateItem()) break;
+		GridPlant::Create(GridPlantKind::Thermal, INVALID_OWNER, ind->location.tile, ind->index);
+	}
+
+	for (GridPlant *p : GridPlant::Iterate()) {
+		TileIndex sub = INVALID_TILE;
+		if (p->kind == GridPlantKind::Thermal) {
+			const Industry *ind = Industry::Get(p->industry);
+			uint best = UINT_MAX;
+			for (TileIndex s : t.bus_tiles) {
+				if (GetGridStructureType(s) != OBJECT_SUBSTATION) continue;
+				uint d = DistanceToIndustry(ind, s);
+				if (d <= GRID_PLANT_CONNECT_RADIUS && (d < best || (d == best && s < sub))) {
+					best = d;
+					sub = s;
+				}
+			}
+			/* A plant stays with its owner as long as that owner has a substation in range. */
+			if (sub != INVALID_TILE && p->owner != INVALID_OWNER && p->owner != GetTileOwner(sub)) {
+				for (TileIndex s : t.bus_tiles) {
+					if (GetGridStructureType(s) == OBJECT_SUBSTATION && GetTileOwner(s) == p->owner && DistanceToIndustry(ind, s) <= GRID_PLANT_CONNECT_RADIUS) {
+						sub = s;
+						break;
+					}
+				}
+			}
+			p->owner = sub != INVALID_TILE ? GetTileOwner(sub) : p->owner;
+		} else {
+			sub = FindClosestSubstation(p->tile, GRID_PLANT_CONNECT_RADIUS, p->owner);
+		}
+		if (sub != INVALID_TILE) t.bus_plants[t.bus_of_tile[sub]].push_back(p->index);
+	}
+
+	/* Towns: served by the closest substation within range of the centre. */
+	for (const Town *town : Town::Iterate()) {
+		TileIndex sub = FindClosestSubstation(town->xy, GRID_TOWN_CONNECT_RADIUS, INVALID_OWNER);
+		GridTownState &ts = _grid_towns[town->index];
+		ts.supplier = sub != INVALID_TILE ? GetTileOwner(sub) : INVALID_OWNER;
+		if (sub != INVALID_TILE) t.bus_towns[t.bus_of_tile[sub]].push_back(town->index);
+	}
+	/* Forget towns that no longer exist. */
+	for (auto it = _grid_towns.begin(); it != _grid_towns.end();) {
+		it = Town::IsValidID(it->first) ? std::next(it) : _grid_towns.erase(it);
+	}
+
+	/* Other industries are loads when a substation is close. */
+	for (const Industry *ind : Industry::Iterate()) {
+		if (GridIsPowerStation(ind)) continue;
+		TileIndex best = INVALID_TILE;
+		uint best_dist = UINT_MAX;
+		for (TileIndex s : t.bus_tiles) {
+			if (GetGridStructureType(s) != OBJECT_SUBSTATION) continue;
+			uint d = DistanceToIndustry(ind, s);
+			if (d <= GRID_PLANT_CONNECT_RADIUS && (d < best_dist || (d == best_dist && s < best))) {
+				best_dist = d;
+				best = s;
+			}
+		}
+		if (best != INVALID_TILE) t.bus_industries[t.bus_of_tile[best]].push_back(ind->index);
+	}
+
+	t.valid = true;
+	_grid_topo_dirty = false;
+}
+
+/* ---------- Hourly step ---------- */
+
+/**
+ * Peak demand of a town.
+ * @param town Town.
+ * @return Peak demand in MW (10 kW per inhabitant).
+ */
+Fix GridTownPeakDemand(const Town *town)
+{
+	return FixFromRatio(town->cache.population, 100);
+}
+
+/**
+ * Demand of an industry load.
+ * @return Demand in MW.
+ */
+static Fix GridIndustryDemand()
+{
+	return FixFromInt(4);
+}
+
+static constexpr Fix GRID_SUSCEPTANCE_PER_TILE = FixFromInt(20000); ///< Susceptance of one tile of line in MW/rad (divided by length).
+static constexpr Fix GRID_SPAN_RATING = FixFromInt(200); ///< Thermal rating of a line in MW.
+static constexpr Fix GRID_HEAT_TRIP = FixFromRatio(115, 100); ///< Heating level that trips a line.
+static constexpr Fix GRID_INSTANT_TRIP = FixFromRatio(150, 100); ///< Loading that trips a line immediately.
+static constexpr uint16_t GRID_RECLOSE_HOURS = 6; ///< Hours a tripped line stays open.
+
+/** Results of one hour per bus. */
+struct GridBusHour {
+	Fix load = 0; ///< Demand (MW).
+	Fix served = 0; ///< Served demand (MW).
+	Fix gen = 0; ///< Generation (MW, negative for charging storage).
+};
+
+static std::vector<GridBusHour> _grid_bus_hour; ///< Results of the last hour per bus.
+
+/**
+ * Availability of a plant in an hour (before dispatch).
+ * @param p Plant.
+ * @param hour Hour of the day.
+ * @return Available power in MW.
+ */
+static Fix GridPlantAvailable(const GridPlant *p, uint hour)
+{
+	Fix cap = p->GetCapacity();
+	switch (p->kind) {
+		case GridPlantKind::Thermal: return cap;
+		case GridPlantKind::Wind: return FixMul(cap, GridWindFactor());
+		case GridPlantKind::Solar: return FixMul(FixMul(cap, GridSolarCurve(hour)), GridSunFactor());
+		case GridPlantKind::Battery: return std::min(cap, p->soc);
+		default: NOT_REACHED();
+	}
+}
+
+/**
+ * Dispatch all plants of one island and compute the served load.
+ * @param buses Buses of the island.
+ * @param hour Hour of the day.
+ * @param injections Output injections per bus (generation - served load).
+ */
+static void GridDispatchHourIsland(const std::vector<uint32_t> &buses, uint hour, std::vector<Fix> &injections)
+{
+	const GridTopology &t = _grid_topo;
+	Fix load = 0, renewable = 0, battery = 0, thermal = 0;
+	for (uint32_t b : buses) {
+		load += _grid_bus_hour[b].load;
+		for (GridPlantID id : t.bus_plants[b]) {
+			const GridPlant *p = GridPlant::Get(id);
+			Fix avail = GridPlantAvailable(p, hour);
+			switch (p->kind) {
+				case GridPlantKind::Thermal: thermal += avail; break;
+				case GridPlantKind::Battery: battery += avail; break;
+				default: renewable += avail; break;
+			}
+		}
+	}
+
+	/* Merit order: renewables, thermal, then batteries; batteries also cover the evening peak. */
+	bool peak = hour >= 17 && hour <= 21;
+	Fix use_renewable = std::min(renewable, load);
+	Fix rest = load - use_renewable;
+	Fix use_battery = peak ? std::min(battery, rest) : 0;
+	rest -= use_battery;
+	Fix use_thermal = std::min(thermal, rest);
+	rest -= use_thermal;
+	if (rest > 0 && !peak) {
+		Fix extra = std::min(battery, rest);
+		use_battery += extra;
+		rest -= extra;
+	}
+	Fix supplied = load - rest;
+	Fix surplus = renewable - use_renewable; // available for charging
+
+	/* Charging capacity of batteries for the surplus (and cheap night charging from thermal). */
+	Fix charge_room = 0;
+	for (uint32_t b : buses) {
+		for (GridPlantID id : t.bus_plants[b]) {
+			const GridPlant *p = GridPlant::Get(id);
+			if (p->kind == GridPlantKind::Battery) charge_room += std::min(p->GetCapacity(), p->GetEnergyCapacity() - p->soc);
+		}
+	}
+	Fix night_charge = (hour < 6) ? std::min(charge_room, thermal - use_thermal) : 0;
+	Fix use_charge = std::min(charge_room, surplus + night_charge);
+	Fix extra_thermal = std::max<Fix>(0, use_charge - surplus);
+	use_thermal += extra_thermal;
+
+	/* Generation per plant, proportional to availability within each class. */
+	for (uint32_t b : buses) {
+		GridBusHour &bh = _grid_bus_hour[b];
+		bh.served = load > 0 ? FixMul(bh.load, FixDiv(supplied, load)) : 0;
+		bh.gen = 0;
+		for (GridPlantID id : t.bus_plants[b]) {
+			GridPlant *p = GridPlant::Get(id);
+			Fix avail = GridPlantAvailable(p, hour);
+			Fix out = 0;
+			switch (p->kind) {
+				case GridPlantKind::Thermal: out = thermal > 0 ? FixMul(avail, FixDiv(use_thermal, thermal)) : 0; break;
+				case GridPlantKind::Battery: {
+					Fix room = std::min(p->GetCapacity(), p->GetEnergyCapacity() - p->soc);
+					out = battery > 0 ? FixMul(avail, FixDiv(use_battery, battery)) : 0;
+					if (charge_room > 0) out -= FixMul(room, FixDiv(use_charge, charge_room));
+					break;
+				}
+				default: out = renewable > 0 ? FixMul(avail, FixDiv(use_renewable + std::min(surplus, use_charge), renewable)) : 0; break;
+			}
+			p->output = out;
+			bh.gen += out;
+		}
+	}
+
+	/* Exact balance: rounding remainder goes to the bus with the largest generation (lowest index on ties). */
+	Fix sum = 0;
+	uint32_t slack = buses.front();
+	for (uint32_t b : buses) {
+		injections[b] = _grid_bus_hour[b].gen - _grid_bus_hour[b].served;
+		sum += injections[b];
+		if (_grid_bus_hour[b].gen > _grid_bus_hour[slack].gen) slack = b;
+	}
+	if (sum != 0) {
+		/* Put the mismatch on the served load of the slack bus when it has no generation, else on generation. */
+		if (_grid_bus_hour[slack].gen != 0) {
+			_grid_bus_hour[slack].gen -= sum;
+		} else {
+			_grid_bus_hour[slack].served += sum;
+		}
+		injections[slack] -= sum;
+	}
+}
+
+/**
+ * Convert the topology into solver branches.
+ * @return Branches with current service state.
+ */
+static std::vector<GridFlowBranch> GridMakeFlowBranches()
+{
+	std::vector<GridFlowBranch> result;
+	for (const GridTopoBranch &br : _grid_topo.branches) {
+		GridFlowBranch fb{};
+		fb.from = br.bus_a;
+		fb.to = br.bus_b;
+		fb.susceptance = GRID_SUSCEPTANCE_PER_TILE / std::max<uint32_t>(1, br.length);
+		fb.phase_shift = FixFromRatio(br.phase_shift, 1000);
+		fb.rating = GRID_SPAN_RATING;
+		fb.in_service = true;
+		for (auto [id, forward] : br.spans) {
+			if (!GridSpan::Get(id)->IsInService()) fb.in_service = false;
+		}
+		result.push_back(fb);
+	}
+	return result;
+}
+
+/**
+ * Trip a branch: open all its spans.
+ * @param index Branch index.
+ * @param loading Loading in percent at the trip.
+ */
+static void GridTripBranch(size_t index, int loading)
+{
+	const GridTopoBranch &br = _grid_topo.branches[index];
+	for (auto [id, forward] : br.spans) {
+		GridSpan *s = GridSpan::Get(id);
+		s->flags.Set(GridSpanFlag::Tripped);
+		s->reclose_hours = GRID_RECLOSE_HOURS;
+		s->flow = 0;
+	}
+	TileIndex tile = _grid_topo.bus_tiles[br.bus_a];
+	Owner owner = _grid_topo.bus_owner[br.bus_a];
+	Debug(Facility::Grid, Severity::Debug1, "trip branch {} at tile {} loading {}%", index, tile.base(), loading);
+	if (owner == _local_company) {
+		const Town *town = ClosestTownFromTile(tile, UINT_MAX);
+		if (town != nullptr) AddTileNewsItem(GetEncodedString(STR_NEWS_GRID_LINE_TRIPPED, town->index, loading), NewsType::Accident, tile);
+	}
+	_grid_stats.trips++;
+}
+
+GridSimStats _grid_stats; ///< Statistics of the simulation (not saved, for tests and GUI).
+
+/**
+ * Solve the flows of the whole grid for the current service state and dispatch.
+ * @param hour Hour of the day.
+ * @param branches Solver branches (service state must be current).
+ * @param flows Output flows per branch.
+ */
+static void GridSolveAll(uint hour, const std::vector<GridFlowBranch> &branches, std::vector<Fix> &flows)
+{
+	uint32_t n = static_cast<uint32_t>(_grid_topo.bus_tiles.size());
+	std::vector<Fix> injections(n, 0);
+	std::vector<Fix> theta(n, 0);
+	flows.assign(branches.size(), 0);
+
+	for (const std::vector<uint32_t> &island : GridFindIslands(n, branches)) {
+		GridDispatchHourIsland(island, hour, injections);
+		if (island.size() < 2) continue;
+		uint32_t slack = island.front();
+		for (uint32_t b : island) {
+			if (_grid_bus_hour[b].gen > _grid_bus_hour[slack].gen) slack = b;
+		}
+		GridFlowSolver solver;
+		if (!solver.Factorize(island, branches, slack)) continue;
+		solver.Solve(injections, theta);
+	}
+	for (size_t i = 0; i < branches.size(); i++) {
+		if (branches[i].in_service) flows[i] = GridBranchFlow(branches[i], theta);
+	}
+}
+
+/**
+ * Run one grid hour: demand, dispatch, flows, heating, protection and cascades.
+ * @param hour Hour of the day.
+ */
+void GridRunHour(uint hour)
+{
+	/* Rebuild every hour so the result only depends on the current game state; a client that
+	 * just loaded the game computes exactly what a running server computes. */
+	GridRebuildTopology();
+	const GridTopology &t = _grid_topo;
+	GridWeatherHour();
+	uint32_t n = static_cast<uint32_t>(t.bus_tiles.size());
+
+	/* Reclose lines whose protection timer expired; cool down tripped lines. */
+	for (GridSpan *s : GridSpan::Iterate()) {
+		if (s->IsInService()) continue;
+		s->temperature = s->temperature * 3 / 4;
+		if (s->reclose_hours > 0) s->reclose_hours--;
+		if (s->reclose_hours == 0) s->flags.Reset(GridSpanFlag::Tripped);
+	}
+
+	/* Demand per bus. */
+	_grid_bus_hour.assign(n, {});
+	Fix curve = GridDemandCurve(hour);
+	for (uint32_t b = 0; b < n; b++) {
+		for (TownID tid : t.bus_towns[b]) {
+			const Town *town = Town::GetIfValid(tid);
+			if (town != nullptr) _grid_bus_hour[b].load += FixMul(GridTownPeakDemand(town), curve);
+		}
+		for (IndustryID iid : t.bus_industries[b]) {
+			if (Industry::IsValidID(iid)) _grid_bus_hour[b].load += GridIndustryDemand();
+		}
+	}
+	for (GridPlant *p : GridPlant::Iterate()) p->output = 0;
+
+	/* Protection loop: instantaneous trips cascade within the hour. */
+	std::vector<GridFlowBranch> branches = GridMakeFlowBranches();
+	std::vector<Fix> flows;
+	for (uint round = 0; round < 16; round++) {
+		GridSolveAll(hour, branches, flows);
+		bool tripped = false;
+		for (size_t i = 0; i < branches.size(); i++) {
+			if (!branches[i].in_service) continue;
+			if (FixAbs(flows[i]) > FixMul(branches[i].rating, GRID_INSTANT_TRIP)) {
+				GridTripBranch(i, static_cast<int>(FixToInt(FixDiv(FixAbs(flows[i]), branches[i].rating) * 100)));
+				branches[i].in_service = false;
+				tripped = true;
+			}
+		}
+		if (!tripped) break;
+		_grid_stats.cascade_rounds++;
+	}
+
+	/* Store flows on the spans and update conductor heating; sustained overloads trip at the end of the hour. */
+	for (size_t i = 0; i < branches.size(); i++) {
+		const GridTopoBranch &br = t.branches[i];
+		Fix ratio = FixDiv(FixAbs(flows[i]), branches[i].rating);
+		bool trip = false;
+		for (auto [id, forward] : br.spans) {
+			GridSpan *s = GridSpan::Get(id);
+			if (!s->IsInService()) continue;
+			s->flow = forward ? flows[i] : -flows[i];
+			/* First order heating towards loading squared. */
+			s->temperature += (FixMul(ratio, ratio) - s->temperature) / 4;
+			if (s->temperature >= GRID_HEAT_TRIP) trip = true;
+		}
+		if (trip && branches[i].in_service) GridTripBranch(i, static_cast<int>(FixToInt(ratio * 100)));
+	}
+
+	/* Storage state of charge, fuel use. */
+	for (GridPlant *p : GridPlant::Iterate()) {
+		if (p->kind == GridPlantKind::Battery) {
+			/* Charging at 90% efficiency. */
+			p->soc = Clamp<Fix>(p->soc - (p->output > 0 ? p->output : p->output * 9 / 10), 0, p->GetEnergyCapacity());
+		}
+		if (p->kind == GridPlantKind::Thermal && p->output > 0) GridConsumeFuel(p, p->output);
+	}
+
+	/* Town statistics. */
+	for (uint32_t b = 0; b < n; b++) {
+		const GridBusHour &bh = _grid_bus_hour[b];
+		for (TownID tid : t.bus_towns[b]) {
+			const Town *town = Town::GetIfValid(tid);
+			if (town == nullptr) continue;
+			GridTownState &ts = _grid_towns[tid];
+			Fix demand = FixMul(GridTownPeakDemand(town), curve);
+			Fix served = bh.load > 0 ? FixMul(demand, FixDiv(bh.served, bh.load)) : 0;
+			ts.demand = demand;
+			ts.served = served;
+			ts.month_demand += demand;
+			ts.month_served += served;
+			if (served * 10 < demand * 9) ts.month_blackout_hours++;
+			GridAccountUnserved(ts.supplier, demand - served);
+		}
+		for (IndustryID iid : t.bus_industries[b]) {
+			if (!Industry::IsValidID(iid)) continue;
+			GridIndustryState &is = _grid_industries[iid];
+			is.month_demand += GridIndustryDemand();
+			is.month_served += bh.load > 0 ? FixMul(GridIndustryDemand(), FixDiv(bh.served, bh.load)) : 0;
+		}
+		GridAccountBusHour(b, t.bus_owner[b], bh.served);
+	}
+
+	_grid_stats.hours++;
+	GridGuiOnStep();
+}
+
+/**
+ * Served load and demand of a bus in the last hour.
+ * @param tile Substation tile.
+ * @param[out] load Demand.
+ * @param[out] served Served load.
+ * @param[out] gen Generation.
+ * @return True if the tile is a bus.
+ */
+bool GridGetBusHour(TileIndex tile, Fix &load, Fix &served, Fix &gen)
+{
+	auto it = _grid_topo.bus_of_tile.find(tile);
+	if (it == _grid_topo.bus_of_tile.end() || it->second >= _grid_bus_hour.size()) return false;
+	const GridBusHour &bh = _grid_bus_hour[it->second];
+	load = bh.load;
+	served = bh.served;
+	gen = bh.gen;
+	return true;
+}
+
+/**
+ * Plants attached to a substation.
+ * @param tile Substation tile.
+ * @return Plant ids.
+ */
+std::vector<GridPlantID> GridGetBusPlants(TileIndex tile)
+{
+	auto it = _grid_topo.bus_of_tile.find(tile);
+	if (it == _grid_topo.bus_of_tile.end()) return {};
+	return _grid_topo.bus_plants[it->second];
+}
+
+/**
+ * Towns attached to a substation.
+ * @param tile Substation tile.
+ * @return Town ids.
+ */
+std::vector<TownID> GridGetBusTowns(TileIndex tile)
+{
+	auto it = _grid_topo.bus_of_tile.find(tile);
+	if (it == _grid_topo.bus_of_tile.end()) return {};
+	return _grid_topo.bus_towns[it->second];
+}
+
+/** Grid tick: run a grid step whenever the hour of the economy day changes. */
+static void GridOnTick()
+{
+	if (_game_mode != GameMode::Normal) return;
+	uint hour = TimerGameEconomy::date_fract * GRID_HOURS_PER_DAY / Ticks::DAY_TICKS;
+	if (hour == _grid_state.last_hour) return;
+	_grid_state.last_hour = static_cast<uint8_t>(hour);
+	GridRunHour(hour);
+}
+
+static const IntervalTimer<TimerGameTick> _grid_tick({TimerGameTick::Priority::None, 1}, [](auto) { GridOnTick(); });
+
+/** Monthly bookkeeping of the towns. */
+static void GridOnMonth()
+{
+	for (auto &[tid, ts] : _grid_towns) {
+		ts.last_reliability = ts.month_demand > 0 ? static_cast<uint16_t>(FixToInt(FixDiv(ts.month_served, ts.month_demand) * 1000)) : 1000;
+		ts.last_blackout_hours = ts.month_blackout_hours;
+		ts.month_demand = 0;
+		ts.month_served = 0;
+		ts.month_blackout_hours = 0;
+	}
+	GridOnMonthEconomy();
+	GridOnMonthSociety();
+	for (auto it = _grid_industries.begin(); it != _grid_industries.end();) {
+		Industry *ind = Industry::GetIfValid(it->first);
+		if (ind == nullptr) {
+			it = _grid_industries.erase(it);
+			continue;
+		}
+		int powered = it->second.month_demand > 0 ? static_cast<int>(FixToInt(FixDiv(it->second.month_served, it->second.month_demand) * 1000)) : -1;
+		GridOnIndustryMonth(ind, powered);
+		it->second = {};
+		++it;
+	}
+	InvalidateWindowClassesData(WindowClass::GridOverview);
+}
+
+static const IntervalTimer<TimerGameEconomy> _grid_monthly({TimerGameEconomy::Trigger::Month, TimerGameEconomy::Priority::None}, [](auto) { GridOnMonth(); });
+
+/** Reset the simulation state for a new game or before loading. */
+void GridSimInitialize()
+{
+	_grid_topo = {};
+	_grid_topo_dirty = true;
+	_grid_bus_hour.clear();
+	_grid_towns.clear();
+	_grid_industries.clear();
+	_grid_companies.clear();
+	_grid_state = {};
+	_grid_state.random_state[0] ^= _settings_game.game_creation.generation_seed;
+	_grid_state.random_state[1] ^= _settings_game.game_creation.generation_seed * 2654435761U;
+	_grid_stats = {};
+}
+
+/**
+ * Build the text lines describing a grid structure.
+ * @param tile Structure tile.
+ * @param lines Output lines.
+ */
+void GridBuildStructureLines(TileIndex tile, std::vector<std::string> &lines)
+{
+	ObjectType type = GetGridStructureType(tile);
+	if (type == INVALID_OBJECT_TYPE) return;
+
+	if (type == OBJECT_SUBSTATION || type == OBJECT_PYLON) {
+		Fix load, served, gen;
+		if (GridGetBusHour(tile, load, served, gen)) {
+			lines.push_back(GetString(STR_GRID_STRUCTURE_BUS, FixToInt(load), FixToInt(served), FixToInt(gen)));
+		} else if (type == OBJECT_SUBSTATION) {
+			lines.push_back(GetString(STR_GRID_STRUCTURE_NOT_BUS));
+		}
+		for (TownID tid : GridGetBusTowns(tile)) {
+			auto it = _grid_towns.find(tid);
+			if (it == _grid_towns.end()) continue;
+			const GridTownState &ts = it->second;
+			lines.push_back(GetString(STR_GRID_STRUCTURE_TOWN, tid, FixToInt(ts.served), FixToInt(ts.demand), ts.last_reliability / 10, ts.last_reliability % 10));
+		}
+		auto bit = _grid_topo.bus_of_tile.find(tile);
+		if (bit != _grid_topo.bus_of_tile.end() && !_grid_topo.bus_industries[bit->second].empty()) {
+			lines.push_back(GetString(STR_GRID_STRUCTURE_INDUSTRY_LOADS, _grid_topo.bus_industries[bit->second].size()));
+		}
+		for (GridPlantID id : GridGetBusPlants(tile)) {
+			const GridPlant *p = GridPlant::Get(id);
+			switch (p->kind) {
+				case GridPlantKind::Thermal:
+					lines.push_back(GetString(STR_GRID_STRUCTURE_PLANT_THERMAL, p->industry, FixToInt(p->output), FixToInt(p->GetCapacity()), FixToInt(p->fuel), FixToInt(p->gov_gain), p->gov_delay / 10, p->gov_delay % 10));
+					break;
+				case GridPlantKind::Wind:
+					lines.push_back(GetString(STR_GRID_STRUCTURE_PLANT_WIND, FixToInt(p->output), FixToInt(p->GetCapacity())));
+					break;
+				case GridPlantKind::Solar:
+					lines.push_back(GetString(STR_GRID_STRUCTURE_PLANT_SOLAR, FixToInt(p->output), FixToInt(p->GetCapacity())));
+					break;
+				case GridPlantKind::Battery:
+					lines.push_back(GetString(STR_GRID_STRUCTURE_PLANT_BATTERY, FixToInt(p->output), FixToInt(p->soc), FixToInt(p->GetEnergyCapacity())));
+					break;
+				default: break;
+			}
+		}
+		for (const GridSpan *s : GetGridSpansAt(tile)) {
+			TileIndex other = s->GetOtherEnd(tile);
+			std::string extra;
+			if (!s->IsInService()) {
+				extra = GetString(STR_GRID_STRUCTURE_LINE_TRIPPED);
+			} else if (s->flags.Test(GridSpanFlag::PhaseShifter)) {
+				extra = GetString(STR_GRID_STRUCTURE_LINE_PST, s->phase_shift);
+			}
+			Fix flow = s->tile_a == tile ? s->flow : -s->flow;
+			lines.push_back(GetString(STR_GRID_STRUCTURE_LINE, TileX(other), TileY(other), FixToInt(flow), GridGetSpanLoadingPercent(s), extra));
+		}
+		return;
+	}
+
+	/* Wind, solar and batteries. */
+	for (const GridPlant *p : GridPlant::Iterate()) {
+		if (p->tile != tile || p->kind == GridPlantKind::Thermal) continue;
+		if (FindClosestSubstation(tile, GRID_PLANT_CONNECT_RADIUS, p->owner) == INVALID_TILE) {
+			lines.push_back(GetString(STR_GRID_STRUCTURE_PLANT_UNCONNECTED, GRID_PLANT_CONNECT_RADIUS));
+		}
+		switch (p->kind) {
+			case GridPlantKind::Wind: lines.push_back(GetString(STR_GRID_STRUCTURE_PLANT_WIND, FixToInt(p->output), FixToInt(p->GetCapacity()))); break;
+			case GridPlantKind::Solar: lines.push_back(GetString(STR_GRID_STRUCTURE_PLANT_SOLAR, FixToInt(p->output), FixToInt(p->GetCapacity()))); break;
+			case GridPlantKind::Battery: lines.push_back(GetString(STR_GRID_STRUCTURE_PLANT_BATTERY, FixToInt(p->output), FixToInt(p->soc), FixToInt(p->GetEnergyCapacity()))); break;
+			default: break;
+		}
+	}
+}

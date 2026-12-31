@@ -16,7 +16,10 @@
 CommandCost CmdBuildPowerLine(DoCommandFlags flags, TileIndex tile_a, TileIndex tile_b);
 CommandCost CmdRemovePowerLine(DoCommandFlags flags, TileIndex tile_a, TileIndex tile_b);
 
+CommandCost CmdSetGridTariff(DoCommandFlags flags, uint16_t percent);
+
 DEF_CMD_TRAIT(Commands::BuildPowerLine, CmdBuildPowerLine, CommandFlags({CommandFlag::Auto}), CommandType::LandscapeConstruction)
 DEF_CMD_TRAIT(Commands::RemovePowerLine, CmdRemovePowerLine, CommandFlags({CommandFlag::Auto}), CommandType::LandscapeConstruction)
+DEF_CMD_TRAIT(Commands::SetGridTariff, CmdSetGridTariff, CommandFlags({}), CommandType::CompanySetting)
 
 #endif /* GRID_CMD_H */

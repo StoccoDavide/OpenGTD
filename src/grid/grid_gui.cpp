@@ -31,7 +31,10 @@
 #include "../widgets/grid_widget.h"
 #include "grid.h"
 #include "grid_cmd.h"
+#include "grid_sim.h"
 #include "grid_gui.h"
+#include "grid_sim.h"
+#include "../newgrf_object.h"
 
 #include "../table/strings.h"
 #include "../table/sprites.h"
@@ -570,6 +573,18 @@ struct GridOverviewWindow : GridTextWindow {
 		GridBuildOverviewLines(_local_company, this->lines);
 	}
 
+	void OnClick([[maybe_unused]] Point pt, WidgetID widget, [[maybe_unused]] int click_count) override
+	{
+		if (!Company::IsValidID(_local_company)) return;
+		int tariff = GridGetCompanyState(_local_company).tariff;
+		switch (widget) {
+			case WID_GRO_TARIFF_DOWN: tariff = std::max(50, tariff - 10); break;
+			case WID_GRO_TARIFF_UP: tariff = std::min(300, tariff + 10); break;
+			default: return;
+		}
+		Command<Commands::SetGridTariff>::Post(tariff);
+	}
+
 	uint refresh_ticks = 0; ///< Ticks since the last refresh.
 
 	void OnGameTick() override
@@ -591,10 +606,12 @@ static constexpr std::initializer_list<NWidgetPart> _nested_grid_overview_widget
 	EndContainer(),
 	NWidget(NWID_HORIZONTAL),
 		NWidget(WWT_PANEL, Colours::Grey, WID_GRO_PANEL), SetResize(1, 1), SetScrollbar(WID_GRO_SCROLLBAR), EndContainer(),
-		NWidget(NWID_VERTICAL),
-			NWidget(NWID_VSCROLLBAR, Colours::Grey, WID_GRO_SCROLLBAR),
-			NWidget(WWT_RESIZEBOX, Colours::Grey),
-		EndContainer(),
+		NWidget(NWID_VSCROLLBAR, Colours::Grey, WID_GRO_SCROLLBAR),
+	EndContainer(),
+	NWidget(NWID_HORIZONTAL),
+		NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_GRO_TARIFF_DOWN), SetFill(1, 1), SetStringTip(STR_GRID_OVERVIEW_TARIFF_DOWN, STR_GRID_OVERVIEW_TARIFF_TOOLTIP),
+		NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_GRO_TARIFF_UP), SetFill(1, 1), SetStringTip(STR_GRID_OVERVIEW_TARIFF_UP, STR_GRID_OVERVIEW_TARIFF_TOOLTIP),
+		NWidget(WWT_RESIZEBOX, Colours::Grey),
 	EndContainer(),
 };
 
@@ -617,12 +634,77 @@ void ShowGridPlannerWindow()
 {
 }
 
+/** Details of a substation, pylon or plant. */
+struct GridStructureWindow : GridTextWindow {
+	TileIndex tile; ///< The structure.
+	uint refresh_ticks = 0; ///< Ticks since the last refresh.
+
+	GridStructureWindow(WindowDesc &desc, WindowNumber number) : GridTextWindow(desc, WID_GRS_PANEL, INVALID_WIDGET), tile(TileIndex(static_cast<uint32_t>(number)))
+	{
+		this->FinishInitNested(number);
+		this->Refresh();
+	}
+
+	void BuildLines() override
+	{
+		GridBuildStructureLines(this->tile, this->lines);
+	}
+
+	std::string GetWidgetString(WidgetID widget, StringID stringid) const override
+	{
+		if (widget == WID_GRS_CAPTION) {
+			ObjectType type = GetGridStructureType(this->tile);
+			StringID name = STR_LAI_OBJECT_DESCRIPTION_SUBSTATION;
+			if (type != INVALID_OBJECT_TYPE) name = ObjectSpec::Get(type)->name;
+			return GetString(STR_GRID_STRUCTURE_CAPTION, name);
+		}
+		return this->Window::GetWidgetString(widget, stringid);
+	}
+
+	void OnClick([[maybe_unused]] Point pt, WidgetID widget, [[maybe_unused]] int click_count) override
+	{
+		if (widget == WID_GRS_LOCATION) ScrollMainWindowToTile(this->tile);
+	}
+
+	void OnGameTick() override
+	{
+		if (GetGridStructureType(this->tile) == INVALID_OBJECT_TYPE) {
+			this->Close();
+			return;
+		}
+		if (++this->refresh_ticks >= 8) {
+			this->refresh_ticks = 0;
+			this->Refresh();
+		}
+	}
+};
+
+static constexpr std::initializer_list<NWidgetPart> _nested_grid_structure_widgets = {
+	NWidget(NWID_HORIZONTAL),
+		NWidget(WWT_CLOSEBOX, Colours::Grey),
+		NWidget(WWT_CAPTION, Colours::Grey, WID_GRS_CAPTION),
+		NWidget(WWT_PUSHIMGBTN, Colours::Grey, WID_GRS_LOCATION), SetAspect(WidgetDimensions::ASPECT_LOCATION), SetSpriteTip(SPR_GOTO_LOCATION, STR_LAND_AREA_INFORMATION_LOCATION_TOOLTIP),
+		NWidget(WWT_SHADEBOX, Colours::Grey),
+		NWidget(WWT_STICKYBOX, Colours::Grey),
+	EndContainer(),
+	NWidget(WWT_PANEL, Colours::Grey, WID_GRS_PANEL), SetResize(1, 1), EndContainer(),
+};
+
+/** Window definition of the structure details. */
+static WindowDesc _grid_structure_desc(
+	WindowPosition::Automatic, "grid_structure", 0, 0,
+	WindowClass::GridStructure, WindowClass::None,
+	{},
+	_nested_grid_structure_widgets
+);
+
 /**
- * Open the details window of a grid structure (implemented in a later step).
+ * Open the details window of a grid structure.
  * @param tile Structure tile.
  */
-void ShowGridStructureWindow([[maybe_unused]] TileIndex tile)
+void ShowGridStructureWindow(TileIndex tile)
 {
+	AllocateWindowDescFront<GridStructureWindow>(_grid_structure_desc, static_cast<WindowNumber>(tile.base()));
 }
 
 /** Called after every grid step to refresh windows and the overlay. */

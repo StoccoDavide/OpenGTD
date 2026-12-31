@@ -6120,3 +6120,40 @@ STR_ERROR_GRID_LINE_SAME_END                                    :{WHITE}... both
 STR_ERROR_GRID_LINE_TOO_LONG                                    :{WHITE}... span too long (maximum 10 tiles)
 STR_ERROR_GRID_TOO_MANY_LINES                                   :{WHITE}... too many lines at this structure
 STR_ERROR_GRID_NO_LINE_HERE                                     :{WHITE}... there is no line between these structures
+STR_NEWS_GRID_LINE_TRIPPED                                      :{BIG_FONT}{BLACK}Power line near {TOWN} tripped at {NUM}% load!
+STR_GRID_STRUCTURE_CAPTION                                      :{WHITE}{STRING}
+STR_GRID_STRUCTURE_BUS                                          :Demand: {NUM} MW   Served: {NUM} MW   Generation: {NUM} MW
+STR_GRID_STRUCTURE_NOT_BUS                                      :Not part of the grid (connect it with power lines)
+STR_GRID_STRUCTURE_TOWN                                         :Supplies {TOWN}: {NUM} MW of {NUM} MW, last month reliability {NUM}.{NUM}%
+STR_GRID_STRUCTURE_INDUSTRY_LOADS                               :Industrial customers: {NUM}
+STR_GRID_STRUCTURE_PLANT_THERMAL                                :{INDUSTRY}: {NUM} / {NUM} MW, fuel {NUM} t, governor gain {NUM} MW/Hz, delay {NUM}.{NUM} s
+STR_GRID_STRUCTURE_PLANT_WIND                                   :Wind turbine: {NUM} / {NUM} MW
+STR_GRID_STRUCTURE_PLANT_SOLAR                                  :Solar farm: {NUM} / {NUM} MW
+STR_GRID_STRUCTURE_PLANT_BATTERY                                :Battery: {NUM} MW, charge {NUM} / {NUM} MWh
+STR_GRID_STRUCTURE_LINE                                         :Line to {NUM},{NUM}: {NUM} MW ({NUM}%){STRING}
+STR_GRID_STRUCTURE_LINE_TRIPPED                                 :{RED} TRIPPED
+STR_GRID_STRUCTURE_LINE_PST                                     :{BLUE} phase shift {NUM} mrad
+STR_GRID_STRUCTURE_PLANT_UNCONNECTED                            :Not connected: build a substation within {NUM} tiles
+STR_GRID_OVERVIEW_TARIFF                                        :Electricity tariff: {NUM}% ({CURRENCY_LONG} per 100 MWh)
+STR_GRID_OVERVIEW_ENERGY                                        :Energy sold this month: {NUM} MWh   last month: {NUM} MWh
+STR_GRID_OVERVIEW_LEDGER                                        :{STRING}: this month {CURRENCY_LONG}, last month {CURRENCY_LONG}
+STR_GRID_LEDGER_SALES                                           :Electricity sales
+STR_GRID_LEDGER_FUEL                                            :Fuel purchases
+STR_GRID_LEDGER_MAINTENANCE                                     :Maintenance
+STR_GRID_LEDGER_PENALTIES                                       :Blackout penalties
+STR_ERROR_GRID_OPPOSITION_REFUSES                               :{WHITE}... public opposition in {TOWN} is too high
+STR_TOWN_VIEW_GRID_SUPPLY                                       :{BLACK}Electricity: {COMPANY} supplies {NUM} of {NUM} MW
+STR_TOWN_VIEW_GRID_RELIABILITY                                  :{BLACK}Reliability last month: {NUM}.{NUM}%, blackout hours: {NUM}
+STR_TOWN_VIEW_GRID_GROWTH_FASTER                                :{BLACK}Power supply makes the town grow {GREEN}{NUM}% faster
+STR_TOWN_VIEW_GRID_GROWTH_SLOWER                                :{BLACK}Power supply makes the town grow {RED}{NUM}% slower
+STR_TOWN_VIEW_GRID_GROWTH_NORMAL                                :{BLACK}Power supply has no effect on growth
+STR_TOWN_VIEW_GRID_NO_SUPPLY                                    :{BLACK}Electricity: not supplied (peak demand {NUM} MW)
+STR_TOWN_VIEW_GRID_OPPOSITION                                   :{BLACK}Public opposition to power infrastructure: {NUM}%{STRING}
+STR_TOWN_VIEW_GRID_OPPOSITION_REFUSING                          :{RED} (refuses new construction)
+STR_TOWN_VIEW_GRID_OPPOSITION_CAUSES                            :{BLACK}  Causes: pylons nearby {NUM}%, pollution {NUM}%, blackouts {NUM}%, high price {NUM}%
+STR_NEWS_GRID_STORM                                             :{BIG_FONT}{BLACK}Storm approaching {TOWN}!{}Power lines may fail
+STR_GRID_OVERVIEW_WEATHER                                       :Weather: wind {NUM}%, clouds {NUM}%{STRING}
+STR_GRID_OVERVIEW_WEATHER_STORM                                 :{RED}, storm ({NUM} hours left)
+STR_GRID_OVERVIEW_TARIFF_DOWN                                   :Tariff -10%
+STR_GRID_OVERVIEW_TARIFF_UP                                     :Tariff +10%
+STR_GRID_OVERVIEW_TARIFF_TOOLTIP                                :{BLACK}Change the electricity price. Higher prices earn more but slow town growth and raise public opposition

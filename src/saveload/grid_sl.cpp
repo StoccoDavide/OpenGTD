@@ -13,6 +13,7 @@
 
 #include "../grid/grid_base.h"
 #include "../grid/grid.h"
+#include "../grid/grid_sim.h"
 
 #include "../safeguards.h"
 
@@ -54,9 +55,219 @@ struct GSPNChunkHandler : ChunkHandler {
 	}
 };
 
+static const SaveLoad _grid_plant_desc[] = {
+	SaveLoad::Variable<VarFileType::U8>("kind", SLE_OBJECT_ADDRESS(GridPlant, kind), SaveLoadVersion::GridSimulation),
+	SaveLoad::Variable<VarFileType::U8>("owner", SLE_OBJECT_ADDRESS(GridPlant, owner), SaveLoadVersion::GridSimulation),
+	SaveLoad::Variable<VarFileType::U32>("tile", SLE_OBJECT_ADDRESS(GridPlant, tile), SaveLoadVersion::GridSimulation),
+	SaveLoad::Variable<VarFileType::U16>("industry", SLE_OBJECT_ADDRESS(GridPlant, industry), SaveLoadVersion::GridSimulation),
+	SaveLoad::Variable<VarFileType::I64>("fuel", SLE_OBJECT_ADDRESS(GridPlant, fuel), SaveLoadVersion::GridSimulation),
+	SaveLoad::Variable<VarFileType::I64>("soc", SLE_OBJECT_ADDRESS(GridPlant, soc), SaveLoadVersion::GridSimulation),
+	SaveLoad::Variable<VarFileType::I64>("output", SLE_OBJECT_ADDRESS(GridPlant, output), SaveLoadVersion::GridSimulation),
+	SaveLoad::Variable<VarFileType::I64>("gov_gain", SLE_OBJECT_ADDRESS(GridPlant, gov_gain), SaveLoadVersion::GridSimulation),
+	SaveLoad::Variable<VarFileType::U8>("gov_delay", SLE_OBJECT_ADDRESS(GridPlant, gov_delay), SaveLoadVersion::GridSimulation),
+};
+
+/** Power plants. */
+struct GPLTChunkHandler : ChunkHandler {
+	GPLTChunkHandler() : ChunkHandler("GPLT", ChunkType::Table) {}
+
+	void Save() const override
+	{
+		SlTableHeader(_grid_plant_desc);
+		for (GridPlant *p : GridPlant::Iterate()) {
+			SlSetArrayIndex(p->index);
+			SlObject(p, _grid_plant_desc);
+		}
+	}
+
+	void Load() const override
+	{
+		const std::vector<SaveLoad> slt = SlTableHeader(_grid_plant_desc);
+		int index;
+		while ((index = SlIterateArray()) != -1) {
+			GridPlant *p = GridPlant::CreateAtIndex(GridPlantID(index));
+			SlObject(p, slt);
+		}
+	}
+};
+
+/** Saveable copy of a town state with its key. */
+struct GridTownStateSL : GridTownState {
+	TownID town = TownID::Invalid(); ///< Town of this state.
+};
+
+static const SaveLoad _grid_town_desc[] = {
+	SaveLoad::Variable<VarFileType::U16>("town", SLE_OBJECT_ADDRESS(GridTownStateSL, town), SaveLoadVersion::GridSimulation),
+	SaveLoad::Variable<VarFileType::U8>("supplier", SLE_OBJECT_ADDRESS(GridTownStateSL, supplier), SaveLoadVersion::GridSimulation),
+	SaveLoad::Variable<VarFileType::I64>("demand", SLE_OBJECT_ADDRESS(GridTownStateSL, demand), SaveLoadVersion::GridSimulation),
+	SaveLoad::Variable<VarFileType::I64>("served", SLE_OBJECT_ADDRESS(GridTownStateSL, served), SaveLoadVersion::GridSimulation),
+	SaveLoad::Variable<VarFileType::I64>("month_demand", SLE_OBJECT_ADDRESS(GridTownStateSL, month_demand), SaveLoadVersion::GridSimulation),
+	SaveLoad::Variable<VarFileType::I64>("month_served", SLE_OBJECT_ADDRESS(GridTownStateSL, month_served), SaveLoadVersion::GridSimulation),
+	SaveLoad::Variable<VarFileType::U16>("month_blackout_hours", SLE_OBJECT_ADDRESS(GridTownStateSL, month_blackout_hours), SaveLoadVersion::GridSimulation),
+	SaveLoad::Variable<VarFileType::U16>("last_reliability", SLE_OBJECT_ADDRESS(GridTownStateSL, last_reliability), SaveLoadVersion::GridSimulation),
+	SaveLoad::Variable<VarFileType::U16>("last_blackout_hours", SLE_OBJECT_ADDRESS(GridTownStateSL, last_blackout_hours), SaveLoadVersion::GridSimulation),
+	SaveLoad::Variable<VarFileType::U16>("opposition", SLE_OBJECT_ADDRESS(GridTownStateSL, opposition), SaveLoadVersion::GridSimulation),
+	SaveLoad::Variable<VarFileType::U16>("opp_pylons", SLE_OBJECT_ADDRESS(GridTownStateSL, opp_pylons), SaveLoadVersion::GridSimulation),
+	SaveLoad::Variable<VarFileType::U16>("opp_pollution", SLE_OBJECT_ADDRESS(GridTownStateSL, opp_pollution), SaveLoadVersion::GridSimulation),
+	SaveLoad::Variable<VarFileType::U16>("opp_blackouts", SLE_OBJECT_ADDRESS(GridTownStateSL, opp_blackouts), SaveLoadVersion::GridSimulation),
+	SaveLoad::Variable<VarFileType::U16>("opp_price", SLE_OBJECT_ADDRESS(GridTownStateSL, opp_price), SaveLoadVersion::GridSimulation),
+};
+
+/** Per-town grid state. */
+struct GTWNChunkHandler : ChunkHandler {
+	GTWNChunkHandler() : ChunkHandler("GTWN", ChunkType::Table) {}
+
+	void Save() const override
+	{
+		SlTableHeader(_grid_town_desc);
+		int i = 0;
+		for (const auto &[tid, ts] : _grid_towns) {
+			GridTownStateSL sl;
+			static_cast<GridTownState &>(sl) = ts;
+			sl.town = tid;
+			SlSetArrayIndex(i++);
+			SlObject(&sl, _grid_town_desc);
+		}
+	}
+
+	void Load() const override
+	{
+		const std::vector<SaveLoad> slt = SlTableHeader(_grid_town_desc);
+		_grid_towns.clear();
+		while (SlIterateArray() != -1) {
+			GridTownStateSL sl;
+			SlObject(&sl, slt);
+			_grid_towns[sl.town] = sl;
+		}
+	}
+};
+
+static const SaveLoad _grid_global_desc[] = {
+	SaveLoad::Variable<VarFileType::U8>("last_hour", SLE_OBJECT_ADDRESS(GridGlobalState, last_hour), SaveLoadVersion::GridSimulation),
+	SaveLoad::Variable<VarFileType::U16>("wind", SLE_OBJECT_ADDRESS(GridGlobalState, wind), SaveLoadVersion::GridWeather),
+	SaveLoad::Variable<VarFileType::U16>("cloud", SLE_OBJECT_ADDRESS(GridGlobalState, cloud), SaveLoadVersion::GridWeather),
+	SaveLoad::Variable<VarFileType::U16>("storm_hours", SLE_OBJECT_ADDRESS(GridGlobalState, storm_hours), SaveLoadVersion::GridWeather),
+	SaveLoad::Variable<VarFileType::U32>("storm_tile", SLE_OBJECT_ADDRESS(GridGlobalState, storm_tile), SaveLoadVersion::GridWeather),
+	SaveLoad::Variable<VarFileType::U8>("storm_radius", SLE_OBJECT_ADDRESS(GridGlobalState, storm_radius), SaveLoadVersion::GridWeather),
+	SaveLoad::Array<VarFileType::U32, 2>("random_state", SLE_OBJECT_ADDRESS(GridGlobalState, random_state), SaveLoadVersion::GridWeather),
+};
+
+/** Global grid state. */
+struct GRDSChunkHandler : ChunkHandler {
+	GRDSChunkHandler() : ChunkHandler("GRDS", ChunkType::Table) {}
+
+	void Save() const override
+	{
+		SlTableHeader(_grid_global_desc);
+		SlSetArrayIndex(0);
+		SlObject(&_grid_state, _grid_global_desc);
+	}
+
+	void Load() const override
+	{
+		const std::vector<SaveLoad> slt = SlTableHeader(_grid_global_desc);
+		_grid_state = {};
+		while (SlIterateArray() != -1) SlObject(&_grid_state, slt);
+	}
+};
+
+/** Saveable copy of a company ledger with its key. */
+struct GridCompanyStateSL : GridCompanyState {
+	CompanyID company = CompanyID::Invalid(); ///< Company of this ledger.
+};
+
+static const SaveLoad _grid_company_desc[] = {
+	SaveLoad::Variable<VarFileType::U8>("company", SLE_OBJECT_ADDRESS(GridCompanyStateSL, company), SaveLoadVersion::GridEconomy),
+	SaveLoad::Variable<VarFileType::U16>("tariff", SLE_OBJECT_ADDRESS(GridCompanyStateSL, tariff), SaveLoadVersion::GridEconomy),
+	SaveLoad::Array<VarFileType::I64, 4>("pending", SLE_OBJECT_ADDRESS(GridCompanyStateSL, pending), SaveLoadVersion::GridEconomy),
+	SaveLoad::Array<VarFileType::I64, 4>("month_money", SLE_OBJECT_ADDRESS(GridCompanyStateSL, month_money), SaveLoadVersion::GridEconomy),
+	SaveLoad::Array<VarFileType::I64, 4>("last_money", SLE_OBJECT_ADDRESS(GridCompanyStateSL, last_money), SaveLoadVersion::GridEconomy),
+	SaveLoad::Variable<VarFileType::I64>("month_energy", SLE_OBJECT_ADDRESS(GridCompanyStateSL, month_energy), SaveLoadVersion::GridEconomy),
+	SaveLoad::Variable<VarFileType::I64>("last_energy", SLE_OBJECT_ADDRESS(GridCompanyStateSL, last_energy), SaveLoadVersion::GridEconomy),
+};
+
+/** Per-company grid ledger. */
+struct GCMPChunkHandler : ChunkHandler {
+	GCMPChunkHandler() : ChunkHandler("GCMP", ChunkType::Table) {}
+
+	void Save() const override
+	{
+		SlTableHeader(_grid_company_desc);
+		int i = 0;
+		for (const auto &[cid, cs] : _grid_companies) {
+			GridCompanyStateSL sl;
+			static_cast<GridCompanyState &>(sl) = cs;
+			sl.company = cid;
+			SlSetArrayIndex(i++);
+			SlObject(&sl, _grid_company_desc);
+		}
+	}
+
+	void Load() const override
+	{
+		const std::vector<SaveLoad> slt = SlTableHeader(_grid_company_desc);
+		_grid_companies.clear();
+		while (SlIterateArray() != -1) {
+			GridCompanyStateSL sl;
+			SlObject(&sl, slt);
+			_grid_companies[sl.company] = sl;
+		}
+	}
+};
+
+/** Saveable copy of an industry state with its key. */
+struct GridIndustryStateSL : GridIndustryState {
+	IndustryID industry = IndustryID::Invalid(); ///< Industry of this state.
+};
+
+static const SaveLoad _grid_industry_desc[] = {
+	SaveLoad::Variable<VarFileType::U16>("industry", SLE_OBJECT_ADDRESS(GridIndustryStateSL, industry), SaveLoadVersion::GridSociety),
+	SaveLoad::Variable<VarFileType::I64>("month_demand", SLE_OBJECT_ADDRESS(GridIndustryStateSL, month_demand), SaveLoadVersion::GridSociety),
+	SaveLoad::Variable<VarFileType::I64>("month_served", SLE_OBJECT_ADDRESS(GridIndustryStateSL, month_served), SaveLoadVersion::GridSociety),
+};
+
+/** Per-industry grid state. */
+struct GINDChunkHandler : ChunkHandler {
+	GINDChunkHandler() : ChunkHandler("GIND", ChunkType::Table) {}
+
+	void Save() const override
+	{
+		SlTableHeader(_grid_industry_desc);
+		int i = 0;
+		for (const auto &[iid, is] : _grid_industries) {
+			GridIndustryStateSL sl;
+			static_cast<GridIndustryState &>(sl) = is;
+			sl.industry = iid;
+			SlSetArrayIndex(i++);
+			SlObject(&sl, _grid_industry_desc);
+		}
+	}
+
+	void Load() const override
+	{
+		const std::vector<SaveLoad> slt = SlTableHeader(_grid_industry_desc);
+		_grid_industries.clear();
+		while (SlIterateArray() != -1) {
+			GridIndustryStateSL sl;
+			SlObject(&sl, slt);
+			_grid_industries[sl.industry] = sl;
+		}
+	}
+};
+
 static const GSPNChunkHandler GSPN;
+static const GINDChunkHandler GIND;
+static const GCMPChunkHandler GCMP;
+static const GPLTChunkHandler GPLT;
+static const GTWNChunkHandler GTWN;
+static const GRDSChunkHandler GRDS;
 static const ChunkHandlerRef grid_chunk_handlers[] = {
 	GSPN,
+	GPLT,
+	GTWN,
+	GRDS,
+	GCMP,
+	GIND,
 };
 
 extern const ChunkHandlerTable _grid_chunk_handlers(grid_chunk_handlers);

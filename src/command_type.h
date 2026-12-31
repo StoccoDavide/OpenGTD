@@ -382,6 +382,7 @@ enum class Commands : uint8_t {
 
 	BuildPowerLine, ///< OpenGTD: build a power line span
 	RemovePowerLine, ///< OpenGTD: remove a power line span
+	SetGridTariff, ///< OpenGTD: set the electricity tariff
 
 	End, ///< @important Must ALWAYS be on the end of this list!! (period)
 };

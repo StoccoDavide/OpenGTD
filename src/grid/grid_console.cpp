@@ -29,6 +29,8 @@
 #include "grid.h"
 #include "grid_cmd.h"
 #include "grid_console.h"
+#include "grid_sim.h"
+#include "../industry.h"
 
 #include "../safeguards.h"
 
@@ -177,10 +179,134 @@ static bool ConGridSelfTest(std::span<std::string_view> argv)
 	return true;
 }
 
+/**
+ * Build a line of pylons and spans between two structures, roughly straight.
+ * @param from Start structure.
+ * @param to End structure.
+ * @return Empty string on success, else the reason.
+ */
+std::string GridConsoleConnect(TileIndex from, TileIndex to)
+{
+	TileIndex prev = from;
+	for (int guard = 0; guard < 64; guard++) {
+		if (GetGridSpanDistance(prev, to) <= GRID_MAX_SPAN_LENGTH) {
+			if (Command<Commands::BuildPowerLine>::Do(DoCommandFlag::Execute, prev, to).Failed()) return "final span failed";
+			return {};
+		}
+		/* Next pylon about 8 tiles towards the target. */
+		int dx = static_cast<int>(TileX(to)) - static_cast<int>(TileX(prev));
+		int dy = static_cast<int>(TileY(to)) - static_cast<int>(TileY(prev));
+		int dist = std::max(std::abs(dx), std::abs(dy));
+		TileIndex target = TileXY(TileX(prev) + dx * 8 / dist, TileY(prev) + dy * 8 / dist);
+		TileIndex p = INVALID_TILE;
+		for (uint r = 0; r <= 2 && p == INVALID_TILE; r++) {
+			for (int ox = -static_cast<int>(r); ox <= static_cast<int>(r) && p == INVALID_TILE; ox++) {
+				for (int oy = -static_cast<int>(r); oy <= static_cast<int>(r) && p == INVALID_TILE; oy++) {
+					TileIndex t = TileAddWrap(target, ox, oy);
+					if (t == INVALID_TILE || GetGridSpanDistance(prev, t) > GRID_MAX_SPAN_LENGTH) continue;
+					if (Command<Commands::BuildObject>::Do(DoCommandFlag::Execute, t, OBJECT_PYLON, 0).Succeeded()) p = t;
+				}
+			}
+		}
+		if (p == INVALID_TILE) return "no pylon site";
+		if (Command<Commands::BuildPowerLine>::Do(DoCommandFlag::Execute, prev, p).Failed()) return "span failed";
+		prev = p;
+	}
+	return "too long";
+}
+
+/**
+ * Connect the power station closest to the largest town to that town.
+ * @return Empty string on success, else the failure reason.
+ */
+static std::string GridBuildTestInner()
+{
+	Company::Get(_local_company)->money = INT64_MAX / 4;
+	const Town *town = nullptr;
+	for (const Town *t : Town::Iterate()) {
+		if (town == nullptr || t->cache.population > town->cache.population) town = t;
+	}
+	const Industry *station = nullptr;
+	for (const Industry *ind : Industry::Iterate()) {
+		if (!GridIsPowerStation(ind)) continue;
+		if (station == nullptr || DistanceManhattan(ind->location.tile, town->xy) < DistanceManhattan(station->location.tile, town->xy)) station = ind;
+	}
+	if (station == nullptr) return "no power station on the map";
+
+	TileIndex s1 = GridConsoleBuildNear(TileAddXY(station->location.tile, station->location.w / 2, station->location.h / 2), OBJECT_SUBSTATION, 6);
+	if (s1 == INVALID_TILE) return "no substation site at the power station";
+	TileIndex s2 = GridConsoleBuildNear(town->xy, OBJECT_SUBSTATION, 8);
+	if (s2 == INVALID_TILE) return "no substation site in the town";
+	std::string r = GridConsoleConnect(s1, s2);
+	if (!r.empty()) return r;
+	GridConsoleReport(fmt::format("GTD_BUILDTEST station={} town={} s1={} s2={} distance={}", station->index.base(), town->index.base(), s1.base(), s2.base(), DistanceMax(s1, s2)));
+	return {};
+}
+
+/** @copydoc IConsoleCmdProc */
+static bool ConGridBuildTest(std::span<std::string_view> argv)
+{
+	if (argv.empty()) {
+		IConsolePrint(CC_HELP, "Connect the power station closest to the largest town with that town. Usage: 'gtd_buildtest'.");
+		return true;
+	}
+	std::string result;
+	if (!Company::IsValidID(_local_company)) {
+		result = "no local company";
+	} else {
+		Backup<CompanyID> cur_company(_current_company, _local_company);
+		result = GridBuildTestInner();
+		cur_company.Restore();
+	}
+	GridConsoleReport(result.empty() ? "GTD_BUILDTEST PASS" : "GTD_BUILDTEST FAIL " + result);
+	return true;
+}
+
+/** @copydoc IConsoleCmdProc */
+static bool ConGridReport(std::span<std::string_view> argv)
+{
+	if (argv.empty()) {
+		IConsolePrint(CC_HELP, "Print the state of the power grid simulation. Usage: 'gtd_report'.");
+		return true;
+	}
+	GridConsoleReport(fmt::format("GTD_REPORT hours={} trips={} cascade_rounds={} storm_faults={} spans={} plants={} wind={} cloud={}",
+		_grid_stats.hours, _grid_stats.trips, _grid_stats.cascade_rounds, _grid_stats.storm_faults, GridSpan::GetNumItems(), GridPlant::GetNumItems(), _grid_state.wind, _grid_state.cloud));
+	for (const auto &[tid, ts] : _grid_towns) {
+		if (!Company::IsValidID(ts.supplier)) continue;
+		const Town *t = Town::Get(tid);
+		GridConsoleReport(fmt::format("GTD_TOWN {} pop={} demand={} served={} reliability={} blackout_h={} opposition={} growth_factor={}",
+			tid.base(), t->cache.population, FixToInt(ts.demand), FixToInt(ts.served), ts.last_reliability, ts.last_blackout_hours, ts.opposition, GridTownGrowthFactor(t)));
+	}
+	for (const auto &[cid, cs] : _grid_companies) {
+		GridConsoleReport(fmt::format("GTD_LEDGER company={} tariff={} sales={} fuel={} maint={} penalties={} last_sales={} energy={} last_energy={}",
+			cid.base(), cs.tariff, -cs.month_money[0], cs.month_money[1], cs.month_money[2], cs.month_money[3], -cs.last_money[0], FixToInt(cs.month_energy), FixToInt(cs.last_energy)));
+	}
+	for (const GridPlant *p : GridPlant::Iterate()) {
+		if (!Company::IsValidID(p->owner)) continue;
+		GridConsoleReport(fmt::format("GTD_PLANT {} kind={} owner={} output={} fuel={} soc={}", p->index.base(), to_underlying(p->kind), p->owner.base(), FixToInt(p->output), FixToInt(p->fuel), FixToInt(p->soc)));
+	}
+	return true;
+}
+
+/** @copydoc IConsoleCmdProc */
+static bool ConGridSaveDated(std::span<std::string_view> argv)
+{
+	if (argv.empty()) {
+		IConsolePrint(CC_HELP, "Save the game as gtd_<economy date>. Usage: 'gtd_save_dated'.");
+		return true;
+	}
+	IConsoleCmdExec(fmt::format("save gtd_{}", TimerGameEconomy::date.base()));
+	GridConsoleReport(fmt::format("GTD_SAVED gtd_{}", TimerGameEconomy::date.base()));
+	return true;
+}
+
 /** Register the power grid console commands. */
 void GridRegisterConsoleCommands()
 {
 	IConsole::CmdRegister("gtd_company", ConGridCompany);
 	IConsole::CmdRegister("gtd_hash", ConGridHash);
+	IConsole::CmdRegister("gtd_buildtest", ConGridBuildTest);
+	IConsole::CmdRegister("gtd_report", ConGridReport);
+	IConsole::CmdRegister("gtd_save_dated", ConGridSaveDated);
 	IConsole::CmdRegister("gtd_selftest", ConGridSelfTest);
 }

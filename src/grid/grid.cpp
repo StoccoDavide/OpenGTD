@@ -19,9 +19,11 @@
 #include "../debug.h"
 #include "../strings_func.h"
 #include "../tile_map.h"
+#include "../company_base.h"
 #include "../table/strings.h"
 #include "grid.h"
 #include "grid_base.h"
+#include "grid_sim.h"
 
 #include "../safeguards.h"
 
@@ -142,9 +144,13 @@ GridSpan *FindGridSpan(TileIndex a, TileIndex b)
  * @param type Object type.
  * @return Success or an error.
  */
-CommandCost GridCheckStructureBuild([[maybe_unused]] TileIndex tile, [[maybe_unused]] ObjectType type)
+CommandCost GridCheckStructureBuild(TileIndex tile, ObjectType type)
 {
-	return CommandCost();
+	uint extra = 0;
+	CommandCost ret = GridCheckOpposition(tile, extra);
+	if (ret.Failed()) return ret;
+	/* Opposition makes permits and compensation more expensive. */
+	return CommandCost(ExpensesType::Construction, GridGetStructureBuildCost(type) * extra / 1000);
 }
 
 /**
@@ -153,8 +159,19 @@ CommandCost GridCheckStructureBuild([[maybe_unused]] TileIndex tile, [[maybe_unu
  * @param type Object type.
  * @param owner Owner of the structure.
  */
-void GridOnStructureBuilt([[maybe_unused]] TileIndex tile, [[maybe_unused]] ObjectType type, [[maybe_unused]] Owner owner)
+void GridOnStructureBuilt(TileIndex tile, ObjectType type, Owner owner)
 {
+	GridPlantKind kind = GridPlantKind::End;
+	switch (type) {
+		case OBJECT_WIND_TURBINE: kind = GridPlantKind::Wind; break;
+		case OBJECT_SOLAR_FARM: kind = GridPlantKind::Solar; break;
+		case OBJECT_BATTERY: kind = GridPlantKind::Battery; break;
+		default: break;
+	}
+	if (kind != GridPlantKind::End && GridPlant::CanAllocateItem()) {
+		GridPlant *p = GridPlant::Create(kind, owner, tile, IndustryID::Invalid());
+		if (kind == GridPlantKind::Battery) p->soc = p->GetEnergyCapacity() / 2;
+	}
 	GridMarkTopologyDirty();
 }
 
@@ -167,6 +184,9 @@ void GridOnStructureBuilt([[maybe_unused]] TileIndex tile, [[maybe_unused]] Obje
 void GridOnStructureRemoved(TileIndex tile, [[maybe_unused]] ObjectType type)
 {
 	for (GridSpan *s : GetGridSpansAt(tile)) delete s;
+	for (GridPlant *p : GridPlant::Iterate()) {
+		if (p->kind != GridPlantKind::Thermal && p->tile == tile) delete p;
+	}
 	GridMarkTopologyDirty();
 	MarkWholeScreenDirty();
 }
@@ -186,6 +206,12 @@ void GridChangeOwner(Owner old_owner, Owner new_owner)
 		} else {
 			s->owner = new_owner;
 		}
+	}
+	if (new_owner == INVALID_OWNER) _grid_companies.erase(old_owner);
+	for (GridPlant *p : GridPlant::Iterate()) {
+		if (p->owner != old_owner) continue;
+		/* Renewable plants are removed together with their objects; thermal plants become unowned. */
+		p->owner = new_owner;
 	}
 	GridMarkTopologyDirty();
 }
@@ -231,6 +257,9 @@ void GridBuildOverviewLines(CompanyID company, std::vector<std::string> &lines)
 	lines.push_back(GetString(STR_GRID_OVERVIEW_STRUCTURES, counts[OBJECT_SUBSTATION - OBJECT_GRID_FIRST], counts[OBJECT_PYLON - OBJECT_GRID_FIRST]));
 	lines.push_back(GetString(STR_GRID_OVERVIEW_LINES, spans, length, tripped));
 	lines.push_back(GetString(STR_GRID_OVERVIEW_PLANTS, counts[OBJECT_WIND_TURBINE - OBJECT_GRID_FIRST], counts[OBJECT_SOLAR_FARM - OBJECT_GRID_FIRST], counts[OBJECT_BATTERY - OBJECT_GRID_FIRST]));
+	lines.push_back(GetString(STR_GRID_OVERVIEW_WEATHER, _grid_state.wind / 10, _grid_state.cloud / 10,
+		_grid_state.storm_hours > 0 ? GetString(STR_GRID_OVERVIEW_WEATHER_STORM, _grid_state.storm_hours) : std::string{}));
+	if (Company::IsValidID(company)) GridBuildEconomyLines(company, lines);
 }
 
 static bool _grid_topology_dirty = true; ///< The electrical topology must be rebuilt (not saved; derived data).
@@ -239,12 +268,14 @@ static bool _grid_topology_dirty = true; ///< The electrical topology must be re
 void GridMarkTopologyDirty()
 {
 	_grid_topology_dirty = true;
+	GridSimMarkTopologyDirty();
 }
 
 /** Reset all grid state for a new game. Pools are cleaned by the pool system. */
 void InitializeGrid()
 {
 	_grid_topology_dirty = true;
+	GridSimInitialize();
 }
 
 /**
@@ -277,6 +308,48 @@ uint64_t GridStateHash()
 		HashMix(h, static_cast<uint64_t>(s->phase_shift));
 		HashMix(h, static_cast<uint64_t>(s->temperature));
 		HashMix(h, static_cast<uint64_t>(s->flow));
+	}
+	for (const GridPlant *p : GridPlant::Iterate()) {
+		HashMix(h, p->index.base());
+		HashMix(h, to_underlying(p->kind));
+		HashMix(h, p->owner.base());
+		HashMix(h, p->tile.base());
+		HashMix(h, p->industry.base());
+		HashMix(h, static_cast<uint64_t>(p->fuel));
+		HashMix(h, static_cast<uint64_t>(p->soc));
+		HashMix(h, static_cast<uint64_t>(p->output));
+		HashMix(h, static_cast<uint64_t>(p->gov_gain));
+		HashMix(h, p->gov_delay);
+	}
+	for (const auto &[tid, ts] : _grid_towns) {
+		HashMix(h, tid.base());
+		HashMix(h, ts.supplier.base());
+		HashMix(h, static_cast<uint64_t>(ts.demand));
+		HashMix(h, static_cast<uint64_t>(ts.served));
+		HashMix(h, static_cast<uint64_t>(ts.month_demand));
+		HashMix(h, static_cast<uint64_t>(ts.month_served));
+		HashMix(h, ts.month_blackout_hours);
+		HashMix(h, ts.last_reliability);
+		HashMix(h, ts.opposition);
+	}
+	HashMix(h, _grid_state.last_hour);
+	HashMix(h, _grid_state.wind);
+	HashMix(h, _grid_state.cloud);
+	HashMix(h, _grid_state.storm_hours);
+	HashMix(h, _grid_state.storm_tile.base());
+	HashMix(h, _grid_state.random_state[0]);
+	HashMix(h, _grid_state.random_state[1]);
+	for (const auto &[iid, is] : _grid_industries) {
+		HashMix(h, iid.base());
+		HashMix(h, static_cast<uint64_t>(is.month_demand));
+		HashMix(h, static_cast<uint64_t>(is.month_served));
+	}
+	for (const auto &[cid, cs] : _grid_companies) {
+		HashMix(h, cid.base());
+		HashMix(h, cs.tariff);
+		for (Fix v : cs.pending) HashMix(h, static_cast<uint64_t>(v));
+		for (Money v : cs.month_money) HashMix(h, static_cast<uint64_t>(v));
+		HashMix(h, static_cast<uint64_t>(cs.month_energy));
 	}
 	for (const Object *o : Object::Iterate()) {
 		if (!IsGridObjectType(o->type)) continue;

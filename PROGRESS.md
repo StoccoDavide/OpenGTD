@@ -25,3 +25,11 @@ Resume notes for another session. Newest entries at the bottom.
 - Console: `gtd_company` (create company in headless runs), `gtd_selftest`, `gtd_hash`.
 - Test: `tools/headless_run.sh NAME TICKS SEED script.scr -g [save]`; selftest PASS, hash identical after save/load.
 - Headless screenshots are not possible (null driver forces null blitter; an attempt hung) -> visual check not done.
+
+## Steps 3-6 (done, one combined commit; developed in parallel)
+- `grid_flow.*` (DC flow, islands, cascade; worker branch), `grid_dynamics.*` (swing; worker branch), both with Catch2 tests `[grid]`.
+- `grid_sim.cpp`: hourly step (24/day): topology rebuild every hour (determinism after load), demand curve, merit-order dispatch, DC flow per island, instant trips >150%, heating trips, auto-reclose 6 h, cascade loop.
+- `grid_economy.cpp`: tariff (command SetGridTariff), sales, fuel purchase when stock empty (deliveries to power stations fill stock), maintenance, blackout penalties; booked as "Other" daily; ledger in overview.
+- `grid_society.cpp`: opposition with causes (pylons, pollution, blackouts, price), refuses construction >= 60%, cost surcharge; growth factor; ratings; industry production drift; town window lines.
+- `grid_weather.cpp`: wind/cloud random walk, seasons, storms faulting spans. Grid uses its own saved Randomizer (keeps upstream regression test unchanged).
+- Tests: ctest 118/118; tools/test_determinism.sh PASS (same seed identical, resume from save identical).

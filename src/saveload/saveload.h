@@ -426,6 +426,10 @@ enum class SaveLoadVersion : uint16_t {
 	DoubleEndedShips, ///< Saveload version: 368, GitHub pull request: 16002\n Double-ended (NewGRF-only) ships can reverse without turning.
 
 	GridBase, ///< Saveload version: 369, OpenGTD\n Power grid structures (object types 5-9) and line spans.
+	GridSimulation, ///< Saveload version: 370, OpenGTD\n Grid plants, per-town grid state and global grid state.
+	GridEconomy, ///< Saveload version: 371, OpenGTD\n Per-company grid ledger and tariff.
+	GridSociety, ///< Saveload version: 372, OpenGTD\n Per-industry power supply statistics.
+	GridWeather, ///< Saveload version: 373, OpenGTD\n Weather and storms.
 
 	MaxVersion, ///< Highest possible saveload version.
 };

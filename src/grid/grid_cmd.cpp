@@ -17,6 +17,7 @@
 #include "../window_func.h"
 #include "grid.h"
 #include "grid_cmd.h"
+#include "grid_sim.h"
 
 #include "../table/strings.h"
 
@@ -68,6 +69,12 @@ CommandCost CmdBuildPowerLine(DoCommandFlags flags, TileIndex tile_a, TileIndex 
 	}
 	if (!GridSpan::CanAllocateItem()) return CommandCost(STR_ERROR_GRID_TOO_MANY_LINES);
 
+	uint extra_a = 0, extra_b = 0;
+	ret = GridCheckOpposition(tile_a, extra_a);
+	if (ret.Failed()) return ret;
+	ret = GridCheckOpposition(tile_b, extra_b);
+	if (ret.Failed()) return ret;
+
 	if (flags.Test(DoCommandFlag::Execute)) {
 		GridSpan::Create(tile_a, tile_b, _current_company);
 		GridMarkTopologyDirty();
@@ -75,7 +82,8 @@ CommandCost CmdBuildPowerLine(DoCommandFlags flags, TileIndex tile_a, TileIndex 
 		InvalidateWindowClassesData(WindowClass::GridOverview);
 	}
 
-	return CommandCost(ExpensesType::Construction, GridGetLineBuildCost(length));
+	Money cost = GridGetLineBuildCost(length);
+	return CommandCost(ExpensesType::Construction, cost + cost * std::max(extra_a, extra_b) / 1000);
 }
 
 /**
@@ -102,4 +110,21 @@ CommandCost CmdRemovePowerLine(DoCommandFlags flags, TileIndex tile_a, TileIndex
 		InvalidateWindowClassesData(WindowClass::GridOverview);
 	}
 	return CommandCost(ExpensesType::Construction, cost);
+}
+
+/**
+ * Set the electricity tariff of the current company.
+ * @param flags Operation to perform.
+ * @param percent Tariff in percent of the standard price (50 to 300).
+ * @return The cost of this operation or an error.
+ */
+CommandCost CmdSetGridTariff(DoCommandFlags flags, uint16_t percent)
+{
+	if (!Company::IsValidID(_current_company)) return CMD_ERROR;
+	if (percent < 50 || percent > 300) return CMD_ERROR;
+	if (flags.Test(DoCommandFlag::Execute)) {
+		GridGetCompanyState(_current_company).tariff = percent;
+		InvalidateWindowClassesData(WindowClass::GridOverview);
+	}
+	return CommandCost();
 }

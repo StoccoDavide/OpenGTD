@@ -70,6 +70,8 @@
 #include "table/strings.h"
 #include "table/town_land.h"
 
+#include "grid/grid_sim.h"
+
 #include "safeguards.h"
 
 /* Initialize the town-pool */
@@ -3920,7 +3922,7 @@ static void UpdateTownGrowthRate(Town *t)
 {
 	if (t->flags.Test(TownFlag::CustomGrowth)) return;
 	uint old_rate = t->growth_rate;
-	t->growth_rate = GetNormalGrowthRate(t);
+	t->growth_rate = GridAdjustTownGrowthRate(t, GetNormalGrowthRate(t));
 	UpdateTownGrowCounter(t, old_rate);
 	SetWindowDirty(WindowClass::TownView, t->index);
 }

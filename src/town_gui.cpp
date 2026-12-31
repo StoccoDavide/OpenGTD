@@ -53,6 +53,8 @@
 
 #include "table/strings.h"
 
+#include "grid/grid_sim.h"
+
 #include "safeguards.h"
 
 TownKdtree _town_local_authority_kdtree{};
@@ -460,6 +462,14 @@ public:
 			tr.top += GetCharacterHeight(FontSize::Normal);
 		}
 
+		/* OpenGTD: power supply and public opinion. */
+		std::vector<std::string> grid_lines;
+		GridBuildTownLines(this->town, grid_lines);
+		for (const std::string &line : grid_lines) {
+			DrawString(tr, line);
+			tr.top += GetCharacterHeight(FontSize::Normal);
+		}
+
 		/* only show the town noise, if the noise option is activated. */
 		if (_settings_game.economy.station_noise_level) {
 			DrawString(tr, GetString(STR_TOWN_VIEW_NOISE_IN_TOWN, this->town->noise_reached, this->town->MaxTownNoise()));
@@ -551,6 +561,10 @@ public:
 		aimed_height += GetCharacterHeight(FontSize::Normal);
 
 		if (_settings_game.economy.station_noise_level) aimed_height += GetCharacterHeight(FontSize::Normal);
+
+		std::vector<std::string> grid_lines;
+		GridBuildTownLines(this->town, grid_lines);
+		aimed_height += static_cast<uint>(grid_lines.size()) * GetCharacterHeight(FontSize::Normal);
 
 		if (!this->town->text.empty()) {
 			aimed_height += GetStringHeight(this->town->text.GetDecodedString(), width - WidgetDimensions::scaled.framerect.Horizontal());
