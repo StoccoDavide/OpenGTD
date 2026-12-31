@@ -39,3 +39,8 @@ Resume notes for another session. Newest entries at the bottom.
 - Unstable -> island collapse (served 0 this hour); nadir < -0.8 Hz -> UFLS 20%.
 - Commands: SetGovernor (per substation), SetPhaseShift (installs PST, +-300 mrad). Structure window buttons. Stability overlay mode.
 - Headless: tests/headless/dyn_good (0 collapses) vs dyn_bad (gtd_governor 400 20 -> collapses, reliability 73.5%).
+
+## Step 8 (done)
+- YAPF-based planner (`grid_planner.cpp`, cloned from the river builder pattern), command BuildPowerRoute, console `gtd_plantest`.
+- Opposition includes a "in sight of the town" buffer (2x town radius), so Accepted keeps away from towns: e.g. seed 4242 cheap 39k/opp 25, balanced 39k/opp 2, accepted 45k/opp 0. Test asserts accepted < cheap opposition (strict) and cheap <= accepted cost. PASS on 6 seeds.
+- GUI: toolbar Planner tool -> click 2 substations -> window with three options, coloured previews in the viewport, build buttons.

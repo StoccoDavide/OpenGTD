@@ -32,7 +32,7 @@ struct Viewport;
 
 Window *ShowGridToolbar();
 void ShowGridOverviewWindow();
-void ShowGridPlannerWindow();
+void ShowGridPlannerWindow(TileIndex from, TileIndex to);
 void ShowGridStructureWindow(TileIndex tile);
 void DrawGridViewportOverlay(const Viewport &vp, const DrawPixelInfo *dpi);
 void GridGuiOnStep();

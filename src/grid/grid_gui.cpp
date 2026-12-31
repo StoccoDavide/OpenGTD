@@ -33,6 +33,9 @@
 #include "grid_cmd.h"
 #include "grid_sim.h"
 #include "grid_gui.h"
+#include "grid_planner.h"
+#include "grid_planner_cmd.h"
+#include "../core/backup_type.hpp"
 #include "grid_sim.h"
 #include "../newgrf_object.h"
 
@@ -205,6 +208,8 @@ static void DrawGridBattery(const Viewport &vp, TileIndex tile)
 	}
 }
 
+static void DrawGridPlannerPreview(const Viewport &vp, const DrawPixelInfo *dpi);
+
 /**
  * Draw the power grid overlay (wires and procedural structures) into a viewport.
  * Called from ViewportDoDraw after all sprites have been drawn.
@@ -263,6 +268,8 @@ void DrawGridViewportOverlay(const Viewport &vp, const DrawPixelInfo *dpi)
 			GfxDrawLine(p.x - size, p.y - size, p.x + size, p.y - size, GetColourGradient(Colours::Grey, Shade::Darkest));
 		}
 	}
+
+	DrawGridPlannerPreview(vp, dpi);
 
 	/* Rubber band of the line tool. */
 	if (_grid_line_tool_active && _grid_line_start != INVALID_TILE && IsGridLineEndpoint(_grid_line_start) && _thd.pos.x >= 0 && _thd.pos.y >= 0) {
@@ -348,7 +355,11 @@ struct GridToolbarWindow : Window {
 				break;
 
 			case WID_GRT_PLANNER:
-				ShowGridPlannerWindow();
+				if (HandlePlacePushButton(this, widget, SPR_CURSOR_TRANSMITTER, HT_RECT)) {
+					_grid_line_tool_active = true;
+					_grid_line_start = INVALID_TILE;
+				}
+				this->last_user_action = widget;
 				break;
 
 			case WID_GRT_OVERLAY:
@@ -421,6 +432,20 @@ struct GridToolbarWindow : Window {
 
 			case WID_GRT_DEMOLISH:
 				PlaceProc_DemolishArea(tile);
+				break;
+
+			case WID_GRT_PLANNER:
+				if (GetGridStructureType(tile) != OBJECT_SUBSTATION) {
+					ShowErrorMessage(GetEncodedString(STR_ERROR_GRID_CAN_T_BUILD_LINE), GetEncodedString(STR_ERROR_GRID_ROUTE_NEEDS_SUBSTATIONS), WarningLevel::Info);
+					break;
+				}
+				if (_grid_line_start == INVALID_TILE || GetGridStructureType(_grid_line_start) != OBJECT_SUBSTATION) {
+					_grid_line_start = tile;
+				} else if (_grid_line_start != tile) {
+					ShowGridPlannerWindow(_grid_line_start, tile);
+					_grid_line_start = INVALID_TILE;
+				}
+				MarkWholeScreenDirty();
 				break;
 
 			default: NOT_REACHED();
@@ -498,7 +523,7 @@ static constexpr std::initializer_list<NWidgetPart> _nested_grid_toolbar_widgets
 		NWidget(WWT_TEXTBTN, Colours::DarkGreen, WID_GRT_WIND), SetFill(0, 1), SetStringTip(STR_GRID_TOOLBAR_WIND, STR_GRID_TOOLBAR_WIND_TOOLTIP),
 		NWidget(WWT_TEXTBTN, Colours::DarkGreen, WID_GRT_SOLAR), SetFill(0, 1), SetStringTip(STR_GRID_TOOLBAR_SOLAR, STR_GRID_TOOLBAR_SOLAR_TOOLTIP),
 		NWidget(WWT_TEXTBTN, Colours::DarkGreen, WID_GRT_BATTERY), SetFill(0, 1), SetStringTip(STR_GRID_TOOLBAR_BATTERY, STR_GRID_TOOLBAR_BATTERY_TOOLTIP),
-		NWidget(WWT_PUSHTXTBTN, Colours::DarkGreen, WID_GRT_PLANNER), SetFill(0, 1), SetStringTip(STR_GRID_TOOLBAR_PLANNER, STR_GRID_TOOLBAR_PLANNER_TOOLTIP),
+		NWidget(WWT_TEXTBTN, Colours::DarkGreen, WID_GRT_PLANNER), SetFill(0, 1), SetStringTip(STR_GRID_TOOLBAR_PLANNER, STR_GRID_TOOLBAR_PLANNER_TOOLTIP),
 		NWidget(WWT_IMGBTN, Colours::DarkGreen, WID_GRT_DEMOLISH), SetToolbarMinimalSize(1), SetFill(0, 1), SetSpriteTip(SPR_IMG_DYNAMITE, STR_TOOLTIP_DEMOLISH_BUILDINGS_ETC),
 		NWidget(WWT_PUSHTXTBTN, Colours::DarkGreen, WID_GRT_OVERLAY), SetFill(0, 1), SetToolTip(STR_GRID_TOOLBAR_OVERLAY_TOOLTIP),
 		NWidget(WWT_PUSHTXTBTN, Colours::DarkGreen, WID_GRT_OVERVIEW), SetFill(0, 1), SetStringTip(STR_GRID_TOOLBAR_OVERVIEW, STR_GRID_TOOLBAR_OVERVIEW_TOOLTIP),
@@ -650,9 +675,128 @@ void ShowGridOverviewWindow()
 	AllocateWindowDescFront<GridOverviewWindow>(_grid_overview_desc, 0);
 }
 
-/** Open the route planner window (implemented in a later step). */
-void ShowGridPlannerWindow()
+/** Route plans shown as preview in the viewport (client side only). */
+static std::array<GridRoutePlan, to_underlying(GridRouteProfile::End)> _grid_preview_plans;
+static TileIndex _grid_preview_from = INVALID_TILE; ///< Start substation of the previewed plans.
+static TileIndex _grid_preview_to = INVALID_TILE; ///< End substation of the previewed plans.
+
+/** Colour of each route profile in the preview. */
+static const Colours _grid_profile_colours[] = { Colours::Red, Colours::Yellow, Colours::Green };
+
+/**
+ * Draw the route planner preview.
+ * @param vp Viewport.
+ * @param dpi Drawing area.
+ */
+static void DrawGridPlannerPreview(const Viewport &vp, const DrawPixelInfo *dpi)
 {
+	if (_grid_preview_from == INVALID_TILE || FindWindowById(WindowClass::GridPlanner, 0) == nullptr) return;
+	int margin = GridScreenLen(vp, 64);
+	for (uint i = 0; i < _grid_preview_plans.size(); i++) {
+		const GridRoutePlan &plan = _grid_preview_plans[i];
+		if (!plan.found) continue;
+		PixelColour colour = GetColourGradient(_grid_profile_colours[i], Shade::Lighter);
+		TileIndex prev = _grid_preview_from;
+		std::vector<TileIndex> points = plan.pylons;
+		points.push_back(_grid_preview_to);
+		for (TileIndex t : points) {
+			Point a = GridProject(vp, prev, GRID_WIRE_HEIGHT);
+			Point b = GridProject(vp, t, GRID_WIRE_HEIGHT);
+			if (GridIsVisible(a, b, dpi, margin)) {
+				GfxDrawLine(a.x, a.y, b.x, b.y, colour, std::max(1, GridScreenLen(vp, 1)), 3);
+				int size = GridScreenLen(vp, 2);
+				GfxFillRect(b.x - size, b.y - size, b.x + size, b.y + size, colour);
+			}
+			prev = t;
+		}
+	}
+}
+
+/** Route planner: compares the three route options between two substations. */
+struct GridPlannerWindow : GridTextWindow {
+	GridPlannerWindow(WindowDesc &desc, WindowNumber number) : GridTextWindow(desc, WID_GRP_PANEL, INVALID_WIDGET)
+	{
+		this->FinishInitNested(number);
+		this->Refresh();
+	}
+
+	void Close(int data = 0) override
+	{
+		_grid_preview_from = INVALID_TILE;
+		MarkWholeScreenDirty();
+		this->Window::Close(data);
+	}
+
+	void BuildLines() override
+	{
+		this->lines.push_back(GetString(STR_GRID_PLANNER_FROM_TO, TileX(_grid_preview_from), TileY(_grid_preview_from), TileX(_grid_preview_to), TileY(_grid_preview_to)));
+		static const StringID names[] = { STR_GRID_PLANNER_CHEAP, STR_GRID_PLANNER_BALANCED, STR_GRID_PLANNER_ACCEPTED };
+		for (uint i = 0; i < _grid_preview_plans.size(); i++) {
+			const GridRoutePlan &plan = _grid_preview_plans[i];
+			if (!plan.found) {
+				this->lines.push_back(GetString(STR_GRID_PLANNER_NOT_FOUND, names[i]));
+				continue;
+			}
+			this->lines.push_back(GetString(STR_GRID_PLANNER_OPTION, names[i], plan.cost, plan.length_tiles, plan.pylons.size(), plan.opposition, plan.houses_near));
+		}
+		this->lines.push_back(GetString(STR_GRID_PLANNER_HINT));
+	}
+
+	void OnClick([[maybe_unused]] Point pt, WidgetID widget, [[maybe_unused]] int click_count) override
+	{
+		GridRouteProfile profile;
+		switch (widget) {
+			case WID_GRP_CHEAP: profile = GridRouteProfile::Cheap; break;
+			case WID_GRP_BALANCED: profile = GridRouteProfile::Balanced; break;
+			case WID_GRP_ACCEPTED: profile = GridRouteProfile::Accepted; break;
+			default: return;
+		}
+		Command<Commands::BuildPowerRoute>::Post(STR_ERROR_GRID_CAN_T_BUILD_LINE, CcPlaySound_CONSTRUCTION_OTHER, _grid_preview_from, _grid_preview_to, profile);
+		this->Close();
+	}
+};
+
+static constexpr std::initializer_list<NWidgetPart> _nested_grid_planner_widgets = {
+	NWidget(NWID_HORIZONTAL),
+		NWidget(WWT_CLOSEBOX, Colours::Grey),
+		NWidget(WWT_CAPTION, Colours::Grey, WID_GRP_CAPTION), SetStringTip(STR_GRID_PLANNER_CAPTION, STR_TOOLTIP_WINDOW_TITLE_DRAG_THIS),
+		NWidget(WWT_STICKYBOX, Colours::Grey),
+	EndContainer(),
+	NWidget(WWT_PANEL, Colours::Grey, WID_GRP_PANEL), SetResize(1, 0), EndContainer(),
+	NWidget(NWID_HORIZONTAL),
+		NWidget(WWT_PUSHTXTBTN, Colours::Red, WID_GRP_CHEAP), SetFill(1, 1), SetStringTip(STR_GRID_PLANNER_BUILD_CHEAP, STR_GRID_PLANNER_BUILD_TOOLTIP),
+		NWidget(WWT_PUSHTXTBTN, Colours::Yellow, WID_GRP_BALANCED), SetFill(1, 1), SetStringTip(STR_GRID_PLANNER_BUILD_BALANCED, STR_GRID_PLANNER_BUILD_TOOLTIP),
+		NWidget(WWT_PUSHTXTBTN, Colours::Green, WID_GRP_ACCEPTED), SetFill(1, 1), SetStringTip(STR_GRID_PLANNER_BUILD_ACCEPTED, STR_GRID_PLANNER_BUILD_TOOLTIP),
+	EndContainer(),
+};
+
+/** Window definition of the route planner. */
+static WindowDesc _grid_planner_desc(
+	WindowPosition::Automatic, "grid_planner", 0, 0,
+	WindowClass::GridPlanner, WindowClass::None,
+	{},
+	_nested_grid_planner_widgets
+);
+
+/**
+ * Plan the three route options between two substations and show them.
+ * @param from First substation.
+ * @param to Second substation.
+ */
+void ShowGridPlannerWindow(TileIndex from, TileIndex to)
+{
+	if (!Company::IsValidID(_local_company)) return;
+	CloseWindowById(WindowClass::GridPlanner, 0);
+	/* Planning only uses test-mode commands, which never change the game state. */
+	Backup<CompanyID> cur_company(_current_company, _local_company);
+	for (uint i = 0; i < _grid_preview_plans.size(); i++) {
+		_grid_preview_plans[i] = GridPlanRoute(from, to, static_cast<GridRouteProfile>(i));
+	}
+	cur_company.Restore();
+	_grid_preview_from = from;
+	_grid_preview_to = to;
+	new GridPlannerWindow(_grid_planner_desc, 0);
+	MarkWholeScreenDirty();
 }
 
 /** Details of a substation, pylon or plant, with governor and phase shifter controls. */

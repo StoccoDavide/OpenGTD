@@ -333,4 +333,5 @@ void GridRegisterConsoleCommands()
 	IConsole::CmdRegister("gtd_save_dated", ConGridSaveDated);
 	IConsole::CmdRegister("gtd_governor", ConGridGovernor);
 	IConsole::CmdRegister("gtd_selftest", ConGridSelfTest);
+	GridPlannerRegisterConsoleCommands();
 }

@@ -385,6 +385,7 @@ enum class Commands : uint8_t {
 	SetGridTariff, ///< OpenGTD: set the electricity tariff
 	SetGovernor, ///< OpenGTD: tune the governors of the thermal plants at a substation
 	SetPhaseShift, ///< OpenGTD: install or adjust a phase-shifting transformer
+	BuildPowerRoute, ///< OpenGTD: plan and build a power line route between two substations
 
 	End, ///< @important Must ALWAYS be on the end of this list!! (period)
 };

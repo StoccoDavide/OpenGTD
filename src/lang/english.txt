@@ -6098,7 +6098,7 @@ STR_GRID_TOOLBAR_SOLAR_TOOLTIP                                  :{BLACK}Build a 
 STR_GRID_TOOLBAR_BATTERY                                        :Battery
 STR_GRID_TOOLBAR_BATTERY_TOOLTIP                                :{BLACK}Build a battery storage
 STR_GRID_TOOLBAR_PLANNER                                        :Planner
-STR_GRID_TOOLBAR_PLANNER_TOOLTIP                                :{BLACK}Open the route planner to connect two substations
+STR_GRID_TOOLBAR_PLANNER_TOOLTIP                                :{BLACK}Route planner: click two of your substations to compare a cheap, a balanced and an accepted route
 STR_GRID_TOOLBAR_OVERLAY_TOOLTIP                                :{BLACK}Change what the grid overlay shows: hidden, wires, line loading or stability
 STR_GRID_TOOLBAR_OVERLAY_OFF                                    :Hidden
 STR_GRID_TOOLBAR_OVERLAY_WIRES                                  :Wires
@@ -6177,3 +6177,18 @@ STR_GRID_STRUCTURE_STABILITY_UNSTABLE                           :{RED} UNSTABLE
 STR_GRID_OVERVIEW_LAST_EVENT                                    :Last frequency event: lowest {NUM} mHz, highest {NUM} mHz, damping {NUM}%{STRING}
 STR_GRID_OVERVIEW_DYNAMICS                                      :Line trips: {NUM}, load shedding events: {NUM}, collapses: {NUM}
 STR_GRID_MINUS                                                  :-
+STR_ERROR_GRID_ROUTE_NEEDS_SUBSTATIONS                          :{WHITE}... a route must connect two of your substations
+STR_ERROR_GRID_ROUTE_TOO_FAR                                    :{WHITE}... substations too far apart (maximum 200 tiles)
+STR_ERROR_GRID_ROUTE_NOT_FOUND                                  :{WHITE}... no suitable route for the power line found
+STR_GRID_PLANNER_CAPTION                                        :{WHITE}Route Planner
+STR_GRID_PLANNER_FROM_TO                                        :From substation {NUM},{NUM} to substation {NUM},{NUM}:
+STR_GRID_PLANNER_CHEAP                                          :{RED}Cheap{BLACK}
+STR_GRID_PLANNER_BALANCED                                       :{YELLOW}Balanced{BLACK}
+STR_GRID_PLANNER_ACCEPTED                                       :{GREEN}Accepted{BLACK}
+STR_GRID_PLANNER_OPTION                                         :{STRING}: {CURRENCY_LONG}, {NUM} tiles, {NUM} pylons, opposition {NUM}, houses nearby {NUM}
+STR_GRID_PLANNER_NOT_FOUND                                      :{STRING}: no route found
+STR_GRID_PLANNER_HINT                                           :Cheap routes cross towns and raise opposition; accepted routes keep out of sight of towns
+STR_GRID_PLANNER_BUILD_CHEAP                                    :Build cheap
+STR_GRID_PLANNER_BUILD_BALANCED                                 :Build balanced
+STR_GRID_PLANNER_BUILD_ACCEPTED                                 :Build accepted
+STR_GRID_PLANNER_BUILD_TOOLTIP                                  :{BLACK}Build this route: pylons and lines are placed automatically
