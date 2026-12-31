@@ -53,3 +53,8 @@ Resume notes for another session. Newest entries at the bottom.
 ## Final (all steps done)
 - Branding, README, CREDITS; oil accepted by power stations; headless suite in ctest; stress test; soak.
 - See REPORT.md for status, tests and open points; BLOCKERS.md for the GUI visual check.
+
+## Round 2 (2027-01-01): polish, installers, docs
+- 5e843aa: shipped identity renamed to opengtd (binary/package/bundle). ctest 119/119.
+- Parallel worktree agents: (A) installers + release CI, (B) manual, in-game help, tutorials, (C) end-to-end tests for unverified gaps (vehicle fuel, solar/battery, wind/storms, NewGRF old save, multiplayer), (D) depth-sorted wires, sprite polish, grid statistics window.
+- After each merge: full ctest on main.
