@@ -30,12 +30,28 @@
 #include "grid.h"
 #include "grid_cmd.h"
 #include "grid_console.h"
+#include "../network/network.h"
 #include "grid_sim.h"
 #include "grid_planner.h"
 #include "grid_planner_cmd.h"
 #include "../industry.h"
 
 #include "../safeguards.h"
+
+/**
+ * Console hook for test commands that change the game state outside the command system:
+ * they would desynchronise a network game.
+ * @param echo Print an error when disallowed.
+ * @return Whether the command may run.
+ */
+ConsoleHookResult ConHookGridNoNetwork(bool echo)
+{
+	if (_networking) {
+		if (echo) IConsolePrint(CC_ERROR, "This OpenGTD test command is forbidden in multiplayer.");
+		return ConsoleHookResult::Disallow;
+	}
+	return ConsoleHookResult::Allow;
+}
 
 /**
  * Print a line to the console and to the grid debug log.
@@ -303,14 +319,15 @@ static bool ConGridGovernor(std::span<std::string_view> argv)
 	auto gain = ParseInteger(argv[1]);
 	auto delay = ParseInteger(argv[2]);
 	if (!gain.has_value() || !delay.has_value()) return false;
+	/* Through the command system, for every substation of the local company with a thermal plant. */
 	uint count = 0;
-	for (GridPlant *p : GridPlant::Iterate()) {
-		if (p->kind != GridPlantKind::Thermal || p->owner != _local_company) continue;
-		p->gov_gain = FixFromInt(*gain);
-		p->gov_delay = static_cast<uint8_t>(*delay);
-		count++;
+	Backup<CompanyID> cur_company(_current_company, _local_company);
+	for (const Object *o : Object::Iterate()) {
+		if (o->type != OBJECT_SUBSTATION || GetTileOwner(o->location.tile) != _local_company) continue;
+		if (Command<Commands::SetGovernor>::Do(DoCommandFlag::Execute, o->location.tile, static_cast<uint16_t>(*gain), static_cast<uint8_t>(*delay)).Succeeded()) count++;
 	}
-	GridConsoleReport(fmt::format("GTD_GOVERNOR plants={} gain={} delay={}", count, *gain, *delay));
+	cur_company.Restore();
+	GridConsoleReport(fmt::format("GTD_GOVERNOR substations={} gain={} delay={}", count, *gain, *delay));
 	return true;
 }
 
@@ -445,6 +462,96 @@ static bool ConGridStressBuild(std::span<std::string_view> argv)
 	return true;
 }
 
+/**
+ * Test the player commands that tune the grid: phase shifter, tariff and governor.
+ * @return Empty string on success, else the failure reason.
+ */
+static std::string GridCommandTestInner()
+{
+	Company::Get(_local_company)->money = INT64_MAX / 4;
+	uint hour = 12;
+	GridRunHour(hour);
+
+	/* Phase shifter: find a loaded span in a mesh whose flow responds to a shift. */
+	bool pst_ok = false;
+	std::vector<GridSpan *> candidates;
+	for (GridSpan *sp : GridSpan::Iterate()) {
+		if (sp->owner == _local_company && sp->IsInService() && FixAbs(sp->flow) > FIX_ONE) candidates.push_back(sp);
+	}
+	for (GridSpan *sp : candidates) {
+		TileIndex a = sp->tile_a, b = sp->tile_b;
+		Fix before = sp->flow;
+		/* Shift against the current flow direction: the flow from a to b must drop. */
+		int16_t shift = before > 0 ? 200 : -200;
+		if (Command<Commands::SetPhaseShift>::Do(DoCommandFlag::Execute, a, b, shift).Failed()) return "SetPhaseShift failed";
+		GridRunHour(hour);
+		GridSpan *after_span = FindGridSpan(a, b);
+		if (after_span == nullptr) return "span vanished";
+		Fix after = after_span->flow;
+		GridConsoleReport(fmt::format("GTD_CMDTEST pst span={} flow_before={} flow_after={}", after_span->index.base(), FixToInt(before), FixToInt(after)));
+		Command<Commands::SetPhaseShift>::Do(DoCommandFlag::Execute, a, b, 0);
+		if (FixAbs(after - before) < FIX_ONE) continue; // radial: the shift cannot move power
+		if ((before > 0 && after >= before) || (before < 0 && after <= before)) return "phase shift moved the flow the wrong way";
+		pst_ok = true;
+		break;
+	}
+	if (!pst_ok) return "no meshed span responded to a phase shift";
+	GridRunHour(hour);
+
+	/* Tariff: sales per MWh must scale with the tariff. */
+	GridCompanyState &cs = GridGetCompanyState(_local_company);
+	auto sales_per_mwh = [&](uint16_t tariff) -> Fix {
+		if (Command<Commands::SetGridTariff>::Do(DoCommandFlag::Execute, tariff).Failed()) return -1;
+		Fix sales0 = cs.pending[to_underlying(GridLedger::Sales)];
+		Fix energy0 = cs.month_energy;
+		GridRunHour(hour);
+		Fix energy = cs.month_energy - energy0;
+		if (energy <= 0) return -1;
+		return FixDiv(sales0 - cs.pending[to_underlying(GridLedger::Sales)], energy);
+	};
+	Fix p100 = sales_per_mwh(100);
+	Fix p200 = sales_per_mwh(200);
+	if (p100 <= 0 || p200 <= 0) return "no energy sold or tariff command failed";
+	GridConsoleReport(fmt::format("GTD_CMDTEST tariff per_mwh_100={} per_mwh_200={}", FixToInt(p100 * 1000), FixToInt(p200 * 1000)));
+	if (FixAbs(p200 - 2 * p100) * 100 > p100) return "sales did not scale with the tariff";
+	Command<Commands::SetGridTariff>::Do(DoCommandFlag::Execute, 100);
+	if (Command<Commands::SetGridTariff>::Do(DoCommandFlag::Execute, 20).Succeeded()) return "invalid tariff accepted";
+
+	/* Governor: values must land on every thermal plant of the substation. */
+	uint tuned = 0;
+	for (const Object *o : Object::Iterate()) {
+		if (o->type != OBJECT_SUBSTATION || GetTileOwner(o->location.tile) != _local_company) continue;
+		if (Command<Commands::SetGovernor>::Do(DoCommandFlag::Execute, o->location.tile, 55, 7).Failed()) continue;
+		for (GridPlantID id : GridGetBusPlants(o->location.tile)) {
+			const GridPlant *p = GridPlant::Get(id);
+			if (p->kind != GridPlantKind::Thermal || p->owner != _local_company) continue;
+			if (p->gov_gain != FixFromInt(55) || p->gov_delay != 7) return "governor values not applied";
+			tuned++;
+		}
+	}
+	if (tuned == 0) return "no governor tuned";
+	if (Command<Commands::SetGovernor>::Do(DoCommandFlag::Execute, TileIndex{0}, 10, 1).Succeeded()) return "governor on a non-substation accepted";
+	GridConsoleReport(fmt::format("GTD_CMDTEST governors_tuned={}", tuned));
+	return {};
+}
+
+/** @copydoc IConsoleCmdProc */
+static bool ConGridCommandTest(std::span<std::string_view> argv)
+{
+	if (argv.empty()) {
+		IConsolePrint(CC_HELP, "Test the phase shifter, tariff and governor commands on the local company's grid. Usage: 'gtd_cmdtest'.");
+		return true;
+	}
+	std::string result = "no local company";
+	if (Company::IsValidID(_local_company)) {
+		Backup<CompanyID> cur_company(_current_company, _local_company);
+		result = GridCommandTestInner();
+		cur_company.Restore();
+	}
+	GridConsoleReport(result.empty() ? "GTD_CMDTEST PASS" : "GTD_CMDTEST FAIL " + result);
+	return true;
+}
+
 /** @copydoc IConsoleCmdProc */
 static bool ConGridSaveDated(std::span<std::string_view> argv)
 {
@@ -460,18 +567,19 @@ static bool ConGridSaveDated(std::span<std::string_view> argv)
 /** Register the power grid console commands. */
 void GridRegisterConsoleCommands()
 {
-	IConsole::CmdRegister("gtd_company", ConGridCompany);
+	IConsole::CmdRegister("gtd_company", ConGridCompany, ConHookGridNoNetwork);
 	IConsole::CmdRegister("gtd_hash", ConGridHash);
-	IConsole::CmdRegister("gtd_buildtest", ConGridBuildTest);
+	IConsole::CmdRegister("gtd_cmdtest", ConGridCommandTest, ConHookGridNoNetwork);
+	IConsole::CmdRegister("gtd_buildtest", ConGridBuildTest, ConHookGridNoNetwork);
 	IConsole::CmdRegister("gtd_report", ConGridReport);
 	IConsole::CmdRegister("gtd_save_dated", ConGridSaveDated);
-	IConsole::CmdRegister("gtd_governor", ConGridGovernor);
-	IConsole::CmdRegister("gtd_scenario", ConGridScenario);
-	IConsole::CmdRegister("gtd_demand_scale", ConGridDemandScale);
-	IConsole::CmdRegister("gtd_rating_divisor", ConGridRatingDivisor);
-	IConsole::CmdRegister("gtd_stressbuild", ConGridStressBuild);
+	IConsole::CmdRegister("gtd_governor", ConGridGovernor, ConHookGridNoNetwork);
+	IConsole::CmdRegister("gtd_scenario", ConGridScenario, ConHookGridNoNetwork);
+	IConsole::CmdRegister("gtd_demand_scale", ConGridDemandScale, ConHookGridNoNetwork);
+	IConsole::CmdRegister("gtd_rating_divisor", ConGridRatingDivisor, ConHookGridNoNetwork);
+	IConsole::CmdRegister("gtd_stressbuild", ConGridStressBuild, ConHookGridNoNetwork);
 	IConsole::CmdRegister("gtd_tileinfo", ConGridTileInfo);
-	IConsole::CmdRegister("gtd_tutorial_autoplay", ConGridTutorialAutoplay);
-	IConsole::CmdRegister("gtd_selftest", ConGridSelfTest);
+	IConsole::CmdRegister("gtd_tutorial_autoplay", ConGridTutorialAutoplay, ConHookGridNoNetwork);
+	IConsole::CmdRegister("gtd_selftest", ConGridSelfTest, ConHookGridNoNetwork);
 	GridPlannerRegisterConsoleCommands();
 }

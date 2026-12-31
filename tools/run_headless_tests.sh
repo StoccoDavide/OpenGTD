@@ -51,6 +51,15 @@ L=$(run stress_again 12000 4242 tests/headless/stress -g)
 grep GTD_HASH "$L" | sed 's/.*GTD_HASH/GTD_HASH/' > run/tests/stress2.hashes
 if [ -s run/tests/stress1.hashes ] && cmp -s run/tests/stress1.hashes run/tests/stress2.hashes; then echo "PASS stress grid deterministic"; else echo "FAIL stress grid deterministic"; FAIL=1; fi
 
+# Player commands through the command system: phase shifter, tariff, governor.
+L=$(run cmdtest 5 4242 tests/headless/cmdtest -g); check "phase shifter, tariff and governor commands" "GTD_CMDTEST PASS" "$L"
+
+# A savegame written by unmodified OpenTTD 16.0 loads, gets a grid and round trips.
+L=$(run oldsave 3000 1 tests/headless/oldsave -g "$ROOT/tests/fixtures/openttd16_baseline.sav"); check "OpenTTD 16.0 save loads and accepts a grid" "GTD_BUILDTEST PASS" "$L"
+H2=$(grep GTD_HASH "$L" | tail -1 | sed 's/.*GTD_HASH //' | cut -d' ' -f1)
+[ -n "$H2" ] || { echo "FAIL no hash from old save run"; FAIL=1; H2=missing; }
+L=$(run oldsave_rt 1 1 "$S/hash.scr" -g "$ROOT/run/tests/oldsave/save/oldsave_converted.sav"); check "converted old save round trip" "GTD_HASH $H2" "$L"
+
 # Determinism and resume.
 if tools/test_determinism.sh 4242 12000 > run/tests/determinism.log 2>&1; then echo "PASS determinism and resume"; else echo "FAIL determinism and resume"; cat run/tests/determinism.log; FAIL=1; fi
 

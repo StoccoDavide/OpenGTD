@@ -66,3 +66,17 @@ was chosen each time.
     multiplayer safe; they exist only to drive the stress test into overloads.
 21. **Main toolbar unchanged**: the grid toolbar is opened from the Landscaping dropdown, to
     avoid rewriting the toolbar's fixed button arrangements.
+22. **Own directories**: the personal directory is `Documents/OpenGTD` (macOS), `OpenGTD`
+    (Windows) or `~/.opengtd` (Unix), and the shared directory is `OpenGTD`, so OpenGTD never
+    shares config or saves with an installed OpenTTD and does not pick up original TTD base
+    sets installed for OpenTTD.
+23. **Regression tests**: the upstream `regression/` harness drives an AI through the script
+    API, which has no grid bindings. The grid's regression tests are the headless game suite
+    (`tools/run_headless_tests.sh`), registered in ctest as `opengtd_headless`; the upstream
+    regression tests are kept and still pass unchanged.
+24. **Test console commands** that change state outside the command system are refused in
+    network games (`ConHookGridNoNetwork`); `gtd_governor` goes through the SetGovernor command.
+25. **Headless rendering**: the null video driver accepts `blit` (keep the selected blitter and
+    an off-screen buffer) and drains its main-thread queue, so console screenshots work in tests.
+26. **Overlay drawing**: wires and procedural structures are drawn after the sprites (like the
+    link graph overlay), so they are not depth sorted and can appear in front of buildings.

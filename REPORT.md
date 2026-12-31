@@ -1,8 +1,8 @@
 # OpenGTD - final report
 
 OpenGTD is an unofficial power grid tycoon built as a fork of OpenTTD 16.0 (GPLv2). All
-nine steps of the task were implemented and tested headlessly. The GUI compiles and its
-logic runs in tests, but it was never seen on screen (see "What does not work / not verified").
+nine steps of the task were implemented and tested headlessly, including headless
+screenshots of the map rendering (`docs/opengtd/weak_region_headless.png`).
 
 ## Build and play
 
@@ -26,7 +26,7 @@ towns within 12 tiles of the centre (industries within 6 tiles are customers too
 
     (cd build && ninja openttd_test && ctest)   # 119 tests: upstream unit + regression,
                                                 # 20 new [grid] unit test cases, headless suite
-    tools/run_headless_tests.sh                 # 15 headless game checks (also run by ctest)
+    tools/run_headless_tests.sh                 # 20 headless game checks (also run by ctest)
     tools/test_determinism.sh 4242 12000        # same seed twice + resume from a mid-game save
     tools/soak.sh 200000 1 4242 31337 777 2024  # 5 long games (~7.3 game years each)
 
@@ -48,8 +48,14 @@ Results of the last run (all on macOS, Apple clang 21):
   vs badly tuned collapsing, route planner (3 profiles, cheap < accepted cost, accepted <
   cheap opposition), tutorial completes 5/5 steps when auto-played, weak region recovers after
   retuning, both scenarios load, meshed stress grid with overload trips and cascades,
-  same-seed determinism and resume-from-save determinism.
-- Soak: 5 seeds x 200000 ticks with an active grid: no crash, 88 monthly reports each.
+  same-seed determinism and resume-from-save determinism; the phase shifter, tariff and
+  governor commands (`gtd_cmdtest`: a shift against the flow moved a meshed span from
+  5 to -24 MW, sales per MWh doubled exactly with a doubled tariff, governor values landed);
+  a savegame written by unmodified OpenTTD 16.0 (`tests/fixtures/`) loads, accepts a grid and
+  round trips.
+- Soak: 5 seeds x 200000 ticks (~7.3 game years) with a small grid, and 3 seeds x 200000
+  ticks on a meshed planner-built grid with reduced ratings (up to 85551 trips, 10707
+  cascade rounds, 237 storm faults, collapses): no crash, 88 monthly reports each.
 
 ## What works
 - Pylons, substations, wind turbines, solar farms, batteries as company objects; power line
@@ -73,20 +79,22 @@ Results of the last run (all on macOS, Apple clang 21):
 - Tutorial (goals + news) and weak region scenarios.
 
 ## What does not work / not verified
-- **Never seen on screen**: no GUI window, sprite placement, wire attach height or procedural
-  drawing was visually checked (see BLOCKERS.md).
+- **Windows never clicked by a human**: map rendering was checked on headless screenshots,
+  but the toolbar, overview, structure and planner windows were only exercised through the
+  same code paths from console tests. Wires and procedural structures are drawn on top of
+  buildings (not depth sorted).
 - Fuel delivery by real vehicles was not tested end to end (the hook in
   `DeliverGoodsToIndustry` is in place; tests use market fuel).
 - Solar output and the battery evening discharge are only exercised indirectly.
-- Old OpenTTD saves with NewGRF objects: the object type shift is implemented but untested.
+- Old OpenTTD saves with NewGRF objects: the object type shift is implemented but untested
+  (a plain OpenTTD 16.0 save without NewGRF objects is tested).
 - Multiplayer was not tested (all player actions are commands and the state is
-  deterministic, but no network game was run). The test-only console knobs are not
-  multiplayer safe.
+  deterministic, but no network game was run). Test console commands are refused in network games.
 - Translations: only English strings exist for the new features.
 - The binary is still called `openttd`; window titles and texts say OpenGTD.
 
 ## Key decisions
-See DECISIONS.md (21 entries). Most important: grid structures are OpenTTD objects; lines are
+See DECISIONS.md (26 entries). Most important: grid structures are OpenTTD objects; lines are
 a span pool drawn as a viewport overlay; Q20 fixed point everywhere in the simulation; the grid
 has its own saved random generator; money is booked as "Other" with a separate ledger; the
 route planner reuses the YAPF core (AyStar no longer exists in 16.0).

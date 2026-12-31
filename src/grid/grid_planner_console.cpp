@@ -161,5 +161,5 @@ static bool ConGridPlanTest(std::span<std::string_view> argv)
 /** Register the console commands of the route planner. */
 void GridPlannerRegisterConsoleCommands()
 {
-	IConsole::CmdRegister("gtd_plantest", ConGridPlanTest);
+	IConsole::CmdRegister("gtd_plantest", ConGridPlanTest, ConHookGridNoNetwork);
 }

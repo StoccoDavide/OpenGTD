@@ -13,6 +13,8 @@
 #include "../object_type.h"
 #include "../tile_type.h"
 
+enum class ConsoleHookResult : uint8_t;
+ConsoleHookResult ConHookGridNoNetwork(bool echo);
 void GridRegisterConsoleCommands();
 void GridConsoleReport(const std::string &text);
 TileIndex GridConsoleBuildNear(TileIndex centre, ObjectType type, uint radius);

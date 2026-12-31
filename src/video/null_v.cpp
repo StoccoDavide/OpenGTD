@@ -36,6 +36,15 @@ std::optional<std::string_view> VideoDriver_Null::Start(const StringList &parm)
 	_screen.dst_ptr = nullptr;
 	ScreenSizeChanged();
 
+	if (GetDriverParamBool(parm, "blit")) {
+		/* OpenGTD test option: keep the selected blitter and render into an off-screen buffer,
+		 * so that console screenshots can be made in headless runs. */
+		static std::vector<uint32_t> buffer;
+		buffer.assign(static_cast<size_t>(_screen.pitch) * _screen.height, 0);
+		_screen.dst_ptr = buffer.data();
+		return std::nullopt;
+	}
+
 	/* Do not render, nor blit */
 	Debug(Facility::Misc, Severity::Error, "Forcing blitter 'null'...");
 	BlitterFactory::SelectBlitter("null");
@@ -54,6 +63,8 @@ void VideoDriver_Null::MainLoop()
 		::GameLoop();
 		::InputLoop();
 		::UpdateWindows();
+		/* Execute queued main thread work, such as console screenshots (OpenGTD headless tests). */
+		this->DrainCommandQueue();
 	}
 
 	/* If requested, make a save just before exit. The normal exit-flow is
