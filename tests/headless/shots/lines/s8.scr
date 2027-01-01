@@ -1,0 +1,4 @@
+gtd_show closeall
+gtd_overlay phase
+zoomto 2
+gtd_after_days 1 scripts/t8.scr
