@@ -77,6 +77,22 @@ Results of the last run (all on macOS, Apple clang 21):
   load shedding, island collapse; phase-shifting transformers; stability overlay.
 - Route planner (YAPF A*) with cheap / balanced / accepted options, previews and a build command.
 - Tutorial (goals + news) and weak region scenarios.
+- Line types (DECISIONS 41-42, savegame version `GridLineTypes`): light, standard, heavy double
+  circuit and underground cable on one network, selected in a dropdown of the grid toolbar for
+  the line tool and the route planner; "Rebuild" tool / `CmdUpgradePowerLine` changes the type
+  of a span paying the difference. Per-type thermal limit, reactance, cost, maintenance,
+  opposition, storm exposure and span length (table in `grid_line_types.cpp`); cables are
+  limited to 40 tiles per run and drawn as a dashed ground trace, heavy lines as two blue
+  circuits. Old saves load with every span standard.
+- Interconnectors (DECISIONS 43-45): built onto a substation within 6 tiles of the map edge
+  ("Interconnector" tool, `CmdSetInterconnector`, 100/250/500 MW), chunk `GICN`. Market price
+  by hour, season, year and day (pure function of the date); imports before thermal when the
+  market is cheaper than fuel and for any shortage, exports renewable surplus and, when the
+  market pays more than fuel, spare thermal capacity; imports booked as Fuel, exports as Sales;
+  strong frequency reference in the swing dynamics. Measured (seed 4242, gtd_ictest): the
+  town island without local generation is served 20 of 20 MW through the link; a power station
+  exports 40 MW at the evening peak; nadir after the morning ramp -210 mHz without, -1 mHz with
+  a 500 MW interconnector.
 
 ## What does not work / not verified
 - **Windows never clicked by a human**: map rendering was checked on headless screenshots,

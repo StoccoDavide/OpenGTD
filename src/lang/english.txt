@@ -6310,7 +6310,7 @@ STR_ERROR_GRID_CABLE_RUN_TOO_LONG                               :{WHITE}... unde
 STR_ERROR_GRID_LINE_ALREADY_THIS_TYPE                           :{WHITE}... the line is already of this type
 STR_GRID_TOOLBAR_INTERCONNECTOR                                 :Interconnector
 STR_GRID_TOOLBAR_INTERCONNECTOR_TOOLTIP                         :{BLACK}Interconnector to the neighbouring grid: click one of your substations near the map edge to build it or raise its capacity (100, 250 or 500 MW); Ctrl+click lowers it. It imports when the market is cheaper than your fuel or when you are short of power, exports your surplus, and steadies the frequency after faults
-STR_GRID_INTERCONNECTOR_INFO                                    :Interconnector level {NUM} ({NUM} MW): {STRING} {NUM} MW at {CURRENCY_LONG} per 100 MWh (your fuel: {CURRENCY_LONG} per 100 MWh)
+STR_GRID_INTERCONNECTOR_INFO                                    :Interconnector {NUM} ({NUM} MW): {STRING} {NUM} MW at {CURRENCY_LONG}/100 MWh (fuel {CURRENCY_LONG})
 STR_GRID_INTERCONNECTOR_IMPORT                                  :importing
 STR_GRID_INTERCONNECTOR_EXPORT                                  :exporting
 STR_GRID_INTERCONNECTOR_IDLE                                    :idle,

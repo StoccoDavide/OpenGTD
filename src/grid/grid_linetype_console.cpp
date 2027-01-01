@@ -197,7 +197,7 @@ static std::string GridLineTestStorm()
 	_grid_state = saved;
 	_grid_state.random_state = random_state;
 
-	GridConsoleReport(fmt::format("GTD_LINESTORM hours=800 light={} standard={} heavy={} cable={}", faults[0], faults[1], faults[2], faults[3]));
+	GridConsoleReport(fmt::format("GTD_LINESTORM hours=800 light={} standard={} heavy={} cable={} base={}", faults[0], faults[1], faults[2], faults[3], base.base()));
 	if (faults[to_underlying(GridLineType::Cable)] != 0) return "a storm faulted an underground cable";
 	if (faults[to_underlying(GridLineType::Standard)] == 0 || faults[to_underlying(GridLineType::Light)] == 0 || faults[to_underlying(GridLineType::Heavy)] == 0) return "storm did not fault the overhead lines";
 	if (faults[to_underlying(GridLineType::Light)] <= faults[to_underlying(GridLineType::Heavy)]) return "light lines are not more exposed than heavy lines";
