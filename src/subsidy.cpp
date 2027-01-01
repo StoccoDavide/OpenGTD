@@ -422,9 +422,7 @@ static const IntervalTimer<TimerGameEconomy> _economy_subsidies_monthly({TimerGa
 	for (Subsidy *s : Subsidy::Iterate()) {
 		if (--s->remaining == 0) {
 			if (!s->IsAwarded()) {
-				const CargoSpec *cs = CargoSpec::Get(s->cargo_type);
-				EncodedString headline = GetEncodedString(STR_NEWS_OFFER_OF_SUBSIDY_EXPIRED, cs->name, s->src.GetFormat(), s->src.id, s->dst.GetFormat(), s->dst.id);
-				AddNewsItem(std::move(headline), NewsType::Subsidies, NewsStyle::Normal, {}, s->src.GetNewsReference(), s->dst.GetNewsReference());
+				/* OpenGTD: offers left in old savegames run out without news (see below). */
 				AI::BroadcastNewEvent(new ScriptEventSubsidyOfferExpired(s->index));
 				Game::NewEvent(new ScriptEventSubsidyOfferExpired(s->index));
 			} else {
@@ -443,43 +441,11 @@ static const IntervalTimer<TimerGameEconomy> _economy_subsidies_monthly({TimerGa
 
 	if (modified) {
 		RebuildSubsidisedSourceAndDestinationCache();
-	} else if (_settings_game.difficulty.subsidy_duration == 0) {
-		/* If subsidy duration is set to 0, subsidies are disabled, so bail out. */
-		return;
+		InvalidateWindowData(WindowClass::SubsidyList, 0);
 	}
 
-	bool passenger_subsidy = false;
-	bool town_subsidy = false;
-	bool industry_subsidy = false;
-
-	int random_chance = RandomRange(16);
-
-	if (random_chance < 2) {
-		/* There is a 1/8 chance each month of generating a passenger subsidy. */
-		int n = 1000;
-
-		do {
-			passenger_subsidy = FindSubsidyPassengerRoute();
-		} while (!passenger_subsidy && n--);
-	} else if (random_chance == 2) {
-		/* Cargo subsidies with a town as a source have a 1/16 chance. */
-		int n = 1000;
-
-		do {
-			town_subsidy = FindSubsidyTownCargoRoute();
-		} while (!town_subsidy && n--);
-	} else if (random_chance == 3) {
-		/* Cargo subsidies with an industry as a source have a 1/16 chance. */
-		int n = 1000;
-
-		do {
-			industry_subsidy = FindSubsidyIndustryCargoRoute();
-		} while (!industry_subsidy && n--);
-	}
-
-	modified |= passenger_subsidy || town_subsidy || industry_subsidy;
-
-	if (modified) InvalidateWindowData(WindowClass::SubsidyList, 0);
+	/* OpenGTD: the player builds no transport, so new subsidies are never offered, whatever the
+	 * setting of the game (DECISIONS 71). The route search functions are kept to ease merges with OpenTTD. */
 });
 
 /**
