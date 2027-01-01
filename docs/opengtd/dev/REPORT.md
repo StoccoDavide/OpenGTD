@@ -78,6 +78,14 @@ Results of the last run (all on macOS, Apple clang 21):
 - Route planner (YAPF A*) with cheap / balanced / accepted options, previews and a build command.
 - Tutorial (goals + news) and weak region scenarios.
 
+- Player-built power stations (DECISIONS 41-45): coal, oil, open cycle and combined cycle gas,
+  hydro, nuclear and pumped hydro as single-tile grid objects with year unlocks, water/height
+  siting, nuclear opposition near towns and merit order dispatch (ramps, must-run, hydro water per
+  day, pumped storage). Toolbar "Plant" picker, structure window details, `gtd_buildplant`.
+  Headless tests: siting over the whole map, unlocks in 1950/1965/2020, dispatch and pumped hydro
+  on a map without industries, save/load, determinism. Drawing checked on a headless screenshot
+  (`tests/headless/shots/plants`); the Plant picker dropdown itself was not clicked in a GUI session.
+
 ## What does not work / not verified
 - **Windows never clicked by a human**: map rendering was checked on headless screenshots,
   but the toolbar, overview, structure and planner windows were only exercised through the
