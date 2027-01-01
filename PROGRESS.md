@@ -75,3 +75,4 @@ Resume: for each branch `git merge wip/<name>` (installers first), build, `cd bu
 - 7be775b on main: grid-only gameplay (DECISIONS 28), Power grid toolbar button, towns grow from reliable power (test: 76 vs 59 houses). ctest 119/119, headless suite all PASS.
 - Five parallel worktree agents: installers, docs/tutorials, e2e tests (incl. multiplayer), rendering + statistics window, NEW: phase-angle probe tool/overlay + realistic economics (docs/opengtd/ECONOMICS.md).
 - Integrator merges each branch into main, renumbers SaveLoadVersions (GridStatistics, GridPhaseEconomy, tutorials), runs full suite after each merge, then updates REPORT.md.
+- 1c77f91 logo/icons; 377ccb8 installers merged (packaging prepared, not tested per user request). ctest 119/119.
