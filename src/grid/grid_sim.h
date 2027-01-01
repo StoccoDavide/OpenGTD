@@ -70,6 +70,7 @@ Fix GridTownPeakDemand(const Town *town);
 bool GridIsPowerStation(const Industry *ind);
 bool GridGetBusHour(TileIndex tile, Fix &load, Fix &served, Fix &gen);
 std::vector<GridPlantID> GridGetBusPlants(TileIndex tile);
+void GridSimForgetPlant(GridPlantID id);
 std::vector<TownID> GridGetBusTowns(TileIndex tile);
 void GridBuildStructureLines(TileIndex tile, std::vector<std::string> &lines);
 

@@ -998,7 +998,23 @@ std::vector<GridPlantID> GridGetBusPlants(TileIndex tile)
 {
 	auto it = _grid_topo.bus_of_tile.find(tile);
 	if (it == _grid_topo.bus_of_tile.end()) return {};
-	return _grid_topo.bus_plants[it->second];
+	std::vector<GridPlantID> plants;
+	for (GridPlantID id : _grid_topo.bus_plants[it->second]) {
+		if (GridPlant::IsValidID(id)) plants.push_back(id);
+	}
+	return plants;
+}
+
+/**
+ * Detach a plant that is about to be deleted from the cached topology, so its id is not used
+ * before the next topology rebuild (the id may be reused by a new plant at once).
+ * @param id Plant id.
+ */
+void GridSimForgetPlant(GridPlantID id)
+{
+	for (auto &plants : _grid_topo.bus_plants) {
+		plants.erase(std::remove(plants.begin(), plants.end(), id), plants.end());
+	}
 }
 
 /**

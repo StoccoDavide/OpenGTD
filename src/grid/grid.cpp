@@ -189,7 +189,10 @@ void GridOnStructureRemoved(TileIndex tile, [[maybe_unused]] ObjectType type)
 	for (GridSpan *s : GetGridSpansAt(tile)) delete s;
 	GridInterconnectorsOnStructureRemoved(tile);
 	for (GridPlant *p : GridPlant::Iterate()) {
-		if (p->kind != GridPlantKind::Thermal && p->tile == tile) delete p;
+		if (p->kind != GridPlantKind::Thermal && p->tile == tile) {
+			GridSimForgetPlant(p->index);
+			delete p;
+		}
 	}
 	GridMarkTopologyDirty();
 	MarkWholeScreenDirty();

@@ -122,6 +122,9 @@ L=$(run ictest_again 8000 4242 tests/headless/ictest -g)
 grep GTD_HASH "$L" | sed 's/.*GTD_HASH/GTD_HASH/' > run/tests/ictest2.hashes
 if [ "$(wc -l < run/tests/ictest1.hashes)" -ge 3 ] && cmp -s run/tests/ictest1.hashes run/tests/ictest2.hashes; then echo "PASS interconnector grid deterministic"; else echo "FAIL interconnector grid deterministic"; FAIL=1; fi
 
+# Regression tests of fixed grid bugs.
+L=$(run regress_stale_plant 5 4242 tests/headless/regress_stale_plant -g); check "demolished plant leaves the topology at once" "GTD_REGRESS stale_plant PASS" "$L"
+
 # Multiplayer: dedicated server and client, grid built with network commands, no desync.
 if tools/mp_test.sh 24 > run/tests/mp.log 2>&1; then sed 's/^PASS /PASS multiplayer: /' run/tests/mp.log | grep "^PASS"; else echo "FAIL multiplayer"; cat run/tests/mp.log; FAIL=1; fi
 

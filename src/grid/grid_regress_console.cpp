@@ -21,6 +21,8 @@
 #include "../map_func.h"
 #include "../tile_map.h"
 #include "grid.h"
+#include "grid_base.h"
+#include "grid_cmd.h"
 #include "grid_console.h"
 #include "grid_sim.h"
 #include "grid_planner.h"
@@ -96,6 +98,51 @@ static std::string GridRegressRouteOpposition()
 	return {};
 }
 
+/**
+ * Demolishing a wind turbine must not leave its plant in the substation's plant list until the next
+ * grid hour: reading the structure window text or tuning governors in the same tick must not crash,
+ * also when the freed plant id is reused at once.
+ * @return Empty string on success, else the failure reason.
+ */
+static std::string GridRegressStalePlant()
+{
+	Company::Get(_current_company)->money = INT64_MAX / 4;
+	TileIndex centre = TileXY(Map::SizeX() / 2, Map::SizeY() / 2);
+	TileIndex sub = GridConsoleBuildNear(centre, OBJECT_SUBSTATION, 20);
+	if (sub == INVALID_TILE) return "could not build the substation";
+	TileIndex turbine = GridConsoleBuildNear(sub, OBJECT_WIND_TURBINE, 4);
+	if (turbine == INVALID_TILE) return "could not build the turbine";
+	GridRunHour(_grid_state.last_hour < GRID_HOURS_PER_DAY ? _grid_state.last_hour : 0);
+
+	GridPlantID id = GridPlantID::Invalid();
+	for (GridPlantID pid : GridGetBusPlants(sub)) {
+		if (GridPlant::Get(pid)->tile == turbine) id = pid;
+	}
+	if (id == GridPlantID::Invalid()) return "turbine not attached to the substation";
+
+	if (Command<Commands::LandscapeClear>::Do(DoCommandFlag::Execute, turbine).Failed()) return "could not demolish the turbine";
+	if (GridPlant::IsValidID(id)) return "turbine plant not removed";
+	std::vector<std::string> lines;
+	GridBuildStructureLines(sub, lines);
+	Command<Commands::SetGovernor>::Do({}, sub, 50, 5);
+	for (GridPlantID pid : GridGetBusPlants(sub)) {
+		if (pid == id) return "demolished plant still attached";
+	}
+
+	/* A battery far away reuses the plant id; it must not appear at the substation. */
+	TileIndex far = TileAddWrap(sub, 30, 30);
+	if (far == INVALID_TILE) far = TileAddWrap(sub, -30, -30);
+	TileIndex battery = GridConsoleBuildNear(far, OBJECT_BATTERY, 10);
+	if (battery == INVALID_TILE) return "could not build the battery";
+	lines.clear();
+	GridBuildStructureLines(sub, lines);
+	for (GridPlantID pid : GridGetBusPlants(sub)) {
+		if (GridPlant::Get(pid)->tile == battery) return "reused plant id attached to the wrong substation";
+	}
+	GridConsoleReport(fmt::format("GTD_REGRESS stale_plant id={} lines={} reused={}", id.base(), lines.size(), GridPlant::IsValidID(id) && GridPlant::Get(id)->tile == battery ? 1 : 0));
+	return {};
+}
+
 /** A regression test case. */
 struct GridRegressCase {
 	std::string_view name; ///< Name on the console.
@@ -104,6 +151,7 @@ struct GridRegressCase {
 
 static const GridRegressCase _grid_regress_cases[] = {
 	{ "route_opposition", GridRegressRouteOpposition },
+	{ "stale_plant", GridRegressStalePlant },
 };
 
 /** @copydoc IConsoleCmdProc */
