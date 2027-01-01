@@ -23,11 +23,30 @@ crop() { # source name width height x y
 
 # Tutorial after the auto-play: toolbar, structure window and overview.
 F=$(shot toolbar opengtd_tutorial.sav)
-crop "$F" toolbar 1024 560 0 0
-crop "$F" structure 550 266 474 28
-crop "$F" overview 550 250 474 293
+crop "$F" toolbar 1024 600 0 0
+crop "$F" structure 525 265 0 75
+crop "$F" overview 540 250 0 341
 F=$(shot loading opengtd_tutorial.sav); crop "$F" loading 800 480 112 60
 F=$(shot town opengtd_tutorial.sav); crop "$F" town 328 272 0 28
 F=$(shot story opengtd_tutorial.sav); crop "$F" story 1024 490 0 0
 F=$(shot planner opengtd_weak_region.sav); crop "$F" planner 1024 600 0 20
 F=$(shot stability opengtd_tutorial_stability.sav); crop "$F" stability 640 400 192 40
+
+# Generated maps (seed 4242): player-built plants, line types and statistics in 2020, the
+# interconnector in 1950 (where its test scene is complete).
+shotg() { # name ticks [extra args] -> runs the shot scripts; screenshots are picked with shotfile
+	n="$1"; t="$2"; shift 2
+	rm -rf "run/tests/shot_$n/screenshot"
+	tools/headless_run.sh "shot_$n" "$t" 4242 "tests/headless/shots/$n" -b 8bpp-optimized -r 1024x640 -v "null:ticks=$t,blit" -g "$@" > "run/tests/shot_$n.log" 2>&1
+}
+shotfile() { # name screenshot-name -> the screenshot file
+	ls "run/tests/shot_$1/screenshot/$2.png" 2>/dev/null
+}
+shotg plants 16000 -t 2020
+crop "$(shotfile plants plants_nuclear)" plant_nuclear 525 130 0 28
+crop "$(shotfile plants plants_picker)" plant_picker 875 200 0 28
+crop "$(shotfile plants plants_picker)" plants 880 360 140 230
+shotg linetypes 6000 -t 2020; crop "$(shotfile linetypes linetypes)" linetypes 1024 560 0 28
+shotg interconnector 6000; crop "$(shotfile interconnector interconnector)" interconnector 525 100 0 28
+shotg stats_co2 14000 -t 2020; crop "$(shotfile stats_co2 stats_co2)" stats_co2 852 292 0 28
+# The industry window has no console command to open it, so it has no screenshot.

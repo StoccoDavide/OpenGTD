@@ -466,8 +466,7 @@ public:
 		std::vector<std::string> grid_lines;
 		GridBuildTownLines(this->town, grid_lines);
 		for (const std::string &line : grid_lines) {
-			DrawString(tr, line);
-			tr.top += GetCharacterHeight(FontSize::Normal);
+			tr.top = DrawStringMultiLine(tr, line, TextColour::Black);
 		}
 
 		/* only show the town noise, if the noise option is activated. */
@@ -564,7 +563,9 @@ public:
 
 		std::vector<std::string> grid_lines;
 		GridBuildTownLines(this->town, grid_lines);
-		aimed_height += static_cast<uint>(grid_lines.size()) * GetCharacterHeight(FontSize::Normal);
+		for (const std::string &line : grid_lines) {
+			aimed_height += GetStringHeight(line, width - WidgetDimensions::scaled.framerect.Horizontal());
+		}
 
 		if (!this->town->text.empty()) {
 			aimed_height += GetStringHeight(this->town->text.GetDecodedString(), width - WidgetDimensions::scaled.framerect.Horizontal());
@@ -591,6 +592,11 @@ public:
 			ScrollWindowToTile(this->town->xy, this, true); // Re-center viewport.
 		}
 	}
+
+	/* OpenGTD: the power supply lines come and go (e.g. the causes of opposition); keep them all visible. */
+	const IntervalTimer<TimerWindow> grid_resize_interval = {std::chrono::seconds(3), [this](auto) {
+		this->ResizeWindowAsNeeded();
+	}};
 
 	void OnMouseWheel(int wheel, WidgetID widget) override
 	{

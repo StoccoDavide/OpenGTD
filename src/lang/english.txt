@@ -5048,7 +5048,7 @@ STR_TEXTFILE_README_CAPTION                                     :{WHITE}{STRING}
 STR_TEXTFILE_CHANGELOG_CAPTION                                  :{WHITE}{STRING} changelog of {RAW_STRING}
 STR_TEXTFILE_LICENCE_CAPTION                                    :{WHITE}{STRING} licence of {RAW_STRING}
 STR_TEXTFILE_SURVEY_RESULT_CAPTION                              :{WHITE}Preview of survey result
-STR_TEXTFILE_GAME_MANUAL_CAPTION                                :{WHITE}OpenTTD document '{RAW_STRING}'
+STR_TEXTFILE_GAME_MANUAL_CAPTION                                :{WHITE}OpenGTD document '{RAW_STRING}'
 
 
 # Vehicle loading indicators
@@ -6189,6 +6189,7 @@ STR_GRID_PLANNER_ACCEPTED                                       :{GREEN}Accepted
 STR_GRID_PLANNER_OPTION                                         :{STRING}: {CURRENCY_LONG}, {NUM} tiles, {NUM} pylons, opposition {NUM}, houses nearby {NUM}
 STR_GRID_PLANNER_NOT_FOUND                                      :{STRING}: no route found
 STR_GRID_PLANNER_HINT                                           :Cheap routes cross towns and raise opposition; accepted routes keep out of sight of towns
+STR_GRID_PLANNER_NOT_FOUND_HINT                                 :{RED}No route: pylon sites are blocked (water, buildings, or a town that refuses construction - see its town window)
 STR_GRID_PLANNER_BUILD_CHEAP                                    :Build cheap
 STR_GRID_PLANNER_BUILD_BALANCED                                 :Build balanced
 STR_GRID_PLANNER_BUILD_ACCEPTED                                 :Build accepted

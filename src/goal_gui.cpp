@@ -298,7 +298,7 @@ static constexpr std::initializer_list<NWidgetPart> _nested_goals_list_widgets =
 
 /** Window definition for the goal listing window. */
 static WindowDesc _goals_list_desc(
-	WindowPosition::Automatic, "list_goals", 500, 127,
+	WindowPosition::Automatic, "list_goals", 640, 127,
 	WindowClass::GoalList, WindowClass::None,
 	{},
 	_nested_goals_list_widgets

@@ -56,6 +56,8 @@ enum GridStructureWidgets : WidgetID {
 	WID_GRS_PST_LINE, ///< Select line for the phase shifter.
 	WID_GRS_RECLOSE, ///< Reclose tripped lines.
 	WID_GRS_LOCATION, ///< Centre view on the structure.
+	WID_GRS_SEL_GOV, ///< Selection showing the governor buttons (substations only).
+	WID_GRS_SEL_PST, ///< Selection showing the phase shifter buttons (pylons and substations only).
 };
 
 /** Widgets of the #GridPlannerWindow class. */
