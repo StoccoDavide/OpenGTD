@@ -446,3 +446,31 @@ TEST_CASE("GridDynamics - deterministic", "[grid]")
 	CHECK(a.damping_ratio_estimate == b.damping_ratio_estimate);
 	CHECK(a.unstable == b.unstable);
 }
+
+TEST_CASE("GridDynamics - stiff short line between small machines stays accurate (sub-steps)", "[grid]")
+{
+	/* Two 30 MW machines (M = 0.76) on a short heavy line (20000 MW/rad): omega = 229 rad/s, omega * h = 4.6 at the game's
+	 * step of 0.02 s, far beyond the stability limit of 2 of one semi-implicit Euler step. */
+	const double b = 20000, m = 0.76, h = 0.02;
+	const double omega = std::sqrt(b / (m / 2));
+	REQUIRE(omega * h > 2);
+	std::vector<GridDynBranch> branches = {{0, 1, F(b), true, false}};
+	std::vector<GridDynMachine> machines = {Machine(0, m, 0, 0), Machine(1, m, 0, 0)};
+	std::vector<Fix> load = {0, 0};
+	GridDynConfig cfg;
+	cfg.h = F(h);
+	cfg.steps = 100;
+	cfg.record_every = 1;
+	cfg.record_machines = true;
+	cfg.machine_angle_offset = {F(0.001), 0};
+	GridDynResult res = GridSimulateDynamics(2, branches, machines, load, load, cfg);
+	CHECK_FALSE(res.unstable);
+	CHECK(res.steps_done == 100);
+	/* The undamped swing keeps its energy: the relative speed amplitude stays near omega times the angle offset. */
+	const std::vector<double> s = Relative(res, 0, 1);
+	const double expected = omega * 0.001;
+	const double last = MaxAbs(s, 50, 100);
+	INFO("expected relative speed amplitude " << expected << ", measured " << last);
+	CHECK(last < 1.3 * expected);
+	CHECK(last > 0.7 * expected);
+}
