@@ -20,6 +20,7 @@
 #include "grid_cmd.h"
 #include "grid_sim.h"
 #include "grid_line_types.h"
+#include "grid_prices.h"
 
 #include "../table/strings.h"
 
@@ -275,7 +276,7 @@ CommandCost CmdSetPhaseShift(DoCommandFlags flags, TileIndex tile_a, TileIndex t
 	CommandCost ret = CheckOwnership(s->owner);
 	if (ret.Failed()) return ret;
 	CommandCost cost(ExpensesType::Construction);
-	if (!s->flags.Test(GridSpanFlag::PhaseShifter)) cost.AddCost(GetPrice(Price::BuildObject, 3500, nullptr));
+	if (!s->flags.Test(GridSpanFlag::PhaseShifter)) cost.AddCost(GridCapitalPrice(GridPriceItem::PhaseShifter));
 	if (flags.Test(DoCommandFlag::Execute)) {
 		s->flags.Set(GridSpanFlag::PhaseShifter);
 		s->phase_shift = s->tile_a == tile_a ? shift : -shift;

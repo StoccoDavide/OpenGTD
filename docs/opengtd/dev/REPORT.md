@@ -24,14 +24,16 @@ towns within 12 tiles of the centre (industries within 6 tiles are customers too
 
 ## Tests
 
-    (cd build && ninja openttd_test && ctest)   # 119 tests: upstream unit + regression,
+    (cd build && ninja openttd_test && ctest)   # 129 tests: upstream unit + regression,
                                                 # 20 new [grid] unit test cases, headless suite
-    tools/run_headless_tests.sh                 # 20 headless game checks (also run by ctest)
+    tools/run_headless_tests.sh                 # 96 headless game checks (also run by ctest)
     tools/test_determinism.sh 4242 12000        # same seed twice + resume from a mid-game save
     tools/soak.sh 200000 1 4242 31337 777 2024  # 5 long games (~7.3 game years each)
 
 Results of the last run (all on macOS, Apple clang 21):
-- ctest: 119/119 pass (98 upstream, unchanged, including the AI regression test).
+- ctest: 129/129 pass (98 upstream, unchanged, including the AI regression test; the grid unit
+  tests incl. demand/carbon and both object type conversions; the headless suite as one test with
+  96 PASS / 0 FAIL, including the multiplayer hash comparison). Integration branch, 2027-01-01.
 - Unit tests `[grid]` (`src/tests/grid_flow.cpp`, `src/tests/grid_dynamics.cpp`), 102230 assertions:
   - fixed point helpers vs double (20000 random cases);
   - node balance on 20 random networks and against a double reference solver;
@@ -99,6 +101,29 @@ Results of the last run (all on macOS, Apple clang 21):
   trace, tie line to the map edge, structure window with type and interconnector line), never
   clicked; the commands behind them are tested through the console tests.
 
+- Player-built power stations (DECISIONS 52-56): coal, oil, open cycle and combined cycle gas,
+  hydro, nuclear and pumped hydro as single-tile grid objects with year unlocks, water/height
+  siting, nuclear opposition near towns and merit order dispatch (ramps, must-run, hydro water per
+  day, pumped storage). Toolbar "Plant" picker, structure window details, `gtd_buildplant`.
+  Headless tests: siting over the whole map, unlocks in 1950/1965/2020, dispatch and pumped hydro
+  on a map without industries, save/load, determinism. Drawing checked on a headless screenshot
+  (`tests/headless/shots/plants`: plants, nuclear and pumped hydro structure windows, the Plant
+  picker with locked entries in 1965, opened by console); not clicked by hand in a GUI session.
+- One price scale (DECISIONS 57): structures, lines and wind/solar/battery from the price table
+  (grid_prices.h), power stations from the plant table on the same scale (2020s / 40 per MW:
+  coal 50,000, oil 40,000, OCGT 20,000, CCGT 25,000, hydro 75,000, nuclear 150,000, pumped hydro
+  50,000). Every fuel burning plant buys fuel on the fuel market by year (coal, oil, gas, nuclear
+  fuel), with the local discount near mines and wells; that cost is its merit order cost.
+- Interconnectors are a merit order source at the market price (DECISIONS 58); the market price
+  follows the coal cost of the year. gtd_ictest and the plants dispatch test both pass.
+- Default maximum initial loan 2,000,000 (DECISIONS 59): a 1950 coal plant grid (about 1.25M at
+  default construction costs) is affordable (`plants_starter`); the first connection of a map power
+  station with the full loan is still profitable in year 3 (`econ`).
+- Demand by era, industry demand and power factor, CO2 per plant technology (plant table), carbon
+  price from 2005 on the historic tariff, CO2 targets as goals, reliability regulator, sandbox
+  scores as league tables (DECISIONS 60-66, savegame version `GridDemandCarbon` = 379). Carbon
+  price and regulator settle into the finance window as "Carbon Price" and "Regulator".
+
 ## What does not work / not verified
 - **Windows never clicked by a human**: map rendering was checked on headless screenshots,
   but the toolbar, overview, structure and planner windows were only exercised through the
@@ -119,6 +144,11 @@ Results of the last run (all on macOS, Apple clang 21):
   null-driver client building a grid with network commands, grid hashes compared every 2
   days, no desync); never over a real network or with several clients. Test console
   commands that bypass the command system are refused in network games.
+- Balance across eras with the merged features was only checked by the headless tests (1950
+  starts, a 2010 carbon game, 2015/2020 plant and renewable games); no long game from 1950 into
+  the carbon era was played to judge the difficulty.
+- The dispatch test grid had to pick a smaller town in 2020 (demand by era makes the largest
+  town 1.6x its 1950 demand); plants sized for 1950 towns are small for late-era towns.
 - Translations: only English strings exist for the new features.
 - The binary is still called `openttd`; window titles and texts say OpenGTD.
 

@@ -366,20 +366,16 @@ CommandCost CmdBuildObject(DoCommandFlags flags, TileIndex tile, ObjectType type
 			/* This may never be constructed using this method. */
 			return CMD_ERROR;
 
-		case OBJECT_PYLON:
-		case OBJECT_SUBSTATION:
-		case OBJECT_WIND_TURBINE:
-		case OBJECT_SOLAR_FARM:
-		case OBJECT_BATTERY: {
-			/* OpenGTD power grid structures are not limited by the object build limit. */
-			build_object_size = 0;
-			CommandCost ret = GridCheckStructureBuild(tile, type);
-			if (ret.Failed()) return ret;
-			cost.AddCost(ret.GetCost());
-			break;
-		}
-
-		default: // i.e. NewGRF provided.
+		default:
+			if (IsGridObjectType(type)) {
+				/* OpenGTD power grid structures are not limited by the object build limit. */
+				build_object_size = 0;
+				CommandCost ret = GridCheckStructureBuild(tile, type);
+				if (ret.Failed()) return ret;
+				cost.AddCost(ret.GetCost());
+				break;
+			}
+			/* i.e. NewGRF provided. */
 			build_object_size = size_x * size_y;
 			break;
 	}

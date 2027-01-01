@@ -3041,10 +3041,12 @@ bool AfterLoadGame()
 		}
 	}
 
-	if (IsSavegameVersionBefore(SaveLoadVersion::GridBase)) {
-		/* OpenGTD inserted its power grid object types before NEW_OBJECT_OFFSET. */
+	if (IsSavegameVersionBefore(SaveLoadVersion::GridPlayerPlants)) {
+		/* OpenGTD inserted its power grid object types before NEW_OBJECT_OFFSET: the NewGRF objects
+		 * started at 5 before GridBase and at 10 before GridPlayerPlants. */
+		const ObjectType old_offset = IsSavegameVersionBefore(SaveLoadVersion::GridBase) ? OLD_NEW_OBJECT_OFFSET : GRID_BASE_NEW_OBJECT_OFFSET;
 		for (Object *o : Object::Iterate()) {
-			o->type = ConvertPreGridObjectType(o->type);
+			o->type = ConvertSavegameObjectType(o->type, old_offset);
 		}
 	}
 

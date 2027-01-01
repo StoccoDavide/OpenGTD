@@ -22,6 +22,9 @@ TileIndex GridConsoleBuildNear(TileIndex centre, ObjectType type, uint radius);
 std::string GridConsoleConnect(TileIndex from, TileIndex to, GridLineType type = GridLineType::Standard);
 void GridPlannerRegisterConsoleCommands();
 void GridLineTypesRegisterConsoleCommands();
+void GridPlantRegisterConsoleCommands();
+void GridCarbonRegisterConsoleCommands();
+void GridCarbonConsoleReport();
 void GridTestRegisterConsoleCommands();
 void GridRegressRegisterConsoleCommands();
 

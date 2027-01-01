@@ -26,6 +26,10 @@
 #include "grid_sim.h"
 #include "grid_line_types.h"
 #include "grid_interconnector.h"
+#include "grid_prices.h"
+#include "grid_plant_types.h"
+#include "grid_demand.h"
+#include "grid_carbon.h"
 
 #include "../safeguards.h"
 
@@ -60,12 +64,34 @@ uint GridSpan::GetLength() const
 Money GridGetStructureBuildCost(ObjectType type)
 {
 	switch (type) {
-		case OBJECT_PYLON:        return GetPrice(Price::BuildObject, 100, nullptr);
-		case OBJECT_SUBSTATION:   return GetPrice(Price::BuildObject, 2000, nullptr);
-		case OBJECT_WIND_TURBINE: return GetPrice(Price::BuildObject, 3000, nullptr);
-		case OBJECT_SOLAR_FARM:   return GetPrice(Price::BuildObject, 2500, nullptr);
-		case OBJECT_BATTERY:      return GetPrice(Price::BuildObject, 4000, nullptr);
-		default: NOT_REACHED();
+		case OBJECT_PYLON:
+		case OBJECT_SUBSTATION:
+			return GridCapitalPrice(GridGetStructurePriceItem(type));
+		default: {
+			/* Power plants (wind, solar, battery and the player-built power stations): the picker shows the same price. */
+			GridPlantType plant = GridPlantTypeForObject(type);
+			if (plant == GridPlantType::End) NOT_REACHED();
+			return GridPlantBuildCost(plant);
+		}
+	}
+}
+
+/**
+ * Row of the price table of a grid structure.
+ * @param type Object type of the structure.
+ * @return The price item, #GridPriceItem::End for power stations (priced by the plant table).
+ */
+GridPriceItem GridGetStructurePriceItem(ObjectType type)
+{
+	switch (type) {
+		case OBJECT_PYLON:        return GridPriceItem::Pylon;
+		case OBJECT_SUBSTATION:   return GridPriceItem::Substation;
+		default: {
+			/* Power plants: wind, solar and battery are rows of the price table, the power stations are not. */
+			GridPlantType plant = GridPlantTypeForObject(type);
+			if (plant == GridPlantType::End) NOT_REACHED();
+			return GridPlantPriceItem(plant);
+		}
 	}
 }
 
@@ -152,6 +178,9 @@ CommandCost GridCheckStructureBuild(TileIndex tile, ObjectType type)
 	uint extra = 0;
 	CommandCost ret = GridCheckOpposition(tile, extra);
 	if (ret.Failed()) return ret;
+	/* Power plants: unlock year, water and height, opposition to the technology. */
+	ret = GridCheckPlantBuild(tile, type, extra);
+	if (ret.Failed()) return ret;
 	/* Opposition makes permits and compensation more expensive. */
 	return CommandCost(ExpensesType::Construction, GridGetStructureBuildCost(type) * extra / 1000);
 }
@@ -164,16 +193,11 @@ CommandCost GridCheckStructureBuild(TileIndex tile, ObjectType type)
  */
 void GridOnStructureBuilt(TileIndex tile, ObjectType type, Owner owner)
 {
-	GridPlantKind kind = GridPlantKind::End;
-	switch (type) {
-		case OBJECT_WIND_TURBINE: kind = GridPlantKind::Wind; break;
-		case OBJECT_SOLAR_FARM: kind = GridPlantKind::Solar; break;
-		case OBJECT_BATTERY: kind = GridPlantKind::Battery; break;
-		default: break;
-	}
-	if (kind != GridPlantKind::End && GridPlant::CanAllocateItem()) {
-		GridPlant *p = GridPlant::Create(kind, owner, tile, IndustryID::Invalid());
-		if (kind == GridPlantKind::Battery) p->soc = p->GetEnergyCapacity() / 2;
+	GridPlantType plant = GridPlantTypeForObject(type);
+	if (plant != GridPlantType::End && GridPlant::CanAllocateItem()) {
+		GridPlant *p = GridPlant::Create(GetGridPlantTypeInfo(plant).kind, owner, tile, IndustryID::Invalid());
+		p->type = plant;
+		GridPlantSetupNew(p);
 	}
 	GridMarkTopologyDirty();
 }
@@ -189,7 +213,7 @@ void GridOnStructureRemoved(TileIndex tile, [[maybe_unused]] ObjectType type)
 	for (GridSpan *s : GetGridSpansAt(tile)) delete s;
 	GridInterconnectorsOnStructureRemoved(tile);
 	for (GridPlant *p : GridPlant::Iterate()) {
-		if (p->kind != GridPlantKind::Thermal && p->tile == tile) {
+		if (!p->IsIndustryPlant() && p->tile == tile) {
 			GridSimForgetPlant(p->index);
 			delete p;
 		}
@@ -218,7 +242,7 @@ void GridChangeOwner(Owner old_owner, Owner new_owner)
 	GridInterconnectorsChangeOwner(old_owner, new_owner);
 	for (GridPlant *p : GridPlant::Iterate()) {
 		if (p->owner != old_owner) continue;
-		/* Renewable plants are removed together with their objects; thermal plants become unowned. */
+		/* Plants built as objects are removed together with their objects; power station industries become unowned. */
 		p->owner = new_owner;
 	}
 	GridMarkTopologyDirty();
@@ -257,6 +281,14 @@ void GridBuildOverviewLines(CompanyID company, std::vector<std::string> &lines)
 	lines.push_back(GetString(STR_GRID_OVERVIEW_STRUCTURES, counts[OBJECT_SUBSTATION - OBJECT_GRID_FIRST], counts[OBJECT_PYLON - OBJECT_GRID_FIRST]));
 	lines.push_back(GetString(STR_GRID_OVERVIEW_LINES, spans, length, tripped));
 	lines.push_back(GetString(STR_GRID_OVERVIEW_PLANTS, counts[OBJECT_WIND_TURBINE - OBJECT_GRID_FIRST], counts[OBJECT_SOLAR_FARM - OBJECT_GRID_FIRST], counts[OBJECT_BATTERY - OBJECT_GRID_FIRST]));
+	uint stations = 0;
+	Fix station_mw = 0;
+	for (const GridPlant *p : GridPlant::Iterate()) {
+		if (p->owner != company || p->type < GridPlantType::Coal) continue;
+		stations++;
+		station_mw += p->GetCapacity();
+	}
+	if (stations > 0) lines.push_back(GetString(STR_GRID_OVERVIEW_POWER_STATIONS, stations, FixToInt(station_mw)));
 	lines.push_back(GetString(STR_GRID_OVERVIEW_WEATHER, _grid_state.wind / 10, _grid_state.cloud / 10,
 		_grid_state.storm_hours > 0 ? GetString(STR_GRID_OVERVIEW_WEATHER_STORM, _grid_state.storm_hours) : std::string{}));
 	lines.push_back(GetString(STR_GRID_OVERVIEW_DYNAMICS, _grid_stats.trips, _grid_stats.ufls, _grid_stats.collapses));
@@ -272,7 +304,13 @@ void GridBuildOverviewLines(CompanyID company, std::vector<std::string> &lines)
 		uint hour = _grid_state.last_hour < GRID_HOURS_PER_DAY ? _grid_state.last_hour : 0;
 		lines.push_back(GetString(STR_GRID_OVERVIEW_MARKET, static_cast<Money>(FixToInt(GridMarketPrice(hour) * 100)), static_cast<Money>(FixToInt(GridThermalMarginalCost() * 100))));
 	}
-	if (Company::IsValidID(company)) GridBuildEconomyLines(company, lines);
+	GridBuildDemandLines(lines);
+	if (Company::IsValidID(company)) {
+		GridBuildEconomyLines(company, lines);
+		GridBuildCarbonLines(company, lines);
+		GridBuildRegulatorLines(company, lines);
+		GridBuildScoreLines(company, lines);
+	}
 }
 
 static bool _grid_topology_dirty = true; ///< The electrical topology must be rebuilt (not saved; derived data).
@@ -326,6 +364,7 @@ uint64_t GridStateHash()
 	for (const GridPlant *p : GridPlant::Iterate()) {
 		HashMix(h, p->index.base());
 		HashMix(h, to_underlying(p->kind));
+		HashMix(h, to_underlying(p->type));
 		HashMix(h, p->owner.base());
 		HashMix(h, p->tile.base());
 		HashMix(h, p->industry.base());
@@ -356,10 +395,17 @@ uint64_t GridStateHash()
 	HashMix(h, to_underlying(_grid_state.scenario));
 	HashMix(h, _grid_state.tutorial_step);
 	HashMix(h, _grid_state.tutorial_goal);
+	HashMix(h, _grid_state.carbon_step);
+	HashMix(h, _grid_state.carbon_news);
+	HashMix(h, _grid_state.regulator_step);
+	for (uint8_t v : _grid_state.league_tables) HashMix(h, v);
 	for (const auto &[iid, is] : _grid_industries) {
 		HashMix(h, iid.base());
 		HashMix(h, static_cast<uint64_t>(is.month_demand));
 		HashMix(h, static_cast<uint64_t>(is.month_served));
+		HashMix(h, is.supplier.base());
+		HashMix(h, static_cast<uint64_t>(is.last_powered));
+		HashMix(h, is.power_factor);
 	}
 	for (const auto &[cid, cs] : _grid_companies) {
 		HashMix(h, cid.base());
@@ -368,6 +414,9 @@ uint64_t GridStateHash()
 		for (Money v : cs.month_money) HashMix(h, static_cast<uint64_t>(v));
 		HashMix(h, static_cast<uint64_t>(cs.month_energy));
 		HashMix(h, cs.num_old_stats);
+		HashMix(h, static_cast<uint64_t>(cs.regulator_verdict));
+		HashMix(h, cs.carbon_goal);
+		for (Money v : cs.last_money) HashMix(h, static_cast<uint64_t>(v));
 		for (uint i = 0; i <= cs.num_old_stats; i++) {
 			const GridMonthStats &st = i == 0 ? cs.cur_stats : cs.old_stats[i - 1];
 			HashMix(h, static_cast<uint64_t>(st.demand));
@@ -378,6 +427,10 @@ uint64_t GridStateHash()
 			HashMix(h, static_cast<uint64_t>(st.costs));
 			HashMix(h, st.population);
 			HashMix(h, st.houses);
+			HashMix(h, static_cast<uint64_t>(st.co2));
+			HashMix(h, st.saidi);
+			HashMix(h, st.ufls);
+			HashMix(h, st.collapses);
 		}
 	}
 	for (const Object *o : Object::Iterate()) {
