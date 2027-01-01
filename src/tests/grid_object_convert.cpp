@@ -6,8 +6,8 @@
  */
 
 /**
- * @file grid_object_convert.cpp Test the conversion of NewGRF object types in savegames from before
- * the power grid objects (the code paths used by object_sl.cpp and afterload.cpp).
+ * @file grid_object_convert.cpp Tests for the conversion of NewGRF object types in old savegames.
+ * Savegames from before the power grid objects go through the code paths used by object_sl.cpp and afterload.cpp.
  */
 
 #include "../stdafx.h"
