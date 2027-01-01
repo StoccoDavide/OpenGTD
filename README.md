@@ -1,3 +1,5 @@
+<p align="center"><img src="media/opengtd/opengtd_logo.png" alt="OpenGTD - power grid tycoon" width="550"></p>
+
 # OpenGTD - a power grid tycoon
 
 OpenGTD is an **unofficial** fork of [OpenTTD](https://www.openttd.org) 16.0. It is not an

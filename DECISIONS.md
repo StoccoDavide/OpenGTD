@@ -86,3 +86,6 @@ The executable, package, bundle (OpenGTD.app, io.github.opengtd.opengtd), instal
 
 ## 28. Grid-only gameplay: the player builds only the power grid
 The main toolbar no longer shows rail, road, tram, water and airport construction, vehicle lists, stations or subsidies (and their hotkeys are ignored). A Power grid button is added and the grid toolbar opens at game start. Towns develop on their own: a town's grid service level (0-5, from last month's reliability and the tariff) counts like served stations in OpenTTD's town growth (GetNormalGrowthRate and the "unserved town" malus in UpdateTownGrowth). Fuel comes from the market or from vehicles/industries without player-built transport. Measured: same seed, 30000 ticks, powered town 76 houses vs 59 without a grid.
+
+## 29. OpenGTD logo and icons
+Original logo (pylon with conductors over a gold AC sine wave on a navy rounded square) plus wordmark "OpenGTD / POWER GRID TYCOON". All OpenTTD icons and installer images are replaced with it, keeping the upstream file names so no build or packaging file changes (sources in media/opengtd/). Small sizes (16-48 px) use a simplified drawing.
