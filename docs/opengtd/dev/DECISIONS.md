@@ -196,6 +196,7 @@ saved in the new chunk `GICN` (from `GridLineTypes`); demolishing the substation
 The viewport draws a purple tie line (one circuit per level) from the substation to the map edge.
 
 ## 44. Neighbouring grid market and dispatch
+(The market price and the dispatch were changed at merge, see 58.)
 The market price is a pure function of the date and hour (no saved state, no draws from the grid
 random generator, which the storms use): 0.9 money units per MWh times a daily shape (0.40 at
 night to 1.40 in the evening peak), a season factor (0.88 summer to 1.20 winter), a yearly factor
@@ -346,6 +347,7 @@ keep working as before (`GridPlantType::IndustryThermal`) but are optional: a ga
 industry is playable with player-built plants (headless test `plants`).
 
 ## 53. One table for all plant technologies; gameplay scale
+(Capex, O&M, fuel prices and the starter calibration were replaced at merge, see 57 and 59.)
 `src/grid/grid_plant_types.cpp` holds capacity, minimum stable output, ramp, fuel, efficiency,
 direct CO2 per MWh, capex and O&M per MW, storage hours, availability years, siting rules and
 opposition of every technology, including wind, solar and batteries (their build cost,

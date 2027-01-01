@@ -158,7 +158,7 @@ A town of about 1,000 inhabitants is supplied from a 40 MW coal station 30 tiles
 away.
 
 - **Build:** 2 substations (£120k), 30 tiles of line (£94k) and 3 pylons (£4.5k), about
-  £218k in total. This fits in the starting loan alone.
+  £218k in total. This needs about £300k of loan, a small part of the £2M maximum (a new company starts with £100k).
 - **Sales:** 10 MW peak, about 7.9 MW on average, is 69 GWh a year. At £3 per MWh that is
   about £207k a year.
 - **Costs:**
