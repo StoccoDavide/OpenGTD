@@ -246,7 +246,7 @@ check "regulator fines a company with blackouts" "GTD_REGULATOR company=0 last_s
 check "sandbox scores and league tables" "GTD_SCORES company=0 value=[1-9][0-9]* reliability=[0-9]* population=[1-9][0-9]* growth=-*[0-9]* league_tables=3 league_elements=3" "$LG"
 
 # Regression tests of fixed grid bugs.
-L=$(run regress_stale_plant 5 4242 tests/headless/regress_stale_plant -g); check "demolished plant leaves the topology at once" "GTD_REGRESS stale_plant PASS" "$L"
+L=$(run regress_stale_plant 5 4242 tests/headless/regress_stale_plant -g -t 2015); check "demolished plant leaves the topology at once" "GTD_REGRESS stale_plant PASS" "$L"
 
 # Multiplayer: dedicated server and client, grid built with network commands, no desync.
 if tools/mp_test.sh 24 > run/tests/mp.log 2>&1; then sed 's/^PASS /PASS multiplayer: /' run/tests/mp.log | grep "^PASS"; else echo "FAIL multiplayer"; cat run/tests/mp.log; FAIL=1; fi
