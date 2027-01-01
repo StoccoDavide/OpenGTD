@@ -40,6 +40,12 @@ Prices of construction, maintenance and fuel are documented in
 game, holding Shift while you use a tool shows its cost estimate instead of building, and
 the grid overview shows your current price per 100 MWh.
 
+**Money amounts** in this manual and in ECONOMICS.md are 1950 prices at the *Medium*
+construction cost setting, before inflation. The default setting (and the shipped tutorials
+and scenarios) is *Low*: there every grid amount (construction, maintenance, fuel, tariff,
+penalties, interconnectors) is 75% of the listed figure, e.g. a standard line costs £2,343
+per tile instead of £3,125. The loan amounts are not affected.
+
 ---
 
 ## 1. Quick start: the first 10 minutes
@@ -97,8 +103,9 @@ map without a power station, build your own (*Plant*, hotkey P, section 7).
 Clicking any of your grid structures on the map opens its **structure window**.
 
 Construction near a town costs more when the town opposes you, and is refused when the
-opposition is 60% or more (section 13). Underground cables are the exception: nobody sees
-them, so they are never refused.
+opposition is 60% or more (section 13). An underground cable span is the exception: nobody
+sees it, so the town never refuses it and charges no surcharge for it (the pylons or
+substations at its ends are still subject to the opposition rules).
 
 ## 3. Windows
 
@@ -322,8 +329,10 @@ or *Rebuild*.
   power onto them: trunk lines from big plants and interconnectors. Their tall pylons raise
   opposition near towns (building near a town costs more and counts as a more visible
   structure).
-- **Underground cables** are expensive, never seen (no opposition, never refused by a
-  town) and storms cannot reach them. A continuous cable run between two substations or
+- **Underground cables** are expensive, never seen and storms cannot reach them. A cable
+  span needs no consent of the town and adds no lasting opposition (a pylon with only
+  cables counts 0%), but new pylons and substations for it near a town that refuses
+  construction are still refused. A continuous cable run between two substations or
   junctions may be at most **40 tiles** long (charging current).
 - A pylon counts for the opposition with the most visible line hanging on it.
 - **Rebuild** (hotkey 9) changes the type of an existing span: click both ends. Upgrading
@@ -338,7 +347,8 @@ or *Rebuild*.
 ### Taking over a map power station (the cheap start)
 
 The map's power station industries still work: the company whose substation is closest to
-one within 6 tiles runs it, and keeps it while that substation stands. There is **no price
+one within 6 tiles runs it; if another company builds a substation closer to it, that
+company takes it over. There is **no price
 for the power station**, only for the substation and line, so this is by far the cheapest
 way to start (the worked example in [ECONOMICS.md](ECONOMICS.md) costs about £218k). A map
 power station has 40 MW per 16 production levels, burns coal (or local oil), pays a fixed
@@ -357,17 +367,20 @@ fuel and CO2; technologies not yet invented are greyed with their first year.
 
 | Technology | MW | From | Fuel, efficiency | CO2 kg/MWh | Ramp per hour | Minimum output | Site | Build price (1950 £) |
 |---|---|---|---|---|---|---|---|---|
-| Coal | 30 | always | coal, up to 36% | 950 | 50% | - | water within 4 tiles (cooling) | £1,500,000 |
-| Oil | 20 | always | oil, up to 33% | 800 | 80% | - | water within 4 tiles | £800,000 |
+| Coal | 30 | always | coal, up to 36% | 950 | 50% | none (*) | water within 4 tiles (cooling) | £1,500,000 |
+| Oil | 20 | always | oil, up to 33% | 800 | 80% | none (*) | water within 4 tiles | £800,000 |
 | Gas turbine (open cycle) | 25 | 1955 | gas, 30% | 650 | 100% | - | anywhere (air cooled) | £500,000 |
-| Combined cycle gas | 80 | 1990 | gas, 52% | 380 | 70% | - | water within 4 tiles | £2,000,000 |
+| Combined cycle gas | 80 | 1990 | gas, 52% | 380 | 70% | none (*) | water within 4 tiles | £2,000,000 |
 | Hydro (reservoir) | 20 | always | water, 12 full-power hours per day | 0 | 100% | 20% (minimum flow) | river within 2 tiles and a height difference of 2 levels within 3 tiles | £1,500,000 |
-| Nuclear | 150 | 1960 | uranium, 33% | 0 | 10% | 70% (never below) | water within 3 tiles; not near towns (below) | £22,500,000 |
+| Nuclear | 150 | 1960 | uranium, 33% | 0 | 10% | 70% (see below) | water within 3 tiles; not near towns (below) | £22,500,000 |
 | Pumped hydro storage | 40 (320 MWh) | 1930 | stores energy, 75% round trip | 0 | - | - | water within 3 tiles and a height difference of 3 levels within 4 tiles | £2,000,000 |
 | Wind turbine | 6 | 1980 | wind | 0 | - | - | anywhere | £210,000 |
 | Solar farm | 5 | 2000 | sun | 0 | - | - | anywhere | £87,500 |
 | Battery | 20 (80 MWh) | 2010 | stores energy, 90% round trip | 0 | - | - | anywhere | £600,000 |
 
+- (*) The structure window of coal, oil and combined cycle plants shows a "minimum stable
+  output" (40%, 30%, 40%), but the dispatch does not hold them at it: only nuclear and hydro
+  have a floor. They are limited by their ramp rate instead.
 - Prices are at the start of a 1950 game with medium construction costs, before inflation
   (full table with maintenance: [ECONOMICS.md](ECONOMICS.md)). Water is sea, lake, river or
   canal.
@@ -390,8 +403,9 @@ fuel and CO2; technologies not yet invented are greyed with their first year.
 
 Every hour each island runs:
 
-1. the **must-run** part: nuclear never below 70%, hydro minimum flow 20%, and plants that
-   can only ramp down at their ramp rate;
+1. the **must-run** part: nuclear 70% of its capacity, hydro minimum flow 20%, and plants
+   that can only ramp down at their ramp rate. It is dispatched before wind and solar, so
+   renewables are curtailed first;
 2. **wind and solar**;
 3. the **fuel burning plants in merit order**, cheapest fuel cost per MWh first (plants of
    equal cost share), and the interconnector at the market price (section 8);
@@ -417,8 +431,8 @@ moves up. The structure window of each plant shows its current fuel cost per 100
   and at night (00:00 to 06:00) from the spare capacity of the cheapest fuel burning plants;
   it discharges in the evening peak and whenever the island is short. Pumped hydro keeps
   75% of the energy, batteries 90%.
-- Must-run output that nobody needs (load, storage or export) is reduced; renewable
-  surplus is curtailed.
+- Must-run output that nobody needs (no load, storage or export left for it, after the
+  renewables are curtailed) is reduced below its minimum.
 
 ## 8. Interconnectors
 
@@ -783,7 +797,7 @@ These follow from the rules above; the years are those of free play.
 
 **1970s.**
 - Nuclear (from 1960) has by far the cheapest fuel and no CO2, but costs £22.5M for 150 MW,
-  must run at 70% or more (105 MW) and ramps only 10% per hour: build it when your island
+  runs at 70% or more (105 MW) before any wind or solar and ramps only 10% per hour: build it when your island
   takes that much power day and night, or with pumped storage or an interconnector to
   absorb the surplus. Keep it well away from towns.
 - Demand grows with appliances and electric heating (winter peaks, higher night load):
@@ -858,7 +872,8 @@ a steep slope (section 7).
 
 **"Can't build: public opposition in ... is too high".** The town's opposition is 60% or
 more. Lower your tariff, avoid blackouts, remove pylons near the town, build farther away
-(the accepted route), or lay an underground cable. Opposition is recalculated at the start
+(the accepted route), or use an underground cable from substations or pylons outside the
+town's area. Opposition is recalculated at the start
 of each month.
 
 **Lines keep tripping.** Check the loading overlay. Rebuild the line as a heavy double
@@ -879,9 +894,10 @@ interconnector.
 **My wind turbine produces nothing.** It needs a substation of yours within 6 tiles and at
 least 12% wind; in storms turbines stop.
 
-**My nuclear plant runs at 70% at night even though nobody needs it.** Nuclear plants never
-go below 70%. The surplus charges storage or is exported through an interconnector; without
-them the output is reduced to what the island needs, but plan for the minimum.
+**My wind turbines produce less when my nuclear plant runs.** Nuclear plants run at 70% or
+more and come before wind and solar in the dispatch, so renewables are curtailed first. The
+surplus also charges storage or is exported through an interconnector; only when nothing can
+take it is the nuclear output reduced below 70%.
 
 **Where are roads, trains and stations?** OpenGTD is grid-only: towns and industries grow
 on their own, and fuel is bought on the market.
