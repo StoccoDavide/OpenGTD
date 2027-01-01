@@ -27,12 +27,23 @@ static const ObjectType OBJECT_SUBSTATION   =   6;    ///< Substation (grid bus)
 static const ObjectType OBJECT_WIND_TURBINE =   7;    ///< Wind turbine
 static const ObjectType OBJECT_SOLAR_FARM   =   8;    ///< Solar farm
 static const ObjectType OBJECT_BATTERY      =   9;    ///< Battery storage
+/* OpenGTD player-built power plants (SaveLoadVersion::GridPlayerPlants). */
+static const ObjectType OBJECT_COAL_PLANT   =  10;    ///< Coal fired power station
+static const ObjectType OBJECT_OIL_PLANT    =  11;    ///< Oil fired power station
+static const ObjectType OBJECT_GAS_OCGT     =  12;    ///< Open cycle gas turbine
+static const ObjectType OBJECT_GAS_CCGT     =  13;    ///< Combined cycle gas turbine
+static const ObjectType OBJECT_HYDRO_PLANT  =  14;    ///< Hydro power station with reservoir
+static const ObjectType OBJECT_NUCLEAR_PLANT =  15;   ///< Nuclear power station
+static const ObjectType OBJECT_PUMPED_HYDRO =  16;    ///< Pumped hydro storage
 
 static const ObjectType OBJECT_GRID_FIRST   = OBJECT_PYLON;   ///< First power grid object type
-static const ObjectType OBJECT_GRID_LAST    = OBJECT_BATTERY; ///< Last power grid object type
+static const ObjectType OBJECT_GRID_LAST    = OBJECT_PUMPED_HYDRO; ///< Last power grid object type
 static const ObjectType OLD_NEW_OBJECT_OFFSET = 5;    ///< Offset for new objects in savegames before SaveLoadVersion::GridBase
+static const ObjectType GRID_BASE_NEW_OBJECT_OFFSET = 10; ///< Offset for new objects in savegames from SaveLoadVersion::GridBase to before SaveLoadVersion::GridPlayerPlants
 
-static const ObjectType NEW_OBJECT_OFFSET   =  10;    ///< Offset for new objects
+/* Types from OBJECT_GRID_LAST + 1 to NEW_OBJECT_OFFSET - 1 are reserved (disabled) for further
+ * OpenGTD structures, so adding one does not move the NewGRF object types again. */
+static const ObjectType NEW_OBJECT_OFFSET   =  32;    ///< Offset for new objects
 static const ObjectType NUM_OBJECTS         = 64000;  ///< Number of supported objects overall
 static const ObjectType NUM_OBJECTS_PER_GRF = NUM_OBJECTS; ///< Number of supported objects per NewGRF
 static const ObjectType INVALID_OBJECT_TYPE = 0xFFFF; ///< An invalid object

@@ -35,6 +35,8 @@
 #include "dropdown_func.h"
 #include "company_func.h"
 #include "grid/grid_base.h"
+#include "grid/grid_carbon.h"
+#include "timer/timer_game_calendar.h"
 
 #include "table/strings.h"
 #include "table/sprites.h"
@@ -2176,6 +2178,20 @@ struct GridStatisticsGraphWindow : BaseGraphWindow {
 	static OverflowSafeInt64 Profit(const GridMonthStats &st) { return st.income - st.costs; }
 	static OverflowSafeInt64 Population(const GridMonthStats &st) { return st.population; }
 	static OverflowSafeInt64 Houses(const GridMonthStats &st) { return st.houses; }
+	static OverflowSafeInt64 CO2(const GridMonthStats &st) { return FixToInt(st.co2); }
+	/** CO2 the month's generation would have emitted at the intensity of the current CO2 target. */
+	static OverflowSafeInt64 CO2Target(const GridMonthStats &st)
+	{
+		const GridCarbonTarget *target = GridCurrentCarbonTarget();
+		if (target == nullptr) return INVALID_DATAPOINT;
+		Fix gen = 0;
+		for (uint k = 0; k < to_underlying(GridPlantKind::End); k++) {
+			if (!GridPlantIsStorage(static_cast<GridPlantKind>(k))) gen += st.generation[k];
+		}
+		return FixToInt(gen) * target->intensity / 1000;
+	}
+	static OverflowSafeInt64 Saidi(const GridMonthStats &st) { return st.population > 0 ? OverflowSafeInt64(st.saidi) : INVALID_DATAPOINT; }
+	static OverflowSafeInt64 SaidiTarget(const GridMonthStats &) { return GridRegulatorSaidiTarget(TimerGameCalendar::year.base(), TimerGameCalendar::month); }
 
 	static constexpr Series ENERGY_SERIES[] = {
 		{STR_GRID_STATS_SERIES_THERMAL, Colours::Brown, &Thermal, 0},
@@ -2201,12 +2217,22 @@ struct GridStatisticsGraphWindow : BaseGraphWindow {
 		{STR_GRID_STATS_SERIES_POPULATION, Colours::Blue, &Population, 0},
 		{STR_GRID_STATS_SERIES_HOUSES, Colours::Orange, &Houses, 0},
 	};
+	static constexpr Series CARBON_SERIES[] = {
+		{STR_GRID_STATS_SERIES_CO2, Colours::Grey, &CO2, 0},
+		{STR_GRID_STATS_SERIES_CO2_TARGET, Colours::Green, &CO2Target, 2},
+	};
+	static constexpr Series REGULATOR_SERIES[] = {
+		{STR_GRID_STATS_SERIES_SAIDI, Colours::Red, &Saidi, 0},
+		{STR_GRID_STATS_SERIES_SAIDI_TARGET, Colours::Yellow, &SaidiTarget, 2},
+	};
 	static constexpr Page PAGES[] = {
 		{STR_GRID_STATS_PAGE_ENERGY, STR_GRID_STATS_Y_MWH, ENERGY_SERIES},
 		{STR_GRID_STATS_PAGE_RELIABILITY, STR_GRID_STATS_Y_PERCENT, RELIABILITY_SERIES},
 		{STR_GRID_STATS_PAGE_FREQUENCY, STR_GRID_STATS_Y_MHZ, FREQUENCY_SERIES},
 		{STR_GRID_STATS_PAGE_MONEY, STR_JUST_CURRENCY_SHORT, MONEY_SERIES},
 		{STR_GRID_STATS_PAGE_TOWNS, STR_JUST_COMMA, TOWN_SERIES},
+		{STR_GRID_STATS_PAGE_CARBON, STR_GRID_STATS_Y_TONNES, CARBON_SERIES},
+		{STR_GRID_STATS_PAGE_REGULATOR, STR_GRID_STATS_Y_MINUTES, REGULATOR_SERIES},
 	};
 
 	CompanyID company = CompanyID::Invalid(); ///< Company shown, or invalid for the whole map.
@@ -2411,6 +2437,7 @@ struct GridStatisticsGraphWindow : BaseGraphWindow {
 	{
 		bool valid = false;
 		st = {};
+		uint64_t saidi_weighted = 0;
 		for (const auto &[cid, cs] : _grid_companies) {
 			if (!this->IsShown(cid) || j >= cs.num_old_stats) continue;
 			const GridMonthStats &m = cs.old_stats[j];
@@ -2422,8 +2449,14 @@ struct GridStatisticsGraphWindow : BaseGraphWindow {
 			st.costs += m.costs;
 			st.population += m.population;
 			st.houses += m.houses;
+			st.co2 += m.co2;
+			st.ufls += m.ufls;
+			st.collapses += m.collapses;
+			saidi_weighted += static_cast<uint64_t>(m.saidi) * m.population;
 			valid = true;
 		}
+		/* Blackout minutes per customer of all shown companies, weighted by their supplied population. */
+		if (st.population > 0) st.saidi = static_cast<uint16_t>(saidi_weighted / st.population);
 		return valid;
 	}
 
@@ -2459,7 +2492,13 @@ struct GridStatisticsGraphWindow : BaseGraphWindow {
 			for (int i = 0; i < nums; i++) {
 				/* Oldest month on the left. */
 				GridMonthStats st;
-				dataset.values[i] = this->GetMonth(nums - 1 - i, st) ? std::min(s.value(st), INVALID_DATAPOINT - 1) : INVALID_DATAPOINT;
+				if (!this->GetMonth(nums - 1 - i, st)) {
+					dataset.values[i] = INVALID_DATAPOINT;
+					continue;
+				}
+				/* Keep undefined values (e.g. no CO2 target yet) undefined instead of plotting them as huge numbers. */
+				OverflowSafeInt64 value = s.value(st);
+				dataset.values[i] = value == INVALID_DATAPOINT ? INVALID_DATAPOINT : std::min(value, INVALID_DATAPOINT - 1);
 			}
 		}
 		this->SetDirty();

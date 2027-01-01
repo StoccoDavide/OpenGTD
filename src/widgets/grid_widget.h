@@ -24,11 +24,13 @@ enum GridToolbarWidgets : WidgetID {
 	WID_GRT_DEMOLISH, ///< Demolish.
 	WID_GRT_OVERLAY, ///< Cycle the grid overlay mode.
 	WID_GRT_OVERVIEW, ///< Open the grid overview.
+	WID_GRT_PROBE, ///< Probe tool: measure angles and flows at a structure.
 	WID_GRT_HELP, ///< Open the OpenGTD manual.
 	WID_GRT_STATISTICS, ///< Open the grid statistics graph.
 	WID_GRT_LINE_TYPE, ///< Select the line type of the line tool, the planner and the upgrade tool.
 	WID_GRT_UPGRADE_LINE, ///< Rebuild a span as the selected line type.
 	WID_GRT_INTERCONNECTOR, ///< Build or upgrade an interconnector at a substation near the map edge.
+	WID_GRT_PLANT, ///< Choose and build a power plant.
 };
 
 /** Widgets of the #GridOverviewWindow class. */
@@ -65,6 +67,15 @@ enum GridPlannerWidgets : WidgetID {
 	WID_GRP_CHEAP, ///< Build the cheap route.
 	WID_GRP_BALANCED, ///< Build the balanced route.
 	WID_GRP_ACCEPTED, ///< Build the accepted route.
+};
+
+/** Widgets of the #GridProbeWindow class. */
+enum GridProbeWidgets : WidgetID {
+	WID_GPR_CAPTION, ///< Caption.
+	WID_GPR_LOCATION, ///< Centre view on the probed bus.
+	WID_GPR_PANEL, ///< Measurements.
+	WID_GPR_SCROLLBAR, ///< Scrollbar of the measurements.
+	WID_GPR_EXPLAIN, ///< Plain words explanation.
 };
 
 #endif /* WIDGETS_GRID_WIDGET_H */

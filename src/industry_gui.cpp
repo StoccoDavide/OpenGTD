@@ -52,6 +52,8 @@
 
 #include "widgets/industry_widget.h"
 
+#include "grid/grid_demand.h"
+
 #include "table/strings.h"
 
 #include <bitset>
@@ -977,6 +979,14 @@ public:
 					ir.top = DrawStringMultiLine(ir, str, TextColour::Yellow);
 				}
 			}
+		}
+
+		/* OpenGTD: power supply of the industry. */
+		std::vector<std::string> grid_lines;
+		GridBuildIndustryLines(i, grid_lines);
+		if (!grid_lines.empty()) ir.top += WidgetDimensions::scaled.vsep_wide;
+		for (const std::string &line : grid_lines) {
+			ir.top = DrawStringMultiLine(ir, line);
 		}
 
 		if (!i->text.empty()) {

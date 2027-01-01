@@ -37,6 +37,20 @@ static const DrawTileSeqStruct _object_substation_seq[] = {
 	{   0,  0,  0, 16, 16, 20, {SPR_IT_POWER_PLANT_TRANSFORMERS, PAL_NONE}},
 };
 
+/* OpenGTD: player-built coal, oil and gas plants reuse the buildings of the power station
+ * industry of the base set; the gas plants add a procedural exhaust stack. */
+static const DrawTileSeqStruct _object_coal_plant_seq[] = {
+	{   0,  2,  0, 16, 12, 50, {0x802, PAL_NONE}},
+};
+
+static const DrawTileSeqStruct _object_oil_plant_seq[] = {
+	{   1,  1,  0, 14, 14, 44, {0x7FF, PAL_NONE}},
+};
+
+static const DrawTileSeqStruct _object_gas_plant_seq[] = {
+	{   1,  0,  0, 14, 15, 21, {0x805, PAL_NONE}},
+};
+
 extern const DrawTileSpriteSpan _objects[] = {
 	{ { SPR_FLAT_2_THIRD_GRASS_TILE, PAL_NONE }, _object_transmitter_seq },
 	{ { SPR_FLAT_2_THIRD_GRASS_TILE, PAL_NONE }, _object_lighthouse_seq  },
@@ -50,6 +64,14 @@ extern const DrawTileSpriteSpan _objects[] = {
 	{ { SPR_FLAT_GRASS_TILE,         PAL_NONE }, {} },
 	{ { SPR_FLAT_GRASS_TILE,         PAL_NONE }, {} },
 	{ { SPR_CONCRETE_GROUND,         PAL_NONE }, {} },
+	{ { SPR_CONCRETE_GROUND,         PAL_NONE }, _object_coal_plant_seq },
+	{ { SPR_CONCRETE_GROUND,         PAL_NONE }, _object_oil_plant_seq },
+	{ { SPR_CONCRETE_GROUND,         PAL_NONE }, _object_gas_plant_seq },
+	{ { SPR_CONCRETE_GROUND,         PAL_NONE }, _object_gas_plant_seq },
+	/* OpenGTD: hydro, nuclear and pumped hydro plants are drawn procedurally by DrawGridStructureTile. */
+	{ { SPR_FLAT_GRASS_TILE,         PAL_NONE }, {} },
+	{ { SPR_CONCRETE_GROUND,         PAL_NONE }, {} },
+	{ { SPR_FLAT_GRASS_TILE,         PAL_NONE }, {} },
 };
 
 
@@ -126,6 +148,9 @@ static const DrawTileSpriteSpan _object_hq[] = {
 
 #define M(name, size, build_cost_multiplier, clear_cost_multiplier, height, introduction_date, climate, gen_amount, flags) {{ObjectClassID::Invalid(), 0}, StandardGRFFileProps{}, AnimationInfo<ObjectAnimationTriggers>{}, name, climate, size, build_cost_multiplier, clear_cost_multiplier, introduction_date, CalendarTime::MAX_DATE + 1, flags, ObjectCallbackMasks{}, height, 1, gen_amount, {}}
 
+/** Reserved, disabled object type (no views). */
+#define MR() {{ObjectClassID::Invalid(), 0}, StandardGRFFileProps{}, AnimationInfo<ObjectAnimationTriggers>{}, STR_EMPTY, LandscapeTypes{}, 0x11, 0, 0, TimerGameCalendar::Date{}, CalendarTime::MAX_DATE + 1, ObjectFlags{}, ObjectCallbackMasks{}, 0, 0, 0, {}}
+
 /** Climate temperate. */
 #define T LandscapeType::Temperate
 /** Climate sub-arctic. */
@@ -147,9 +172,20 @@ extern const ObjectSpec _original_objects[] = {
 	M(STR_LAI_OBJECT_DESCRIPTION_WIND_TURBINE,         0x11,   1,   1, 10, TimerGameCalendar::Date{}, LandscapeTypes({T,S,A,Y}),  0, ObjectFlags({ObjectFlag::OnlyInGame})),
 	M(STR_LAI_OBJECT_DESCRIPTION_SOLAR_FARM,           0x11,   1,   1,  1, TimerGameCalendar::Date{}, LandscapeTypes({T,S,A,Y}),  0, ObjectFlags({ObjectFlag::OnlyInGame})),
 	M(STR_LAI_OBJECT_DESCRIPTION_BATTERY,              0x11,   1,   1,  2, TimerGameCalendar::Date{}, LandscapeTypes({T,S,A,Y}),  0, ObjectFlags({ObjectFlag::OnlyInGame})),
+	/* OpenGTD player-built power plants; availability years, siting and costs come from grid_plant_types.cpp. */
+	M(STR_LAI_OBJECT_DESCRIPTION_COAL_PLANT,           0x11,   1,   1, 10, TimerGameCalendar::Date{}, LandscapeTypes({T,S,A,Y}),  0, ObjectFlags({ObjectFlag::OnlyInGame})),
+	M(STR_LAI_OBJECT_DESCRIPTION_OIL_PLANT,            0x11,   1,   1,  9, TimerGameCalendar::Date{}, LandscapeTypes({T,S,A,Y}),  0, ObjectFlags({ObjectFlag::OnlyInGame})),
+	M(STR_LAI_OBJECT_DESCRIPTION_GAS_OCGT,             0x11,   1,   1,  6, TimerGameCalendar::Date{}, LandscapeTypes({T,S,A,Y}),  0, ObjectFlags({ObjectFlag::OnlyInGame})),
+	M(STR_LAI_OBJECT_DESCRIPTION_GAS_CCGT,             0x11,   1,   1,  6, TimerGameCalendar::Date{}, LandscapeTypes({T,S,A,Y}),  0, ObjectFlags({ObjectFlag::OnlyInGame})),
+	M(STR_LAI_OBJECT_DESCRIPTION_HYDRO_PLANT,          0x11,   1,   1,  4, TimerGameCalendar::Date{}, LandscapeTypes({T,S,A,Y}),  0, ObjectFlags({ObjectFlag::OnlyInGame})),
+	M(STR_LAI_OBJECT_DESCRIPTION_NUCLEAR_PLANT,        0x11,   1,   1, 10, TimerGameCalendar::Date{}, LandscapeTypes({T,S,A,Y}),  0, ObjectFlags({ObjectFlag::OnlyInGame})),
+	M(STR_LAI_OBJECT_DESCRIPTION_PUMPED_HYDRO,         0x11,   1,   1,  3, TimerGameCalendar::Date{}, LandscapeTypes({T,S,A,Y}),  0, ObjectFlags({ObjectFlag::OnlyInGame})),
+	/* Reserved for further OpenGTD structures (disabled: no views), up to NEW_OBJECT_OFFSET. */
+	MR(), MR(), MR(), MR(), MR(), MR(), MR(), MR(), MR(), MR(), MR(), MR(), MR(), MR(), MR(),
 };
 
 #undef M
+#undef MR
 #undef Y
 #undef S
 #undef A

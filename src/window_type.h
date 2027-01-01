@@ -768,6 +768,12 @@ enum class WindowClass : uint16_t {
 	GridPlanner,
 
 	/**
+	 * OpenGTD grid probe (electrical measurement at a bus); %Window numbers:
+	 *   - #TileIndex = #GridProbeWidgets
+	 */
+	GridProbe,
+
+	/**
 	 * OpenGTD grid statistics graph; %Window numbers:
 	 *   - 0 = #GraphWidgets
 	 */

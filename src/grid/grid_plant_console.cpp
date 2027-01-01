@@ -1,0 +1,544 @@
+/*
+ * This file is part of OpenGTD, a fork of OpenTTD.
+ * OpenGTD is free software; you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, version 2.
+ * OpenGTD is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ * See the GNU General Public License for more details. You should have received a copy of the GNU General Public License along with OpenGTD. If not, see <https://www.gnu.org/licenses/old-licenses/gpl-2.0>.
+ */
+
+/** @file grid_plant_console.cpp Console commands and headless tests of player-built power plants. */
+
+#include "../stdafx.h"
+#include "../console_func.h"
+#include "../console_internal.h"
+#include "../command_func.h"
+#include "../company_base.h"
+#include "../company_func.h"
+#include "../core/backup_type.hpp"
+#include "../core/string_consumer.hpp"
+#include "../object_cmd.h"
+#include "../object_base.h"
+#include "../industry.h"
+#include "../town.h"
+#include "../map_func.h"
+#include "../tile_map.h"
+#include "../water_map.h"
+#include "../strings_func.h"
+#include "../timer/timer_game_calendar.h"
+#include "../viewport_func.h"
+#include "../misc_cmd.h"
+#include "../window_gui.h"
+#include "../widgets/grid_widget.h"
+#include "grid_gui.h"
+#include "grid.h"
+#include "grid_console.h"
+#include "grid_sim.h"
+#include "grid_plant_types.h"
+#include "grid_demand.h"
+
+#include "../table/strings.h"
+
+#include "../safeguards.h"
+
+/**
+ * Parse a tile given as an index or as "x,y".
+ * @param text Text.
+ * @return The tile or INVALID_TILE.
+ */
+static TileIndex GridParseTile(std::string_view text)
+{
+	auto comma = text.find(',');
+	if (comma != std::string_view::npos) {
+		auto x = ParseInteger(text.substr(0, comma));
+		auto y = ParseInteger(text.substr(comma + 1));
+		if (!x.has_value() || !y.has_value() || *x >= Map::SizeX() || *y >= Map::SizeY()) return INVALID_TILE;
+		return TileXY(*x, *y);
+	}
+	auto t = ParseInteger(text);
+	if (!t.has_value() || *t >= Map::Size()) return INVALID_TILE;
+	return TileIndex{*t};
+}
+
+/**
+ * Text of the error of a failed command.
+ * @param res Result.
+ * @return Error text.
+ */
+static std::string GridErrorText(CommandCost &res)
+{
+	if (!res.GetEncodedMessage().empty()) return res.GetEncodedMessage().GetDecodedString();
+	if (res.GetErrorMessage() == INVALID_STRING_ID) return "unknown error";
+	return GetString(res.GetErrorMessage());
+}
+
+/** @copydoc IConsoleCmdProc */
+static bool ConGridBuildPlant(std::span<std::string_view> argv)
+{
+	if (argv.size() != 3) {
+		IConsolePrint(CC_HELP, "Build a power plant as the local company (test command). Usage: 'gtd_buildplant <coal|oil|ocgt|ccgt|hydro|nuclear|pumped|wind|solar|battery> <tile index or x,y>'.");
+		return true;
+	}
+	GridPlantType type = GridPlantTypeFromName(argv[1]);
+	TileIndex tile = GridParseTile(argv[2]);
+	if (type == GridPlantType::End || tile == INVALID_TILE || !Company::IsValidID(_local_company)) return false;
+	Backup<CompanyID> cur_company(_current_company, _local_company);
+	CommandCost res = Command<Commands::BuildObject>::Do(DoCommandFlag::Execute, tile, GetGridPlantTypeInfo(type).object, 0);
+	cur_company.Restore();
+	if (res.Succeeded()) {
+		GridConsoleReport(fmt::format("GTD_BUILDPLANT type={} tile={} result=OK cost={}", argv[1], tile.base(), res.GetCost()));
+	} else {
+		GridConsoleReport(fmt::format("GTD_BUILDPLANT type={} tile={} result=FAIL {}", argv[1], tile.base(), GridErrorText(res)));
+	}
+	return true;
+}
+
+/* ---------- Headless test of the plants ---------- */
+
+/**
+ * Independent check of the water and height rules (the test does not call the siting code).
+ * @param tile Tile.
+ * @param radius Distance.
+ * @param river_only Only river water counts.
+ * @return True when water is within the distance.
+ */
+static bool TestWaterNear(TileIndex tile, uint radius, bool river_only)
+{
+	TileArea area(tile, 1, 1);
+	area.Expand(radius);
+	for (TileIndex t : area) {
+		if (!IsTileType(t, TileType::Water) || !IsWater(t)) continue;
+		if (!river_only || GetWaterClass(t) == WaterClass::River) return true;
+	}
+	return false;
+}
+
+/**
+ * Independent height difference around a tile.
+ * @param tile Tile.
+ * @param radius Distance.
+ * @return Height levels between the lowest and the highest corner.
+ */
+static int TestHeadNear(TileIndex tile, uint radius)
+{
+	TileArea area(tile, 1, 1);
+	area.Expand(radius);
+	int lo = INT_MAX, hi = 0;
+	for (TileIndex t : area) {
+		for (auto [dx, dy] : { std::pair{0, 0}, std::pair{1, 0}, std::pair{0, 1}, std::pair{1, 1} }) {
+			int h = TileHeight(TileXY(std::min<uint>(TileX(t) + dx, Map::MaxX()), std::min<uint>(TileY(t) + dy, Map::MaxY())));
+			lo = std::min(lo, h);
+			hi = std::max(hi, h);
+		}
+	}
+	return hi - lo;
+}
+
+/**
+ * Whether a tile is within twice the concern radius of a town (nuclear exclusion).
+ * @param tile Tile.
+ * @return True when close to a town.
+ */
+static bool TestNearTown(TileIndex tile)
+{
+	for (const Town *t : Town::Iterate()) {
+		if (DistanceMax(tile, t->xy) <= 2 * GridTownConcernRadius(t)) return true;
+	}
+	return false;
+}
+
+/** Player-built technologies tested. */
+static const GridPlantType _test_types[] = {
+	GridPlantType::Coal, GridPlantType::Oil, GridPlantType::GasOCGT, GridPlantType::GasCCGT, GridPlantType::Hydro,
+	GridPlantType::Nuclear, GridPlantType::PumpedHydro, GridPlantType::Wind, GridPlantType::Solar, GridPlantType::Battery,
+};
+
+/**
+ * Siting property test over the whole map: every tile accepted by the build command satisfies
+ * the documented water, height and town rules, and every technology with a rule has tiles
+ * accepted and tiles refused for that rule.
+ * @return Empty string on success, else the failure reason.
+ */
+static std::string GridPlantSitingTest()
+{
+	std::string result;
+	for (GridPlantType type : _test_types) {
+		const GridPlantTypeInfo &info = GetGridPlantTypeInfo(type);
+		uint accepted = 0, refused_site = 0, refused_town = 0, refused_year = 0, refused_other = 0, violations = 0;
+		for (TileIndex tile : Map::Iterate()) {
+			if (!IsTileType(tile, TileType::Clear) && !IsTileType(tile, TileType::Trees)) continue;
+			CommandCost res = Command<Commands::BuildObject>::Do(DoCommandFlag::Auto, tile, info.object, 0);
+			if (res.Succeeded()) {
+				accepted++;
+				bool ok = true;
+				if (info.water_radius > 0 && !TestWaterNear(tile, info.water_radius, false)) ok = false;
+				if (info.river_radius > 0 && !TestWaterNear(tile, info.river_radius, true)) ok = false;
+				if (info.head_radius > 0 && TestHeadNear(tile, info.head_radius) < info.head) ok = false;
+				if (info.town_opposition > 0 && TestNearTown(tile)) {
+					/* Only allowed beyond a town's concern radius with little opposition. */
+					for (const Town *t : Town::Iterate()) {
+						if (DistanceMax(tile, t->xy) <= GridTownConcernRadius(t)) ok = false;
+					}
+				}
+				if (!ok) violations++;
+				continue;
+			}
+			StringID err = res.GetErrorMessage();
+			if (err == STR_ERROR_GRID_PLANT_NEEDS_COOLING_WATER || err == STR_ERROR_GRID_PLANT_NEEDS_RESERVOIR_WATER || err == STR_ERROR_GRID_PLANT_NEEDS_RIVER || err == STR_ERROR_GRID_PLANT_NEEDS_HEIGHT) {
+				refused_site++;
+			} else if (err == STR_ERROR_GRID_PLANT_TOWN_REFUSES) {
+				refused_town++;
+			} else if (err == STR_ERROR_GRID_PLANT_NOT_YET_AVAILABLE) {
+				refused_year++;
+			} else {
+				refused_other++;
+			}
+		}
+		GridConsoleReport(fmt::format("GTD_PLANTTEST_SITING type={} accepted={} refused_site={} refused_town={} refused_year={} refused_other={} violations={}",
+			info.console_name, accepted, refused_site, refused_town, refused_year, refused_other, violations));
+		bool has_site_rule = info.water_radius > 0 || info.river_radius > 0 || info.head_radius > 0;
+		if (violations > 0 && result.empty()) result = fmt::format("{} accepted on {} tiles breaking its siting rules", info.console_name, violations);
+		if (accepted == 0 && result.empty()) result = fmt::format("{} has no site on this map", info.console_name);
+		if (has_site_rule && refused_site == 0 && result.empty()) result = fmt::format("{} siting never refused", info.console_name);
+		if (!has_site_rule && refused_site > 0 && result.empty()) result = fmt::format("{} refused for water or height without such a rule", info.console_name);
+		if (info.town_opposition > 0 && refused_town == 0 && result.empty()) result = fmt::format("{} never refused near a town", info.console_name);
+		if (refused_year > 0 && result.empty()) result = fmt::format("{} refused for its year", info.console_name);
+	}
+	return result;
+}
+
+/**
+ * Find a site for a technology: the first tile (in map order, from a start tile) where the
+ * build command would succeed.
+ * @param type Technology.
+ * @param near Search around this tile (INVALID_TILE: whole map).
+ * @param radius Search radius around near.
+ * @param avoid Tiles closer than 10 to one of these are skipped.
+ * @return The tile or INVALID_TILE.
+ */
+static TileIndex GridTestFindSite(GridPlantType type, TileIndex near, uint radius, const std::vector<TileIndex> &avoid)
+{
+	ObjectType object = GetGridPlantTypeInfo(type).object;
+	auto check = [&](TileIndex t) {
+		for (TileIndex a : avoid) {
+			if (DistanceMax(a, t) < 10) return false;
+		}
+		return Command<Commands::BuildObject>::Do(DoCommandFlag::Auto, t, object, 0).Succeeded();
+	};
+	if (near == INVALID_TILE) {
+		for (TileIndex t : Map::Iterate()) {
+			if (check(t)) return t;
+		}
+		return INVALID_TILE;
+	}
+	for (uint r = 0; r <= radius; r++) {
+		for (int dy = -static_cast<int>(r); dy <= static_cast<int>(r); dy++) {
+			for (int dx = -static_cast<int>(r); dx <= static_cast<int>(r); dx++) {
+				if (std::max(std::abs(dx), std::abs(dy)) != static_cast<int>(r)) continue;
+				TileIndex t = TileAddWrap(near, dx, dy);
+				if (t != INVALID_TILE && check(t)) return t;
+			}
+		}
+	}
+	return INVALID_TILE;
+}
+
+/**
+ * Unlock years: at a valid site each technology can be built exactly when the current year is
+ * within its availability range; otherwise the command says from which year.
+ * @return Empty string on success, else the failure reason.
+ */
+static std::string GridPlantYearTest()
+{
+	int32_t year = TimerGameCalendar::year.base();
+	std::string summary;
+	for (GridPlantType type : _test_types) {
+		const GridPlantTypeInfo &info = GetGridPlantTypeInfo(type);
+		/* A site that satisfies water, height and towns, found without the command. */
+		TileIndex site = INVALID_TILE;
+		for (TileIndex t : Map::Iterate()) {
+			if (!IsTileType(t, TileType::Clear)) continue;
+			if (info.town_opposition > 0 && TestNearTown(t)) continue;
+			if (GridCheckPlantSiting(t, type).Failed()) continue;
+			uint extra = 0;
+			if (GridCheckOpposition(t, extra).Failed()) continue;
+			/* The rest of the build (slope, clearing) must work as for any object. */
+			if (Command<Commands::BuildObject>::Do(DoCommandFlag::Auto, t, OBJECT_PYLON, 0).Failed()) continue;
+			site = t;
+			break;
+		}
+		if (site == INVALID_TILE) return fmt::format("no site for {}", info.console_name);
+		CommandCost res = Command<Commands::BuildObject>::Do(DoCommandFlag::Auto, site, info.object, 0);
+		bool expected = year >= info.first_year && year <= info.last_year;
+		summary += fmt::format(" {}={}", info.console_name, res.Succeeded() ? "ok" : "locked");
+		if (res.Succeeded() != expected) return fmt::format("{} in {}: built={} expected={}", info.console_name, year, res.Succeeded(), expected);
+		if (!expected && res.GetErrorMessage() != STR_ERROR_GRID_PLANT_NOT_YET_AVAILABLE) return fmt::format("{} refused for another reason than its year", info.console_name);
+	}
+	GridConsoleReport(fmt::format("GTD_PLANTTEST_YEAR year={}{}", year, summary));
+	return {};
+}
+
+/**
+ * Build a player-owned generation park without any power station industry and check the
+ * dispatch: cheap plants first, pumped hydro charging at night and generating at the peak, hydro
+ * limited by its daily water.
+ * @return Empty string on success, else the failure reason.
+ */
+static std::string GridPlantDispatchTest()
+{
+	std::vector<TileIndex> industry_plants;
+	for (const Industry *ind : Industry::Iterate()) {
+		if (GridIsPowerStation(ind)) industry_plants.push_back(ind->location.tile);
+	}
+	/* The largest town whose peak demand of today (demand by era) is at most 1.2 times the coal plant:
+	 * the coal plant covers the night with room for pumping, the gas turbine tops up the peaks. */
+	const Fix max_peak = FixFromInt(GetGridPlantTypeInfo(GridPlantType::Coal).capacity) * 6 / 5;
+	const Town *town = nullptr;
+	for (const Town *t : Town::Iterate()) {
+		if (FixMul(GridTownPeakDemand(t), GridDemandDailyPeakNow()) > max_peak) continue;
+		if (town == nullptr || t->cache.population > town->cache.population) town = t;
+	}
+	if (town == nullptr) return "no town small enough for the test grid";
+
+	/* The pumped hydro site is the rarest: start there, closest to the town. */
+	TileIndex pumped = GridTestFindSite(GridPlantType::PumpedHydro, town->xy, 80, industry_plants);
+	if (pumped == INVALID_TILE) return "no pumped hydro site";
+	if (Command<Commands::BuildObject>::Do({DoCommandFlag::Execute, DoCommandFlag::Auto}, pumped, OBJECT_PUMPED_HYDRO, 0).Failed()) return "could not build pumped";
+	TileIndex sub = GridConsoleBuildNear(pumped, OBJECT_SUBSTATION, 3);
+	if (sub == INVALID_TILE) return "no substation next to the pumped hydro site";
+	TileIndex tiles[3] = { pumped, INVALID_TILE, INVALID_TILE };
+	GridPlantType types[3] = { GridPlantType::PumpedHydro, GridPlantType::Coal, GridPlantType::GasOCGT };
+	for (int i = 1; i < 3; i++) {
+		tiles[i] = GridTestFindSite(types[i], sub, GRID_PLANT_CONNECT_RADIUS, {});
+		if (tiles[i] == INVALID_TILE) return fmt::format("no site for {} at the substation", GetGridPlantTypeInfo(types[i]).console_name);
+		if (Command<Commands::BuildObject>::Do({DoCommandFlag::Execute, DoCommandFlag::Auto}, tiles[i], GetGridPlantTypeInfo(types[i]).object, 0).Failed()) return fmt::format("could not build {}", GetGridPlantTypeInfo(types[i]).console_name);
+	}
+	TileIndex town_sub = GridConsoleBuildNear(town->xy, OBJECT_SUBSTATION, 8);
+	if (town_sub == INVALID_TILE) return "no substation site in the town";
+	std::string r = GridConsoleConnect(sub, town_sub);
+	if (!r.empty()) return "connecting the town: " + r;
+
+	auto plant_at = [](TileIndex t) -> GridPlant * {
+		for (GridPlant *p : GridPlant::Iterate()) {
+			if (p->tile == t && !p->IsIndustryPlant()) return p;
+		}
+		return nullptr;
+	};
+	GridPlant *p_pumped = plant_at(tiles[0]), *p_coal = plant_at(tiles[1]), *p_gas = plant_at(tiles[2]);
+	if (p_pumped == nullptr || p_coal == nullptr || p_gas == nullptr) return "plants missing";
+	for (const GridPlant *p : GridPlant::Iterate()) {
+		if (p->IsIndustryPlant() && p->owner == _local_company) return "an industry power station joined the test grid";
+	}
+
+	/* Two days: the first warms up the ramps, the second is checked. */
+	bool charged_night = false, generated_peak = false, gas_before_coal = false, coal_used = false;
+	Fix coal_cap = p_coal->GetCapacity();
+	/* The most the coal plant can give in an hour: its capacity, or less while it ramps up. */
+	const uint coal_ramp = GetGridPlantTypeInfo(GridPlantType::Coal).ramp;
+	Fix coal_max = coal_cap;
+	for (uint day = 0; day < 2; day++) {
+		for (uint hour = 0; hour < GRID_HOURS_PER_DAY; hour++) {
+			coal_max = std::min(coal_cap, std::max<Fix>(0, p_coal->output) + coal_cap * coal_ramp / 100);
+			GridRunHour(hour);
+			GridConsoleReport(fmt::format("GTD_PLANTTEST_HOUR day={} hour={} coal={} ocgt={} pumped={} pumped_soc={}", day, hour,
+				FixToInt(p_coal->output), FixToInt(p_gas->output), FixToInt(p_pumped->output), FixToInt(p_pumped->soc)));
+			if (day == 0) continue;
+			if (p_coal->output > 0) coal_used = true;
+			if (p_gas->output > 0 && p_coal->output < coal_max) gas_before_coal = true;
+			if (hour <= 5 && p_gas->output > 0) gas_before_coal = true; // low demand: never the gas turbine, not even for pumping
+			if (hour <= 5 && p_pumped->output < 0) charged_night = true;
+			if (hour >= 17 && hour <= 21 && p_pumped->output > 0) generated_peak = true;
+		}
+	}
+	if (!coal_used) return "coal plant never ran";
+	if (gas_before_coal) return "gas turbine ran while the cheaper coal plant had spare (ramp limited) capacity, or at night";
+	if (!charged_night) return "pumped hydro did not charge at night";
+	if (!generated_peak) return "pumped hydro did not generate at the evening peak";
+
+	/* Much more demand: the expensive gas turbine must join once coal is at full output. */
+	uint old_scale = _grid_test_demand_scale;
+	_grid_test_demand_scale = 20;
+	bool gas_needed = false;
+	for (uint hour = 8; hour < 14; hour++) {
+		coal_max = std::min(coal_cap, std::max<Fix>(0, p_coal->output) + coal_cap * coal_ramp / 100);
+		GridRunHour(hour);
+		GridConsoleReport(fmt::format("GTD_PLANTTEST_HIGH hour={} coal={} ocgt={}", hour, FixToInt(p_coal->output), FixToInt(p_gas->output)));
+		if (p_gas->output > 0 && p_coal->output == coal_cap) gas_needed = true;
+		if (p_gas->output > 0 && p_coal->output < coal_max) gas_before_coal = true;
+	}
+	_grid_test_demand_scale = old_scale;
+	if (gas_before_coal) return "gas turbine ran while coal had spare capacity (high demand)";
+	if (!gas_needed) return "gas turbine did not cover the extra demand";
+	GridConsoleReport(fmt::format("GTD_PLANTTEST_GRID town={} sub={} town_sub={} pumped={} coal={} ocgt={}", town->index.base(), sub.base(), town_sub.base(), tiles[0].base(), tiles[1].base(), tiles[2].base()));
+	return {};
+}
+
+/**
+ * Build a substation on the first possible tile around a centre (costs counted).
+ * @param centre Centre.
+ * @param from First ring.
+ * @param radius Last ring.
+ * @param spent Money spent, increased by the cost.
+ * @return The tile or INVALID_TILE.
+ */
+static TileIndex GridTestBuildSubstation(TileIndex centre, uint from, uint radius, Money &spent)
+{
+	for (uint r = from; r <= radius; r++) {
+		for (int dy = -static_cast<int>(r); dy <= static_cast<int>(r); dy++) {
+			for (int dx = -static_cast<int>(r); dx <= static_cast<int>(r); dx++) {
+				if (std::max(std::abs(dx), std::abs(dy)) != static_cast<int>(r)) continue;
+				TileIndex t = TileAddWrap(centre, dx, dy);
+				if (t == INVALID_TILE) continue;
+				CommandCost res = Command<Commands::BuildObject>::Do({DoCommandFlag::Execute, DoCommandFlag::Auto}, t, OBJECT_SUBSTATION, 0);
+				if (res.Failed()) continue;
+				spent += res.GetCost();
+				return t;
+			}
+		}
+	}
+	return INVALID_TILE;
+}
+
+/**
+ * A new company on a map without any power station industry starts its grid with its own money:
+ * maximum loan, a coal plant at the coal site closest to the largest town, substations and the
+ * line to the town. Everything must fit in the money available, and it is paid for.
+ * @return Empty string on success, else the failure reason.
+ */
+static std::string GridPlantStarterTest()
+{
+	Company *c = Company::Get(_local_company);
+	Command<Commands::IncreaseLoan>::Do(DoCommandFlag::Execute, LoanCommand::Max, 0);
+	Money budget = c->money;
+	const Town *town = nullptr;
+	for (const Town *t : Town::Iterate()) {
+		if (town == nullptr || t->cache.population > town->cache.population) town = t;
+	}
+	if (town == nullptr) return "no town";
+
+	TileIndex plant = GridTestFindSite(GridPlantType::Coal, town->xy, 40, {});
+	if (plant == INVALID_TILE) return "no coal site near the town";
+	CommandCost res = Command<Commands::BuildObject>::Do({DoCommandFlag::Execute, DoCommandFlag::Auto}, plant, OBJECT_COAL_PLANT, 0);
+	if (res.Failed()) return "coal plant refused";
+	Money spent = res.GetCost();
+	Money plant_cost = spent;
+	TileIndex sub = GridTestBuildSubstation(plant, 1, 3, spent);
+	if (sub == INVALID_TILE) return "no substation site at the plant";
+	if (DistanceMax(sub, town->xy) > GRID_TOWN_CONNECT_RADIUS) {
+		TileIndex town_sub = GridTestBuildSubstation(town->xy, 0, 8, spent);
+		if (town_sub == INVALID_TILE) return "no substation site in the town";
+		/* The line: pylons and spans built by the connection helper. */
+		size_t objects_before = Object::GetNumItems();
+		std::set<GridSpanID> spans_before;
+		for (const GridSpan *sp : GridSpan::Iterate()) spans_before.insert(sp->index);
+		std::string r = GridConsoleConnect(sub, town_sub);
+		if (!r.empty()) return "line: " + r;
+		spent += GridGetStructureBuildCost(OBJECT_PYLON) * static_cast<int64_t>(Object::GetNumItems() - objects_before);
+		for (const GridSpan *sp : GridSpan::Iterate()) {
+			if (!spans_before.contains(sp->index)) spent += GridGetLineBuildCost(sp->GetLength());
+		}
+	}
+	GridConsoleReport(fmt::format("GTD_PLANTTEST_STARTER year={} budget={} plant={} total={} town={}", TimerGameCalendar::year.base(), budget, plant_cost, spent, town->index.base()));
+	if (spent > budget) return "the starter grid costs more than the money with the maximum loan";
+	SubtractMoneyFromCompany(_local_company, CommandCost(ExpensesType::Construction, spent));
+	return {};
+}
+
+/**
+ * Build one plant of every technology near the first pumped hydro site and centre the view on it
+ * (for screenshots).
+ * @return Empty string on success, else the failure reason.
+ */
+static std::string GridPlantShowcase()
+{
+	TileIndex centre = GridTestFindSite(GridPlantType::PumpedHydro, INVALID_TILE, 0, {});
+	if (centre == INVALID_TILE) return "no pumped hydro site";
+	std::string built;
+	for (GridPlantType type : _test_types) {
+		TileIndex t = GridTestFindSite(type, centre, 10, {});
+		if (t == INVALID_TILE || Command<Commands::BuildObject>::Do({DoCommandFlag::Execute, DoCommandFlag::Auto}, t, GetGridPlantTypeInfo(type).object, 0).Failed()) continue;
+		built += fmt::format(" {}={}", GetGridPlantTypeInfo(type).console_name, t.base());
+	}
+	ScrollMainWindowToTile(centre, true);
+	GridConsoleReport(fmt::format("GTD_PLANTSHOWCASE centre={}{}", centre.base(), built));
+	return {};
+}
+
+/** @copydoc IConsoleCmdProc */
+static bool ConGridPlantTest(std::span<std::string_view> argv)
+{
+	if (argv.size() != 2) {
+		IConsolePrint(CC_HELP, "Test player-built power plants (headless tests). Usage: 'gtd_planttest <siting|year|dispatch|showcase|starter>'.");
+		return true;
+	}
+	if (!Company::IsValidID(_local_company)) return false;
+	Backup<CompanyID> cur_company(_current_company, _local_company);
+	std::string result;
+	if (argv[1] == "starter") {
+		/* Real money: no override. */
+		result = GridPlantStarterTest();
+		cur_company.Restore();
+		GridConsoleReport(fmt::format("GTD_PLANTTEST {} {}", argv[1], result.empty() ? "PASS" : "FAIL " + result));
+		return true;
+	}
+	Company::Get(_local_company)->money = INT64_MAX / 4;
+	if (argv[1] == "siting") {
+		result = GridPlantSitingTest();
+	} else if (argv[1] == "year") {
+		result = GridPlantYearTest();
+	} else if (argv[1] == "dispatch") {
+		result = GridPlantDispatchTest();
+	} else if (argv[1] == "showcase") {
+		result = GridPlantShowcase();
+	} else {
+		cur_company.Restore();
+		return false;
+	}
+	cur_company.Restore();
+	GridConsoleReport(fmt::format("GTD_PLANTTEST {} {}", argv[1], result.empty() ? "PASS" : "FAIL " + result));
+	return true;
+}
+
+/** @copydoc IConsoleCmdProc */
+static bool ConGridPlants(std::span<std::string_view> argv)
+{
+	if (argv.empty()) {
+		IConsolePrint(CC_HELP, "List the power plants of all companies. Usage: 'gtd_plants'.");
+		return true;
+	}
+	for (const GridPlant *p : GridPlant::Iterate()) {
+		GridConsoleReport(fmt::format("GTD_PLANTINFO {} type={} kind={} owner={} tile={} output={} soc={} cap={}", p->index.base(), GetGridPlantTypeInfo(p->type).console_name,
+			to_underlying(p->kind), p->owner.base(), p->tile.base(), FixToInt(p->output), FixToInt(p->soc), FixToInt(p->GetCapacity())));
+	}
+	return true;
+}
+
+/** @copydoc IConsoleCmdProc */
+static bool ConGridPlantWindows(std::span<std::string_view> argv)
+{
+	if (argv.size() < 2) {
+		IConsolePrint(CC_HELP, "Open plant windows (for screenshots). Usage: 'gtd_plantwindow picker' or 'gtd_plantwindow <coal|oil|ocgt|ccgt|hydro|nuclear|pumped|wind|solar|battery>' (structure window of the first such plant).");
+		return true;
+	}
+	if (argv[1] == "picker") {
+		Window *w = ShowGridToolbar();
+		if (w == nullptr) return false;
+		w->OnClick({}, WID_GRT_PLANT, 1);
+		return true;
+	}
+	GridPlantType type = GridPlantTypeFromName(argv[1]);
+	if (type == GridPlantType::End) return false;
+	for (const GridPlant *p : GridPlant::Iterate()) {
+		if (p->type != type) continue;
+		ShowGridStructureWindow(p->tile);
+		return true;
+	}
+	return false;
+}
+
+/** Register the console commands of the player-built plants. */
+void GridPlantRegisterConsoleCommands()
+{
+	IConsole::CmdRegister("gtd_buildplant", ConGridBuildPlant, ConHookGridNoNetwork);
+	IConsole::CmdRegister("gtd_planttest", ConGridPlantTest, ConHookGridNoNetwork);
+	IConsole::CmdRegister("gtd_plants", ConGridPlants);
+	IConsole::CmdRegister("gtd_plantwindow", ConGridPlantWindows);
+}

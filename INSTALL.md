@@ -8,7 +8,8 @@ Every package contains everything needed to play:
 
 - the game itself;
 - the OpenGFX 7.1 base graphics (GPLv2; its license and readme are in `docs/opengfx/`);
-- the scenarios "OpenGTD tutorial" and "OpenGTD weak region", which you open from the
+- the scenarios `opengtd_tutorial` (first grid), `opengtd_tutorial_stability`,
+  `opengtd_tutorial_economy` and `opengtd_weak_region`, which you open from the
   main menu with **Play Scenario**;
 - the documentation (`README.md`, `INSTALL.md`, `docs/opengtd/` (manual, project report and decisions)).
 
@@ -124,7 +125,10 @@ downloaded with `tools/fetch_opengfx.sh`), builds the game and runs CPack for th
 current platform. It prints the files it made, which are in `build-release/bundles/`:
 
 - **macOS:** `opengtd-<version>-macos-<arch>.dmg`. Libraries from MacPorts or Homebrew are
-  copied into the app bundle, and the bundle is signed ad-hoc. To sign with a
+  copied into the app bundle, and the bundle is signed ad-hoc. The bundled libraries
+  keep the minimum macOS version they were built for, so a DMG built against MacPorts
+  or Homebrew usually runs only on the macOS version of the build machine (and newer);
+  the release workflow builds them with vcpkg for macOS 10.15 and newer. To sign with a
   Developer ID, add `-DCPACK_BUNDLE_APPLE_CERT_APP="Developer ID Application: ..."`.
 - **Linux:** a `.deb` on Debian/Ubuntu, an `.rpm` on Fedora/RHEL, and a `.tar.xz` on other
   distributions. `rpmbuild` or `dpkg-dev` must be installed. For the portable archive

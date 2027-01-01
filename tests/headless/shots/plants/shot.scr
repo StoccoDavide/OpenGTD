@@ -1,0 +1,4 @@
+gtd_show closeall
+screenshot viewport no_con plants
+gtd_plantwindow nuclear
+schedule on-next-calendar-month scripts/shot2.scr

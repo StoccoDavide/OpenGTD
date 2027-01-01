@@ -4006,17 +4006,17 @@ STR_FINANCES_CAPITAL_EXPENSES_TITLE                             :{WHITE}Capital 
 ###length 13
 STR_FINANCES_SECTION_CONSTRUCTION                               :{GOLD}Construction
 STR_FINANCES_SECTION_NEW_VEHICLES                               :{GOLD}New Vehicles
-STR_FINANCES_SECTION_TRAIN_RUNNING_COSTS                        :{GOLD}Trains
-STR_FINANCES_SECTION_ROAD_VEHICLE_RUNNING_COSTS                 :{GOLD}Road Vehicles
-STR_FINANCES_SECTION_AIRCRAFT_RUNNING_COSTS                     :{GOLD}Aircraft
-STR_FINANCES_SECTION_SHIP_RUNNING_COSTS                         :{GOLD}Ships
+STR_FINANCES_SECTION_TRAIN_RUNNING_COSTS                        :{GOLD}Fuel
+STR_FINANCES_SECTION_ROAD_VEHICLE_RUNNING_COSTS                 :{GOLD}Blackout Penalties
+STR_FINANCES_SECTION_AIRCRAFT_RUNNING_COSTS                     :{GOLD}Carbon Price
+STR_FINANCES_SECTION_SHIP_RUNNING_COSTS                         :{GOLD}Regulator
 STR_FINANCES_SECTION_INFRASTRUCTURE                             :{GOLD}Infrastructure
-STR_FINANCES_SECTION_TRAIN_REVENUE                              :{GOLD}Trains
+STR_FINANCES_SECTION_TRAIN_REVENUE                              :{GOLD}Electricity Sales
 STR_FINANCES_SECTION_ROAD_VEHICLE_REVENUE                       :{GOLD}Road Vehicles
 STR_FINANCES_SECTION_AIRCRAFT_REVENUE                           :{GOLD}Aircraft
 STR_FINANCES_SECTION_SHIP_REVENUE                               :{GOLD}Ships
 STR_FINANCES_SECTION_LOAN_INTEREST                              :{GOLD}Loan Interest
-STR_FINANCES_SECTION_OTHER                                      :{GOLD}Power grid (net)
+STR_FINANCES_SECTION_OTHER                                      :{GOLD}Other
 
 STR_FINANCES_TOTAL_CAPTION                                      :{WHITE}Total
 STR_FINANCES_NEGATIVE_INCOME                                    :-{CURRENCY_LONG}
@@ -6100,7 +6100,7 @@ STR_GRID_TOOLBAR_BATTERY                                        :Battery
 STR_GRID_TOOLBAR_BATTERY_TOOLTIP                                :{BLACK}Build a battery storage
 STR_GRID_TOOLBAR_PLANNER                                        :Planner
 STR_GRID_TOOLBAR_PLANNER_TOOLTIP                                :{BLACK}Route planner: click two of your substations to compare a cheap, a balanced and an accepted route
-STR_GRID_TOOLBAR_OVERLAY_TOOLTIP                                :{BLACK}Change what the grid overlay shows: hidden, wires, line loading or stability
+STR_GRID_TOOLBAR_OVERLAY_TOOLTIP                                :{BLACK}Change what the grid overlay shows: hidden, wires, line loading, stability or phase angles
 STR_GRID_TOOLBAR_OVERLAY_OFF                                    :Hidden
 STR_GRID_TOOLBAR_OVERLAY_WIRES                                  :Wires
 STR_GRID_TOOLBAR_OVERLAY_LOADING                                :Loading
@@ -6195,6 +6195,42 @@ STR_GRID_PLANNER_BUILD_BALANCED                                 :Build balanced
 STR_GRID_PLANNER_BUILD_ACCEPTED                                 :Build accepted
 STR_GRID_PLANNER_BUILD_TOOLTIP                                  :{BLACK}Build this route: pylons and lines are placed automatically
 STR_NEWS_GRID_WEAK_REGION                                       :{BIG_FONT}{BLACK}A weak grid feeds {TOWN}!{}One long line and badly tuned governors make the region unstable. Retune the governors and strengthen the grid
+
+# ## OpenGTD probe and economics
+STR_GRID_TOOLBAR_PROBE                                          :Probe
+STR_GRID_TOOLBAR_PROBE_TOOLTIP                                  :{BLACK}Probe: click a substation, pylon, power plant or line to measure phase angles, line flows, heating and frequency there. While the probe is active, hovering a line shows its flow
+STR_GRID_TOOLBAR_OVERLAY_PHASE                                  :Phase angle
+STR_GRID_PROBE_CAPTION                                          :{WHITE}Grid probe at {NUM},{NUM}
+STR_GRID_PROBE_NO_DATA                                          :No measurements yet: the grid has not been simulated
+STR_GRID_PROBE_NOTHING                                          :Nothing electrical here. Click a substation, pylon, power plant or line
+STR_GRID_PROBE_DANGLING                                         :This line does not connect two buses yet, so it carries no power
+STR_GRID_PROBE_PLANT                                            :Power plant: output {NUM} MW of {NUM} MW capacity
+STR_GRID_PROBE_PLANT_UNCONNECTED                                :{RED}The plant is not connected: build a substation within {NUM} tiles
+STR_GRID_PROBE_BUS                                              :Bus at {NUM},{NUM}, in island {NUM} of {NUM} bus{P "" es}
+STR_GRID_PROBE_ANGLE                                            :Phase angle: {RAW_STRING}° (reference bus at {NUM},{NUM} is 0°)
+STR_GRID_PROBE_ANGLE_REFERENCE                                  :Phase angle: 0° - this is the reference (slack) bus of the island, its largest generator
+STR_GRID_PROBE_POWER                                            :Here: demand {NUM} MW, served {NUM} MW, generation {NUM} MW
+STR_GRID_PROBE_ISLAND                                           :Whole island: demand {NUM} MW, served {NUM} MW, generation {NUM} MW
+STR_GRID_PROBE_BLACKOUT                                         :{RED}The island is in a blackout: no demand is served
+STR_GRID_PROBE_SHORT                                            :{ORANGE}Generation is {NUM} MW short: load is shed to hold 50 Hz
+STR_GRID_PROBE_FREQ_OK                                          :Frequency: balanced at 50 Hz (steady state)
+STR_GRID_PROBE_FREQ_EVENT                                       :Last disturbance here: frequency deviation down to {NUM} mHz, angle swing {RAW_STRING}°, damping {NUM}%{STRING}
+STR_GRID_PROBE_UNSTABLE                                         :{RED} - lost stability
+STR_GRID_PROBE_LINES_HEADER                                     :Lines (angle difference = angle here minus angle at the far end):
+STR_GRID_PROBE_NO_LINES                                         :No lines connected
+STR_GRID_PROBE_LINE                                             :  to {NUM},{NUM} ({NUM} tiles): angle difference {RAW_STRING}°, {NUM} MW {STRING}, {NUM}% of {NUM} MW, heating {NUM}%{RAW_STRING}
+STR_GRID_PROBE_LINE_TRIPPED                                     :{RED}  to {NUM},{NUM} ({NUM} tiles): tripped, recloses in {NUM} hour{P "" s}
+STR_GRID_PROBE_LINE_PST                                         :, phase shifter {RAW_STRING}°
+STR_GRID_PROBE_DIR_OUT                                          :out
+STR_GRID_PROBE_DIR_IN                                           :in
+STR_GRID_PROBE_BRANCH                                           :Line between buses at {NUM},{NUM} and {NUM},{NUM}: {NUM} tiles ({DECIMAL} km)
+STR_GRID_PROBE_BRANCH_B                                         :Susceptance {NUM} MW per radian: flow = susceptance × (angle difference - phase shift)
+STR_GRID_PROBE_BRANCH_ENDS                                      :Angles: {NUM},{NUM} at {RAW_STRING}°, {NUM},{NUM} at {RAW_STRING}°
+STR_GRID_PROBE_EXPLAIN                                          :Power flows from the bus with the higher phase angle to the bus with the lower one. The flow on a line is about its susceptance times the angle difference, so a large angle difference means a heavily loaded, stressed line. Long lines have a lower susceptance and need a larger angle for the same flow. Heating follows the loading: at 100% the line runs at its limit and it trips when heating reaches 115%. Angles are measured from the island's reference bus (its largest generator), which is 0°.
+STR_GRID_PROBE_TOOLTIP_LINE                                     :{BLACK}{NUM} MW ({NUM}% of limit) from {NUM},{NUM} to {NUM},{NUM}{}Angle difference {RAW_STRING}°
+STR_GRID_PROBE_TOOLTIP_TRIPPED                                  :{BLACK}Line tripped: no flow
+STR_GRID_PROBE_OVERLAY_ANGLE                                    :{RAW_STRING}°
+STR_GRID_PROBE_OVERLAY_REFERENCE                                :0° ref
 
 # ## OpenGTD help and tutorials
 STR_HELP_WINDOW_OPENGTD_MANUAL                                  :{BLACK}OpenGTD manual
@@ -6319,3 +6355,98 @@ STR_GRID_OVERVIEW_MARKET                                        :Market price of
 STR_ERROR_GRID_CAN_T_BUILD_INTERCONNECTOR                       :{WHITE}Can't change the interconnector...
 STR_ERROR_GRID_INTERCONNECTOR_NEEDS_SUBSTATION                  :{WHITE}... interconnectors are built onto one of your substations
 STR_ERROR_GRID_INTERCONNECTOR_NOT_AT_EDGE                       :{WHITE}... the substation must be within {NUM} tiles of the map edge
+
+# ## OpenGTD player-built plants
+STR_LAI_OBJECT_DESCRIPTION_COAL_PLANT                           :Coal power station
+STR_LAI_OBJECT_DESCRIPTION_OIL_PLANT                            :Oil power station
+STR_LAI_OBJECT_DESCRIPTION_GAS_OCGT                             :Gas turbine power station
+STR_LAI_OBJECT_DESCRIPTION_GAS_CCGT                             :Combined cycle gas power station
+STR_LAI_OBJECT_DESCRIPTION_HYDRO_PLANT                          :Hydro power station
+STR_LAI_OBJECT_DESCRIPTION_NUCLEAR_PLANT                        :Nuclear power station
+STR_LAI_OBJECT_DESCRIPTION_PUMPED_HYDRO                         :Pumped hydro storage
+STR_GRID_PLANT_NAME_INDUSTRY                                    :Power station (industry)
+STR_GRID_PLANT_NAME_WIND                                        :Wind turbine
+STR_GRID_PLANT_NAME_SOLAR                                       :Solar farm
+STR_GRID_PLANT_NAME_BATTERY                                     :Battery storage
+STR_GRID_PLANT_NAME_COAL                                        :Coal power station
+STR_GRID_PLANT_NAME_OIL                                         :Oil power station
+STR_GRID_PLANT_NAME_GAS_OCGT                                    :Gas turbine (open cycle)
+STR_GRID_PLANT_NAME_GAS_CCGT                                    :Combined cycle gas
+STR_GRID_PLANT_NAME_HYDRO                                       :Hydro power station
+STR_GRID_PLANT_NAME_NUCLEAR                                     :Nuclear power station
+STR_GRID_PLANT_NAME_PUMPED_HYDRO                                :Pumped hydro storage
+STR_GRID_FUEL_NONE                                              :no fuel
+STR_GRID_FUEL_COAL                                              :coal
+STR_GRID_FUEL_OIL                                               :oil
+STR_GRID_FUEL_GAS                                               :gas
+STR_GRID_FUEL_URANIUM                                           :uranium
+STR_GRID_TOOLBAR_PLANT                                          :Plant
+STR_GRID_TOOLBAR_PLANT_TOOLTIP                                  :{BLACK}Build a power station: choose the technology (coal, oil, gas, hydro, nuclear, pumped hydro, wind, solar, battery). Each needs a suitable site and is available from its year
+STR_GRID_PLANT_PICKER_ITEM                                      :{STRING}: {NUM} MW, {CURRENCY_SHORT}, {STRING}, {NUM} kg CO2/MWh
+STR_GRID_PLANT_PICKER_ITEM_LOCKED                               :{STRING}: available from {NUM}
+STR_GRID_PLANT_SUMMARY                                          :{STRING}: {NUM} / {NUM} MW
+STR_GRID_PLANT_SUMMARY_STORAGE                                  :{STRING}: {NUM} / {NUM} MW, stored {NUM} / {NUM} MWh
+STR_GRID_PLANT_DETAIL_FUEL                                      :Fuel: {STRING}, efficiency {NUM}%, fuel cost {CURRENCY_LONG} per 100 MWh
+STR_GRID_PLANT_DETAIL_OPERATION                                 :Minimum stable output {NUM}%, ramp {NUM}% per hour, CO2 {NUM} kg/MWh
+STR_GRID_PLANT_DETAIL_GOVERNOR                                  :Governor gain {NUM} MW/Hz, delay {NUM}.{NUM} s
+STR_GRID_PLANT_DETAIL_MAINTENANCE                               :Maintenance {CURRENCY_LONG} per year
+STR_GRID_OVERVIEW_POWER_STATIONS                                :Power stations: {NUM} ({NUM} MW)
+STR_ERROR_GRID_PLANT_NOT_YET_AVAILABLE                          :{WHITE}... {STRING} is not available before {NUM}
+STR_ERROR_GRID_PLANT_NO_LONGER_AVAILABLE                        :{WHITE}... {STRING} is no longer built after {NUM}
+STR_ERROR_GRID_PLANT_NEEDS_COOLING_WATER                        :{WHITE}... needs cooling water (sea, lake, river or canal) within {NUM} tiles
+STR_ERROR_GRID_PLANT_NEEDS_RESERVOIR_WATER                      :{WHITE}... needs water (sea, lake, river or canal) within {NUM} tiles for the lower reservoir
+STR_ERROR_GRID_PLANT_NEEDS_RIVER                                :{WHITE}... needs a river within {NUM} tiles
+STR_ERROR_GRID_PLANT_NEEDS_HEIGHT                               :{WHITE}... needs a height difference of {NUM} levels within {NUM} tiles
+STR_ERROR_GRID_PLANT_TOWN_REFUSES                               :{WHITE}... the citizens of {TOWN} refuse this power station so close to their town
+
+# ## OpenGTD demand, carbon and regulator
+STR_GRID_LEDGER_CARBON                                          :Carbon price
+STR_GRID_LEDGER_REGULATOR                                       :Regulator fines and bonuses
+STR_INDUSTRY_VIEW_GRID_SUPPLY                                   :{BLACK}Electricity: supplied by {COMPANY}, demand {NUM}.{NUM} MW
+STR_INDUSTRY_VIEW_GRID_SERVED                                   :{BLACK}Power served last month: {NUM}.{NUM}%
+STR_INDUSTRY_VIEW_GRID_NO_SUPPLY                                :{BLACK}Electricity: not connected (needs a substation within {NUM} tiles, demand {NUM}.{NUM} MW)
+STR_INDUSTRY_VIEW_GRID_FACTOR                                   :{BLACK}Production from power supply: {NUM}% of normal, {STRING}
+STR_INDUSTRY_VIEW_GRID_TREND_UP                                 :{GREEN}rising 2.5% per month (at least 98% served, up to 200%)
+STR_INDUSTRY_VIEW_GRID_TREND_STEADY                             :{YELLOW}steady (80-98% served)
+STR_INDUSTRY_VIEW_GRID_TREND_DOWN                               :{RED}falling 2% per month (less than 80% served, down to 50%)
+STR_INDUSTRY_VIEW_GRID_TREND_UNCONNECTED                        :{RED}falling 0.5% per month without power (down to 50%)
+STR_GRID_OVERVIEW_DEMAND_ERA                                    :Demand per inhabitant in {NUM}: peak {NUM}% of 1950 at {NUM}:00, daily average {NUM}% of 1950
+STR_GRID_OVERVIEW_CARBON                                        :CO2: {NUM} t this month, {NUM} t last month ({NUM} kg/MWh over 12 months)
+STR_GRID_OVERVIEW_CARBON_PRICE                                  :Carbon price: {CURRENCY_LONG} per 100 t CO2, paid this month {CURRENCY_LONG}
+STR_GRID_OVERVIEW_CARBON_PRICE_NONE                             :Carbon price: none yet (carbon pricing starts in {NUM})
+STR_GRID_OVERVIEW_CARBON_TARGET                                 :CO2 target: below {NUM} kg/MWh over the 12 months before January {NUM}
+STR_GRID_OVERVIEW_CARBON_TARGET_NONE                            :CO2 target: none yet (the next target is announced in {NUM})
+STR_GRID_OVERVIEW_REGULATOR_STANDARD                            :Regulator standard: at most {NUM} blackout minutes per customer and {NUM} frequency events per month
+STR_GRID_OVERVIEW_REGULATOR_LAST                                :Regulator last month: {NUM} blackout minutes per customer, {NUM} frequency events: {STRING} {CURRENCY_LONG}
+STR_GRID_OVERVIEW_REGULATOR_FINED                               :{RED}fined
+STR_GRID_OVERVIEW_REGULATOR_REWARDED                            :{GREEN}bonus
+STR_GRID_OVERVIEW_REGULATOR_NEUTRAL                             :no fine or bonus
+STR_GRID_OVERVIEW_SCORES                                        :Scores: company value {CURRENCY_LONG}, reliability (12 months) {NUM}.{NUM}%, supplied population {NUM} ({NUM} in 12 months)
+STR_GRID_CARBON_GOAL                                            :Cut the CO2 intensity of your generation below {NUM} kg/MWh by January {NUM}
+STR_GRID_CARBON_GOAL_PROGRESS                                   :{NUM} kg/MWh
+STR_GRID_CARBON_GOAL_NO_GENERATION                              :no generation yet
+STR_GRID_CARBON_GOAL_MET                                        :Met ({NUM} kg/MWh)
+STR_GRID_CARBON_GOAL_MISSED                                     :Missed ({NUM} kg/MWh)
+STR_NEWS_GRID_CARBON_PRICE_START                                :{BIG_FONT}{BLACK}Carbon pricing starts!{}Power producers now pay {CURRENCY_LONG} for every 100 tonnes of CO2 they emit
+STR_NEWS_GRID_CARBON_TARGET                                     :{BIG_FONT}{BLACK}New climate target!{}The CO2 intensity of electricity must fall below {NUM} kg/MWh by {NUM}
+STR_NEWS_GRID_CARBON_TARGET_MET                                 :{BIG_FONT}{BLACK}{COMPANY} meets the CO2 target of {NUM} kg/MWh ({NUM} kg/MWh)
+STR_NEWS_GRID_CARBON_TARGET_MISSED                              :{BIG_FONT}{BLACK}{COMPANY} misses the CO2 target of {NUM} kg/MWh ({NUM} kg/MWh)
+STR_NEWS_GRID_REGULATOR_STANDARD                                :{BIG_FONT}{BLACK}Reliability regulator sets new standards:{}at most {NUM} blackout minutes per customer and {NUM} frequency events per month
+STR_NEWS_GRID_REGULATOR_FINE                                    :{BIG_FONT}{BLACK}Regulator fines {COMPANY} {CURRENCY_LONG}{}{NUM} blackout minutes per customer (standard {NUM}), {NUM} frequency events (allowed {NUM})
+STR_NEWS_GRID_REGULATOR_BONUS                                   :{BIG_FONT}{BLACK}Regulator rewards {COMPANY} with {CURRENCY_LONG}{}{NUM} blackout minutes per customer (standard {NUM}), {NUM} frequency events (allowed {NUM})
+STR_GRID_LEAGUE_VALUE_TITLE                                     :Power companies: company value
+STR_GRID_LEAGUE_VALUE_HEADER                                    :Value of each power company (updated monthly)
+STR_GRID_LEAGUE_RELIABILITY_TITLE                               :Power companies: reliability
+STR_GRID_LEAGUE_RELIABILITY_HEADER                              :Share of the demand served over the last 12 months
+STR_GRID_LEAGUE_RELIABILITY_SCORE                               :{NUM}.{NUM}%
+STR_GRID_LEAGUE_GROWTH_TITLE                                    :Power companies: town growth
+STR_GRID_LEAGUE_GROWTH_HEADER                                   :Growth of the population supplied over the last 12 months
+STR_GRID_LEAGUE_GROWTH_SCORE                                    :{NUM} ({NUM} inhabitants)
+STR_GRID_STATS_PAGE_CARBON                                      :CO2 emissions
+STR_GRID_STATS_SERIES_CO2                                       :CO2
+STR_GRID_STATS_SERIES_CO2_TARGET                                :CO2 at target intensity
+STR_GRID_STATS_Y_TONNES                                         :{COMMA} t
+STR_GRID_STATS_PAGE_REGULATOR                                   :Blackout minutes per customer
+STR_GRID_STATS_SERIES_SAIDI                                     :Blackout minutes
+STR_GRID_STATS_SERIES_SAIDI_TARGET                              :Regulator standard
+STR_GRID_STATS_Y_MINUTES                                        :{COMMA} min
