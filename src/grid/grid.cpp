@@ -24,6 +24,8 @@
 #include "grid.h"
 #include "grid_base.h"
 #include "grid_sim.h"
+#include "grid_line_types.h"
+#include "grid_interconnector.h"
 
 #include "../safeguards.h"
 
@@ -80,11 +82,12 @@ Money GridGetStructureClearCost(ObjectType type)
 /**
  * Build cost of a line span.
  * @param length Length in tiles.
+ * @param type Line type.
  * @return Cost.
  */
-Money GridGetLineBuildCost(uint length)
+Money GridGetLineBuildCost(uint length, GridLineType type)
 {
-	return GetPrice(Price::BuildObject, 25, nullptr) * length;
+	return GridGetLineTypeBuildCost(type, length);
 }
 
 /**
@@ -184,6 +187,7 @@ void GridOnStructureBuilt(TileIndex tile, ObjectType type, Owner owner)
 void GridOnStructureRemoved(TileIndex tile, [[maybe_unused]] ObjectType type)
 {
 	for (GridSpan *s : GetGridSpansAt(tile)) delete s;
+	GridInterconnectorsOnStructureRemoved(tile);
 	for (GridPlant *p : GridPlant::Iterate()) {
 		if (p->kind != GridPlantKind::Thermal && p->tile == tile) delete p;
 	}
@@ -208,6 +212,7 @@ void GridChangeOwner(Owner old_owner, Owner new_owner)
 		}
 	}
 	if (new_owner == INVALID_OWNER) _grid_companies.erase(old_owner);
+	GridInterconnectorsChangeOwner(old_owner, new_owner);
 	for (GridPlant *p : GridPlant::Iterate()) {
 		if (p->owner != old_owner) continue;
 		/* Renewable plants are removed together with their objects; thermal plants become unowned. */
@@ -216,14 +221,6 @@ void GridChangeOwner(Owner old_owner, Owner new_owner)
 	GridMarkTopologyDirty();
 }
 
-/**
- * Thermal rating of a span.
- * @return Rating in MW.
- */
-static Fix GridSpanRating()
-{
-	return FixFromInt(200) / _grid_test_rating_divisor;
-}
 
 /**
  * Loading of a span in percent of its rating.
@@ -232,7 +229,7 @@ static Fix GridSpanRating()
  */
 int GridGetSpanLoadingPercent(const GridSpan *s)
 {
-	return static_cast<int>(FixToInt(FixDiv(FixAbs(s->flow), GridSpanRating()) * 100));
+	return static_cast<int>(FixToInt(FixDiv(FixAbs(s->flow), GridLineTypeRating(s->line_type)) * 100));
 }
 
 /**
@@ -263,6 +260,14 @@ void GridBuildOverviewLines(CompanyID company, std::vector<std::string> &lines)
 	if (_grid_last_event.tile != INVALID_TILE) {
 		lines.push_back(GetString(STR_GRID_OVERVIEW_LAST_EVENT, FixToInt(_grid_last_event.nadir * 1000), FixToInt(_grid_last_event.zenith * 1000),
 			FixToInt(_grid_last_event.damping * 100), _grid_last_event.unstable ? GetString(STR_GRID_STRUCTURE_STABILITY_UNSTABLE) : std::string{}));
+	}
+	bool has_interconnector = false;
+	for (const auto &[tile, ic] : _grid_interconnectors) {
+		if (ic.owner == company) has_interconnector = true;
+	}
+	if (has_interconnector) {
+		uint hour = _grid_state.last_hour < GRID_HOURS_PER_DAY ? _grid_state.last_hour : 0;
+		lines.push_back(GetString(STR_GRID_OVERVIEW_MARKET, static_cast<Money>(FixToInt(GridMarketPrice(hour) * 100)), static_cast<Money>(FixToInt(GridThermalMarginalCost() * 100))));
 	}
 	if (Company::IsValidID(company)) GridBuildEconomyLines(company, lines);
 }
@@ -313,6 +318,7 @@ uint64_t GridStateHash()
 		HashMix(h, static_cast<uint64_t>(s->phase_shift));
 		HashMix(h, static_cast<uint64_t>(s->temperature));
 		HashMix(h, static_cast<uint64_t>(s->flow));
+		HashMix(h, to_underlying(s->line_type));
 	}
 	for (const GridPlant *p : GridPlant::Iterate()) {
 		HashMix(h, p->index.base());
@@ -375,6 +381,11 @@ uint64_t GridStateHash()
 		if (!IsGridObjectType(o->type)) continue;
 		HashMix(h, o->location.tile.base());
 		HashMix(h, o->type);
+	}
+	for (const auto &[tile, ic] : _grid_interconnectors) {
+		HashMix(h, tile.base());
+		HashMix(h, ic.owner.base());
+		HashMix(h, ic.level);
 	}
 	return h;
 }

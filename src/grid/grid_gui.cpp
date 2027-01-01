@@ -42,6 +42,10 @@
 #include "../newgrf_object.h"
 #include "../help_gui.h"
 #include "../graph_gui.h"
+#include "../dropdown_type.h"
+#include "../dropdown_func.h"
+#include "grid_line_types.h"
+#include "grid_interconnector.h"
 
 #include "../table/strings.h"
 #include "../table/sprites.h"
@@ -55,6 +59,8 @@ GridOverlayMode _grid_overlay_mode = GridOverlayMode::Wires;
 static TileIndex _grid_line_start = INVALID_TILE;
 /** Whether the line tool is active (client side only). */
 static bool _grid_line_tool_active = false;
+/** Line type built by the line tool and the route planner, and the target of the upgrade tool (client side only). */
+static GridLineType _grid_line_type = GridLineType::Standard;
 
 static constexpr int GRID_WIRE_HEIGHT = 52; ///< Height above ground at which wires hang from a pylon, in world pixels.
 static constexpr int GRID_SUBSTATION_WIRE_HEIGHT = 14; ///< Height above ground at which wires attach to a substation.
@@ -89,13 +95,16 @@ static int GridScreenLen(const Viewport &vp, int len)
 }
 
 /**
- * Height at which wires attach to a structure.
+ * Height at which wires of a line type attach to a structure.
  * @param tile Structure tile.
- * @return Height in world pixels.
+ * @param type Line type.
+ * @return Height in world pixels (0 for underground cables).
  */
-static int GridWireHeight(TileIndex tile)
+static int GridWireHeight(TileIndex tile, GridLineType type = GridLineType::Standard)
 {
-	return GetGridStructureType(tile) == OBJECT_SUBSTATION ? GRID_SUBSTATION_WIRE_HEIGHT : GRID_WIRE_HEIGHT;
+	const GridLineTypeSpec &spec = GetGridLineTypeSpec(type);
+	if (spec.wire_height == 0) return 0;
+	return GetGridStructureType(tile) == OBJECT_SUBSTATION ? GRID_SUBSTATION_WIRE_HEIGHT : spec.wire_height;
 }
 
 /**
@@ -121,7 +130,10 @@ static bool GridIsVisible(Point a, Point b, const DrawPixelInfo *dpi, int margin
 static PixelColour GridSpanColour(const GridSpan *s)
 {
 	if (!s->IsInService()) return GetColourGradient(Colours::Red, Shade::Normal);
-	if (_grid_overlay_mode != GridOverlayMode::Loading) return PC_BLACK;
+	if (_grid_overlay_mode != GridOverlayMode::Loading) {
+		if (s->line_type == GridLineType::Standard) return PC_BLACK;
+		return GetColourGradient(GetGridLineTypeSpec(s->line_type).colour, Shade::Dark);
+	}
 
 	int percent = GridGetSpanLoadingPercent(s);
 	if (percent < 50) return GetColourGradient(Colours::Green, Shade::Light);
@@ -319,11 +331,12 @@ static const IntervalTimer<TimerGameTick> _grid_turbine_animation({TimerGameTick
 /**
  * World coordinates where the wires of a span attach to a structure.
  * @param tile Structure tile.
+ * @param type Line type of the span.
  * @return World coordinates.
  */
-static Coord3D<int32_t> GridWireAttachPoint(TileIndex tile)
+static Coord3D<int32_t> GridWireAttachPoint(TileIndex tile, GridLineType type)
 {
-	return { static_cast<int32_t>(TileX(tile) * TILE_SIZE + TILE_SIZE / 2), static_cast<int32_t>(TileY(tile) * TILE_SIZE + TILE_SIZE / 2), GetTileMaxPixelZ(tile) + GridWireHeight(tile) };
+	return { static_cast<int32_t>(TileX(tile) * TILE_SIZE + TILE_SIZE / 2), static_cast<int32_t>(TileY(tile) * TILE_SIZE + TILE_SIZE / 2), GetTileMaxPixelZ(tile) + std::max(1, GridWireHeight(tile, type)) };
 }
 
 static constexpr int GRID_WIRE_SUBPIXELS = 16; ///< Wire piece ends are stored in 1/16 world pixels, so that the wire has no steps when zoomed in.
@@ -342,15 +355,24 @@ static Point GridWirePoint(const Coord3D<int32_t> &p, ZoomLevel zoom)
 
 /**
  * Draw procedure of a piece of wire.
- * @param ps The piece: ends a and b (in 1/#GRID_WIRE_SUBPIXELS world pixels), colour in bits 0-7 and dash length in bits 8-15 of param.
+ * @param ps The piece: ends a and b (in 1/#GRID_WIRE_SUBPIXELS world pixels); param holds the colour in bits 0-7,
+ *           the dash length in bits 8-15, the wire thickness in bits 16-19 and the number of circuits in bits 20-23.
  * @param zoom Zoom level.
  */
 static void DrawGridWirePiece(const ViewportProceduralSprite &ps, ZoomLevel zoom)
 {
 	Point a = GridWirePoint(ps.a, zoom);
 	Point b = GridWirePoint(ps.b, zoom);
-	int width = std::max(1, UnScaleByZoom(ZOOM_BASE / 2, zoom));
-	GfxDrawLine(a.x, a.y, b.x, b.y, PixelColour{static_cast<uint8_t>(GB(ps.param, 0, 8))}, width, GB(ps.param, 8, 8));
+	uint thickness = std::max<uint>(1, GB(ps.param, 16, 4));
+	uint circuits = std::max<uint>(1, GB(ps.param, 20, 4));
+	int width = std::max(1, UnScaleByZoom(static_cast<int>(ZOOM_BASE * thickness) / 2, zoom));
+	PixelColour colour{static_cast<uint8_t>(GB(ps.param, 0, 8))};
+	/* A double circuit hangs on both arms of the pylon: two wires a few world pixels apart. */
+	int spread = UnScaleByZoom(static_cast<int>(ZOOM_BASE) * 3, zoom);
+	for (uint c = 0; c < circuits; c++) {
+		int dy = circuits == 1 ? 0 : (static_cast<int>(c) * 2 - 1) * spread / 2;
+		GfxDrawLine(a.x, a.y + dy, b.x, b.y + dy, colour, width, GB(ps.param, 8, 8));
+	}
 }
 
 /**
@@ -364,11 +386,35 @@ void ViewportAddGridWires(const DrawPixelInfo *dpi)
 	if (_grid_overlay_mode == GridOverlayMode::Off) return;
 
 	const int margin = static_cast<int>(ZOOM_BASE) * 4;
+	struct WireRun {
+		TileIndex tile_a; ///< First end.
+		TileIndex tile_b; ///< Second end.
+		GridLineType type; ///< Drawn like this line type.
+		PixelColour colour; ///< Colour.
+		uint dash; ///< Dash length, 0 for solid.
+		uint circuits; ///< Number of drawn circuits.
+		uint length; ///< Length in tiles.
+	};
+	std::vector<WireRun> runs;
 	for (const GridSpan *s : GridSpan::Iterate()) {
-		Coord3D<int32_t> a = GridWireAttachPoint(s->tile_a);
-		Coord3D<int32_t> b = GridWireAttachPoint(s->tile_b);
-		/* Sag in the middle of the span, in world pixels. */
-		int sag = 3 + static_cast<int>(s->GetLength());
+		const GridLineTypeSpec &spec = GetGridLineTypeSpec(s->line_type);
+		uint dash = !s->IsInService() ? 3 : (spec.wire_height == 0 ? 2 : 0);
+		runs.push_back({ s->tile_a, s->tile_b, s->line_type, GridSpanColour(s), dash, spec.circuits, s->GetLength() });
+	}
+	/* Interconnectors: a heavy tie line from the substation to the map edge, one circuit per level. */
+	for (const auto &[tile, ic] : _grid_interconnectors) {
+		TileIndex edge = GridInterconnectorEdgeTile(tile);
+		if (edge == tile) continue;
+		runs.push_back({ tile, edge, GridLineType::Heavy, GetColourGradient(Colours::Purple, Shade::Dark), 0, ic.level, std::max(1u, DistanceMax(tile, edge)) });
+	}
+
+	for (const WireRun &s : runs) {
+		const GridLineTypeSpec &spec = GetGridLineTypeSpec(s.type);
+		bool underground = spec.wire_height == 0;
+		Coord3D<int32_t> a = GridWireAttachPoint(s.tile_a, s.type);
+		Coord3D<int32_t> b = GridWireAttachPoint(s.tile_b, s.type);
+		/* Sag in the middle of the span, in world pixels; cables follow the ground as a dashed trace. */
+		int sag = underground ? 0 : 3 + static_cast<int>(s.length);
 
 		/* Skip spans outside the drawing area. */
 		Point pa = RemapCoords(a.x, a.y, a.z);
@@ -400,8 +446,7 @@ void ViewportAddGridWires(const DrawPixelInfo *dpi)
 				static_cast<int32_t>(std::lround((a.z + (b.z - a.z) * t - 4 * sag * t * (1 - t)) * GRID_WIRE_SUBPIXELS))};
 		};
 
-		PixelColour colour = GridSpanColour(s);
-		uint32_t param = colour.p | (s->IsInService() ? 0 : 3) << 8;
+		uint32_t param = s.colour.p | s.dash << 8 | spec.wire_width << 16 | s.circuits << 20;
 		for (size_t i = 0; i + 1 < cuts.size(); i++) {
 			if (cuts[i + 1] - cuts[i] < 1e-6) continue;
 			Coord3D<int32_t> p = point(cuts[i]);
@@ -463,9 +508,10 @@ void DrawGridViewportOverlay(const Viewport &vp, const DrawPixelInfo *dpi)
 	if (_grid_line_tool_active && _grid_line_start != INVALID_TILE && IsGridLineEndpoint(_grid_line_start) && _thd.pos.x >= 0 && _thd.pos.y >= 0) {
 		TileIndex cursor = TileVirtXY(_thd.pos.x, _thd.pos.y);
 		if (IsValidTile(cursor)) {
-			Point a = GridProject(vp, _grid_line_start, GridWireHeight(_grid_line_start));
-			Point b = GridProject(vp, cursor, GRID_WIRE_HEIGHT);
-			bool ok = GetGridSpanDistance(_grid_line_start, cursor) <= GRID_MAX_SPAN_LENGTH;
+			const GridLineTypeSpec &spec = GetGridLineTypeSpec(_grid_line_type);
+			Point a = GridProject(vp, _grid_line_start, GridWireHeight(_grid_line_start, _grid_line_type));
+			Point b = GridProject(vp, cursor, spec.wire_height);
+			bool ok = GetGridSpanDistance(_grid_line_start, cursor) <= spec.max_span;
 			GfxDrawLine(a.x, a.y, b.x, b.y, GetColourGradient(ok ? Colours::White : Colours::Red, Shade::Lighter), width, 2);
 		}
 	}
@@ -481,7 +527,7 @@ void CcGridBuildPylonForLine(Commands, const CommandCost &result, TileIndex tile
 	if (result.Failed()) return;
 	if (_settings_client.sound.confirm) SndPlayTileFx(SND_1F_CONSTRUCTION_OTHER, tile);
 	if (_grid_line_start != INVALID_TILE && _grid_line_start != tile) {
-		Command<Commands::BuildPowerLine>::Post(STR_ERROR_GRID_CAN_T_BUILD_LINE, CcGridBuildLine, _grid_line_start, tile);
+		Command<Commands::BuildPowerLine>::Post(STR_ERROR_GRID_CAN_T_BUILD_LINE, CcGridBuildLine, _grid_line_start, tile, _grid_line_type);
 	} else {
 		_grid_line_start = tile;
 	}
@@ -492,7 +538,7 @@ void CcGridBuildPylonForLine(Commands, const CommandCost &result, TileIndex tile
  * @param result Result of the build.
  * @param tile_b The new end of the polyline.
  */
-void CcGridBuildLine(Commands, const CommandCost &result, TileIndex, TileIndex tile_b)
+void CcGridBuildLine(Commands, const CommandCost &result, TileIndex, TileIndex tile_b, GridLineType)
 {
 	if (result.Failed()) return;
 	if (_settings_client.sound.confirm) SndPlayTileFx(SND_1F_CONSTRUCTION_OTHER, tile_b);
@@ -528,8 +574,19 @@ struct GridToolbarWindow : Window {
 				this->last_user_action = widget;
 				break;
 
+			case WID_GRT_LINE_TYPE: {
+				DropDownList list;
+				for (GridLineType t = GridLineType::Light; t < GridLineType::End; t = static_cast<GridLineType>(to_underlying(t) + 1)) {
+					const GridLineTypeSpec &spec = GetGridLineTypeSpec(t);
+					list.push_back(MakeDropDownListStringItem(GetString(STR_GRID_LINE_TYPE_ITEM, spec.name, spec.rating, GridGetLineTypeBuildCost(t, 1), spec.max_span), to_underlying(t)));
+				}
+				ShowDropDownList(this, std::move(list), to_underlying(_grid_line_type), widget);
+				break;
+			}
+
 			case WID_GRT_LINE:
 			case WID_GRT_REMOVE_LINE:
+			case WID_GRT_UPGRADE_LINE:
 				if (HandlePlacePushButton(this, widget, SPR_CURSOR_TRANSMITTER, HT_RECT)) {
 					_grid_line_tool_active = true;
 					_grid_line_start = INVALID_TILE;
@@ -539,6 +596,11 @@ struct GridToolbarWindow : Window {
 
 			case WID_GRT_DEMOLISH:
 				HandlePlacePushButton(this, widget, ANIMCURSOR_DEMOLISH, HT_RECT | HT_DIAGONAL);
+				this->last_user_action = widget;
+				break;
+
+			case WID_GRT_INTERCONNECTOR:
+				HandlePlacePushButton(this, widget, SPR_CURSOR_TRANSMITTER, HT_RECT);
 				this->last_user_action = widget;
 				break;
 
@@ -575,7 +637,18 @@ struct GridToolbarWindow : Window {
 	std::string GetWidgetString(WidgetID widget, StringID stringid) const override
 	{
 		if (widget == WID_GRT_OVERLAY) return GetString(STR_GRID_TOOLBAR_OVERLAY_OFF + to_underlying(_grid_overlay_mode));
+		if (widget == WID_GRT_LINE_TYPE) return GetString(GetGridLineTypeSpec(_grid_line_type).name);
 		return this->Window::GetWidgetString(widget, stringid);
+	}
+
+	void OnDropdownSelect(WidgetID widget, int index, int) override
+	{
+		if (widget != WID_GRT_LINE_TYPE) return;
+		GridLineType type = static_cast<GridLineType>(index);
+		if (!IsValidGridLineType(type)) return;
+		_grid_line_type = type;
+		this->SetWidgetDirty(WID_GRT_LINE_TYPE);
+		MarkWholeScreenDirty();
 	}
 
 	void OnPlaceObject([[maybe_unused]] Point pt, TileIndex tile) override
@@ -602,12 +675,13 @@ struct GridToolbarWindow : Window {
 					if (_grid_line_start == INVALID_TILE || !IsGridLineEndpoint(_grid_line_start)) {
 						_grid_line_start = tile;
 					} else if (_grid_line_start != tile) {
-						Command<Commands::BuildPowerLine>::Post(STR_ERROR_GRID_CAN_T_BUILD_LINE, CcGridBuildLine, _grid_line_start, tile);
+						Command<Commands::BuildPowerLine>::Post(STR_ERROR_GRID_CAN_T_BUILD_LINE, CcGridBuildLine, _grid_line_start, tile, _grid_line_type);
 					}
 				} else {
 					/* Empty land: build a pylon and connect it to the previous structure. */
-					if (_grid_line_start != INVALID_TILE && GetGridSpanDistance(_grid_line_start, tile) > GRID_MAX_SPAN_LENGTH) {
-						ShowErrorMessage(GetEncodedString(STR_ERROR_GRID_CAN_T_BUILD_LINE), GetEncodedString(STR_ERROR_GRID_LINE_TOO_LONG), WarningLevel::Info);
+					uint max_span = GetGridLineTypeSpec(_grid_line_type).max_span;
+					if (_grid_line_start != INVALID_TILE && GetGridSpanDistance(_grid_line_start, tile) > max_span) {
+						ShowErrorMessage(GetEncodedString(STR_ERROR_GRID_CAN_T_BUILD_LINE), GetEncodedString(STR_ERROR_GRID_LINE_TYPE_SPAN_TOO_LONG, max_span), WarningLevel::Info);
 						break;
 					}
 					Command<Commands::BuildObject>::Post(STR_ERROR_GRID_CAN_T_BUILD_HERE, CcGridBuildPylonForLine, tile, OBJECT_PYLON, 0);
@@ -626,9 +700,31 @@ struct GridToolbarWindow : Window {
 				MarkWholeScreenDirty();
 				break;
 
+			case WID_GRT_UPGRADE_LINE:
+				/* Click both ends of a span: it is rebuilt as the selected line type. */
+				if (!IsGridLineEndpoint(tile)) break;
+				if (_grid_line_start == INVALID_TILE || !IsGridLineEndpoint(_grid_line_start)) {
+					_grid_line_start = tile;
+				} else {
+					Command<Commands::UpgradePowerLine>::Post(STR_ERROR_GRID_CAN_T_UPGRADE_LINE, CcPlaySound_CONSTRUCTION_OTHER, _grid_line_start, tile, _grid_line_type);
+					_grid_line_start = INVALID_TILE;
+				}
+				MarkWholeScreenDirty();
+				break;
+
 			case WID_GRT_DEMOLISH:
 				PlaceProc_DemolishArea(tile);
 				break;
+
+			case WID_GRT_INTERCONNECTOR: {
+				/* Each click raises the level by one; Ctrl+click lowers it (level 0 removes the interconnector). */
+				auto it = _grid_interconnectors.find(tile);
+				int level = it == _grid_interconnectors.end() ? 0 : it->second.level;
+				level = _ctrl_pressed ? level - 1 : level + 1;
+				if (level < 0 || level > GRID_INTERCONNECTOR_MAX_LEVEL) break;
+				Command<Commands::SetInterconnector>::Post(STR_ERROR_GRID_CAN_T_BUILD_INTERCONNECTOR, CcPlaySound_CONSTRUCTION_OTHER, tile, static_cast<uint8_t>(level));
+				break;
+			}
 
 			case WID_GRT_PLANNER:
 				if (GetGridStructureType(tile) != OBJECT_SUBSTATION) {
@@ -699,6 +795,8 @@ struct GridToolbarWindow : Window {
 		Hotkey('6', "solar", WID_GRT_SOLAR),
 		Hotkey('7', "battery", WID_GRT_BATTERY),
 		Hotkey('8', "planner", WID_GRT_PLANNER),
+		Hotkey('9', "upgradeline", WID_GRT_UPGRADE_LINE),
+		Hotkey('0', "interconnector", WID_GRT_INTERCONNECTOR),
 		Hotkey('D', "demolish", WID_GRT_DEMOLISH),
 		Hotkey('O', "overlay", WID_GRT_OVERLAY),
 		Hotkey('G' | WKC_GLOBAL_HOTKEY | WKC_SHIFT, "overview", WID_GRT_OVERVIEW),
@@ -716,10 +814,13 @@ static constexpr std::initializer_list<NWidgetPart> _nested_grid_toolbar_widgets
 		NWidget(WWT_TEXTBTN, Colours::DarkGreen, WID_GRT_SUBSTATION), SetFill(0, 1), SetStringTip(STR_GRID_TOOLBAR_SUBSTATION, STR_GRID_TOOLBAR_SUBSTATION_TOOLTIP),
 		NWidget(WWT_TEXTBTN, Colours::DarkGreen, WID_GRT_LINE), SetFill(0, 1), SetStringTip(STR_GRID_TOOLBAR_LINE, STR_GRID_TOOLBAR_LINE_TOOLTIP),
 		NWidget(WWT_TEXTBTN, Colours::DarkGreen, WID_GRT_REMOVE_LINE), SetFill(0, 1), SetStringTip(STR_GRID_TOOLBAR_REMOVE_LINE, STR_GRID_TOOLBAR_REMOVE_LINE_TOOLTIP),
+		NWidget(WWT_DROPDOWN, Colours::DarkGreen, WID_GRT_LINE_TYPE), SetFill(0, 1), SetToolTip(STR_GRID_TOOLBAR_LINE_TYPE_TOOLTIP),
+		NWidget(WWT_TEXTBTN, Colours::DarkGreen, WID_GRT_UPGRADE_LINE), SetFill(0, 1), SetStringTip(STR_GRID_TOOLBAR_UPGRADE_LINE, STR_GRID_TOOLBAR_UPGRADE_LINE_TOOLTIP),
 		NWidget(WWT_TEXTBTN, Colours::DarkGreen, WID_GRT_WIND), SetFill(0, 1), SetStringTip(STR_GRID_TOOLBAR_WIND, STR_GRID_TOOLBAR_WIND_TOOLTIP),
 		NWidget(WWT_TEXTBTN, Colours::DarkGreen, WID_GRT_SOLAR), SetFill(0, 1), SetStringTip(STR_GRID_TOOLBAR_SOLAR, STR_GRID_TOOLBAR_SOLAR_TOOLTIP),
 		NWidget(WWT_TEXTBTN, Colours::DarkGreen, WID_GRT_BATTERY), SetFill(0, 1), SetStringTip(STR_GRID_TOOLBAR_BATTERY, STR_GRID_TOOLBAR_BATTERY_TOOLTIP),
 		NWidget(WWT_TEXTBTN, Colours::DarkGreen, WID_GRT_PLANNER), SetFill(0, 1), SetStringTip(STR_GRID_TOOLBAR_PLANNER, STR_GRID_TOOLBAR_PLANNER_TOOLTIP),
+		NWidget(WWT_TEXTBTN, Colours::DarkGreen, WID_GRT_INTERCONNECTOR), SetFill(0, 1), SetStringTip(STR_GRID_TOOLBAR_INTERCONNECTOR, STR_GRID_TOOLBAR_INTERCONNECTOR_TOOLTIP),
 		NWidget(WWT_IMGBTN, Colours::DarkGreen, WID_GRT_DEMOLISH), SetToolbarMinimalSize(1), SetFill(0, 1), SetSpriteTip(SPR_IMG_DYNAMITE, STR_TOOLTIP_DEMOLISH_BUILDINGS_ETC),
 		NWidget(WWT_PUSHTXTBTN, Colours::DarkGreen, WID_GRT_OVERLAY), SetFill(0, 1), SetToolTip(STR_GRID_TOOLBAR_OVERLAY_TOOLTIP),
 		NWidget(WWT_PUSHTXTBTN, Colours::DarkGreen, WID_GRT_OVERVIEW), SetFill(0, 1), SetStringTip(STR_GRID_TOOLBAR_OVERVIEW, STR_GRID_TOOLBAR_OVERVIEW_TOOLTIP),
@@ -879,6 +980,7 @@ void ShowGridOverviewWindow()
 static std::array<GridRoutePlan, to_underlying(GridRouteProfile::End)> _grid_preview_plans;
 static TileIndex _grid_preview_from = INVALID_TILE; ///< Start substation of the previewed plans.
 static TileIndex _grid_preview_to = INVALID_TILE; ///< End substation of the previewed plans.
+static GridLineType _grid_preview_type = GridLineType::Standard; ///< Line type of the previewed plans.
 
 /** Colour of each route profile in the preview. */
 static const Colours _grid_profile_colours[] = { Colours::Red, Colours::Yellow, Colours::Green };
@@ -930,6 +1032,7 @@ struct GridPlannerWindow : GridTextWindow {
 	void BuildLines() override
 	{
 		this->lines.push_back(GetString(STR_GRID_PLANNER_FROM_TO, TileX(_grid_preview_from), TileY(_grid_preview_from), TileX(_grid_preview_to), TileY(_grid_preview_to)));
+		this->lines.push_back(GetString(STR_GRID_PLANNER_LINE_TYPE, GetGridLineTypeSpec(_grid_preview_type).name));
 		static const StringID names[] = { STR_GRID_PLANNER_CHEAP, STR_GRID_PLANNER_BALANCED, STR_GRID_PLANNER_ACCEPTED };
 		for (uint i = 0; i < _grid_preview_plans.size(); i++) {
 			const GridRoutePlan &plan = _grid_preview_plans[i];
@@ -951,7 +1054,7 @@ struct GridPlannerWindow : GridTextWindow {
 			case WID_GRP_ACCEPTED: profile = GridRouteProfile::Accepted; break;
 			default: return;
 		}
-		Command<Commands::BuildPowerRoute>::Post(STR_ERROR_GRID_CAN_T_BUILD_LINE, CcPlaySound_CONSTRUCTION_OTHER, _grid_preview_from, _grid_preview_to, profile);
+		Command<Commands::BuildPowerRoute>::Post(STR_ERROR_GRID_CAN_T_BUILD_LINE, CcPlaySound_CONSTRUCTION_OTHER, _grid_preview_from, _grid_preview_to, profile, _grid_preview_type);
 		this->Close();
 	}
 };
@@ -990,8 +1093,9 @@ void ShowGridPlannerWindow(TileIndex from, TileIndex to)
 	/* Planning only uses test-mode commands, which never change the game state. */
 	Backup<CompanyID> cur_company(_current_company, _local_company);
 	for (uint i = 0; i < _grid_preview_plans.size(); i++) {
-		_grid_preview_plans[i] = GridPlanRoute(from, to, static_cast<GridRouteProfile>(i));
+		_grid_preview_plans[i] = GridPlanRoute(from, to, static_cast<GridRouteProfile>(i), _grid_line_type);
 	}
+	_grid_preview_type = _grid_line_type;
 	cur_company.Restore();
 	_grid_preview_from = from;
 	_grid_preview_to = to;

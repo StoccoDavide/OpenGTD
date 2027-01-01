@@ -14,6 +14,8 @@
 #include "../grid/grid_base.h"
 #include "../grid/grid.h"
 #include "../grid/grid_sim.h"
+#include "../grid/grid_line_types.h"
+#include "../grid/grid_interconnector.h"
 
 #include "../safeguards.h"
 
@@ -26,6 +28,7 @@ static const SaveLoad _grid_span_desc[] = {
 	SaveLoad::Variable<VarFileType::I16>("phase_shift", SLE_OBJECT_ADDRESS(GridSpan, phase_shift), SaveLoadVersion::GridBase),
 	SaveLoad::Variable<VarFileType::I64>("temperature", SLE_OBJECT_ADDRESS(GridSpan, temperature), SaveLoadVersion::GridBase),
 	SaveLoad::Variable<VarFileType::I64>("flow", SLE_OBJECT_ADDRESS(GridSpan, flow), SaveLoadVersion::GridBase),
+	SaveLoad::Variable<VarFileType::U8>("line_type", SLE_OBJECT_ADDRESS(GridSpan, line_type), SaveLoadVersion::GridLineTypes),
 };
 
 /** Power line spans. */
@@ -50,6 +53,7 @@ struct GSPNChunkHandler : ChunkHandler {
 		while ((index = SlIterateArray()) != -1) {
 			GridSpan *s = GridSpan::CreateAtIndex(GridSpanID(index));
 			SlObject(s, slt);
+			if (!IsValidGridLineType(s->line_type)) s->line_type = GridLineType::Standard;
 		}
 		GridMarkTopologyDirty();
 	}
@@ -311,7 +315,41 @@ struct GINDChunkHandler : ChunkHandler {
 	}
 };
 
+static const SaveLoad _grid_interconnector_desc[] = {
+	SaveLoad::Variable<VarFileType::U32>("tile", SLE_OBJECT_ADDRESS(GridInterconnector, tile), SaveLoadVersion::GridLineTypes),
+	SaveLoad::Variable<VarFileType::U8>("owner", SLE_OBJECT_ADDRESS(GridInterconnector, owner), SaveLoadVersion::GridLineTypes),
+	SaveLoad::Variable<VarFileType::U8>("level", SLE_OBJECT_ADDRESS(GridInterconnector, level), SaveLoadVersion::GridLineTypes),
+};
+
+/** Interconnectors to the neighbouring grids. */
+struct GICNChunkHandler : ChunkHandler {
+	GICNChunkHandler() : ChunkHandler("GICN", ChunkType::Table) {}
+
+	void Save() const override
+	{
+		SlTableHeader(_grid_interconnector_desc);
+		int i = 0;
+		for (auto &[tile, ic] : _grid_interconnectors) {
+			SlSetArrayIndex(i++);
+			SlObject(&ic, _grid_interconnector_desc);
+		}
+	}
+
+	void Load() const override
+	{
+		const std::vector<SaveLoad> slt = SlTableHeader(_grid_interconnector_desc);
+		_grid_interconnectors.clear();
+		while (SlIterateArray() != -1) {
+			GridInterconnector ic;
+			SlObject(&ic, slt);
+			if (ic.level == 0 || ic.level > GRID_INTERCONNECTOR_MAX_LEVEL) continue;
+			_grid_interconnectors[ic.tile] = ic;
+		}
+	}
+};
+
 static const GSPNChunkHandler GSPN;
+static const GICNChunkHandler GICN;
 static const GINDChunkHandler GIND;
 static const GCMPChunkHandler GCMP;
 static const GPLTChunkHandler GPLT;
@@ -324,6 +362,7 @@ static const ChunkHandlerRef grid_chunk_handlers[] = {
 	GRDS,
 	GCMP,
 	GIND,
+	GICN,
 };
 
 extern const ChunkHandlerTable _grid_chunk_handlers(grid_chunk_handlers);

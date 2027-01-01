@@ -38,7 +38,16 @@ enum class GridPlantKind : uint8_t {
 	End, ///< End marker.
 };
 
-static constexpr uint GRID_MAX_SPAN_LENGTH = 10; ///< Maximum length of one span in tiles.
+/** Types of power lines; see grid_line_types.h for their properties. */
+enum class GridLineType : uint8_t {
+	Light, ///< Light line on wooden poles: cheap, low capacity, little visual impact.
+	Standard, ///< Standard overhead line (the only type before savegame version GridLineTypes).
+	Heavy, ///< Heavy double circuit line on tall pylons: high capacity, low reactance, expensive.
+	Cable, ///< Underground cable: expensive, invisible, immune to storms, short runs only.
+	End, ///< End marker.
+};
+
+static constexpr uint GRID_MAX_SPAN_LENGTH = 10; ///< Maximum length of one span in tiles (of any line type).
 static constexpr uint GRID_MAX_PYLON_SPANS = 4; ///< Maximum number of spans on a pylon.
 static constexpr uint GRID_MAX_SUBSTATION_SPANS = 8; ///< Maximum number of spans on a substation.
 static constexpr uint GRID_PLANT_CONNECT_RADIUS = 6; ///< Plants connect to a substation within this many tiles.

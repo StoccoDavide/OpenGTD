@@ -20,6 +20,7 @@
 #include "../timer/timer_game_economy.h"
 #include "grid.h"
 #include "grid_sim.h"
+#include "grid_line_types.h"
 
 #include "../table/strings.h"
 
@@ -111,7 +112,10 @@ uint GridWeatherHour()
 		for (GridSpan *s : GridSpan::Iterate()) {
 			if (!s->IsInService()) continue;
 			if (DistanceMax(s->tile_a, g.storm_tile) > g.storm_radius && DistanceMax(s->tile_b, g.storm_tile) > g.storm_radius) continue;
-			if (!GridChance(1, 40)) continue;
+			/* Underground cables are not exposed; other types fault more or less often than a standard line (1 in 40). */
+			uint16_t exposure = GetGridLineTypeSpec(s->line_type).storm;
+			if (exposure == 0) continue;
+			if (!GridChance(exposure, 40000)) continue;
 			s->flags.Set(GridSpanFlag::Tripped);
 			s->reclose_hours = 8;
 			s->flow = 0;

@@ -113,10 +113,10 @@ static std::string GridPlanTestInner()
 	std::vector<GridSpanID> old_spans;
 	for (const GridSpan *s : GridSpan::Iterate()) old_spans.push_back(s->index);
 
-	CommandCost test = Command<Commands::BuildPowerRoute>::Do(DoCommandFlags{}, sub_a, sub_b, GridRouteProfile::Balanced);
+	CommandCost test = Command<Commands::BuildPowerRoute>::Do(DoCommandFlags{}, sub_a, sub_b, GridRouteProfile::Balanced, GridLineType::Standard);
 	if (test.Failed()) return "route command test failed";
 	if (GridSpan::GetNumItems() != old_spans.size()) return "route command test changed spans";
-	CommandCost res = Command<Commands::BuildPowerRoute>::Do(DoCommandFlag::Execute, sub_a, sub_b, GridRouteProfile::Balanced);
+	CommandCost res = Command<Commands::BuildPowerRoute>::Do(DoCommandFlag::Execute, sub_a, sub_b, GridRouteProfile::Balanced, GridLineType::Standard);
 	if (res.Failed()) return "route command failed";
 	if (res.GetCost() != test.GetCost()) return fmt::format("route command cost {} differs from test cost {}", static_cast<int64_t>(res.GetCost()), static_cast<int64_t>(test.GetCost()));
 	if (res.GetCost() < balanced.cost) return fmt::format("route command cost {} below planned cost {}", static_cast<int64_t>(res.GetCost()), static_cast<int64_t>(balanced.cost));

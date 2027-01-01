@@ -15,6 +15,7 @@
 #include "../gfx_type.h"
 #include "../viewport_type.h"
 #include "../window_type.h"
+#include "grid_type.h"
 
 /** What the grid overlay in the main viewport shows. */
 enum class GridOverlayMode : uint8_t {
@@ -41,6 +42,6 @@ void DrawGridStructureTile(const TileInfo *ti, ObjectType type);
 void GridGuiOnStep();
 
 void CcGridBuildPylonForLine(Commands cmd, const CommandCost &result, TileIndex tile, ObjectType type, uint8_t view);
-void CcGridBuildLine(Commands cmd, const CommandCost &result, TileIndex tile_a, TileIndex tile_b);
+void CcGridBuildLine(Commands cmd, const CommandCost &result, TileIndex tile_a, TileIndex tile_b, GridLineType type);
 
 #endif /* GRID_GUI_H */

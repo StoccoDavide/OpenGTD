@@ -19,6 +19,7 @@
 #include "grid.h"
 #include "grid_cmd.h"
 #include "grid_sim.h"
+#include "grid_line_types.h"
 
 #include "../table/strings.h"
 
@@ -46,15 +47,55 @@ static uint GetMaxSpans(TileIndex tile)
 }
 
 /**
+ * Check the length limits of a span of a line type.
+ * @param tile_a First end.
+ * @param tile_b Second end.
+ * @param type Line type.
+ * @return Success or an error.
+ */
+static CommandCost CheckLineTypeLength(TileIndex tile_a, TileIndex tile_b, GridLineType type)
+{
+	const GridLineTypeSpec &spec = GetGridLineTypeSpec(type);
+	if (GetGridSpanDistance(tile_a, tile_b) > spec.max_span) return CommandCostWithParam(STR_ERROR_GRID_LINE_TYPE_SPAN_TOO_LONG, spec.max_span);
+	if (type == GridLineType::Cable && GridGetCableRun(tile_a, tile_b) > GRID_CABLE_MAX_RUN) return CommandCostWithParam(STR_ERROR_GRID_CABLE_RUN_TOO_LONG, GRID_CABLE_MAX_RUN);
+	return CommandCost();
+}
+
+/**
+ * Check the public opposition against a line at both ends.
+ * Underground cables are not seen, so residents do not object to them.
+ * @param tile_a First end.
+ * @param tile_b Second end.
+ * @param type Line type.
+ * @param[out] extra Cost surcharge in permille caused by opposition.
+ * @return Success or an error.
+ */
+static CommandCost CheckLineOpposition(TileIndex tile_a, TileIndex tile_b, GridLineType type, uint &extra)
+{
+	extra = 0;
+	uint weight = GetGridLineTypeSpec(type).opposition;
+	if (weight == 0) return CommandCost();
+	uint extra_a = 0, extra_b = 0;
+	CommandCost ret = GridCheckOpposition(tile_a, extra_a);
+	if (ret.Failed()) return ret;
+	ret = GridCheckOpposition(tile_b, extra_b);
+	if (ret.Failed()) return ret;
+	extra = std::max(extra_a, extra_b) * weight / 1000;
+	return CommandCost();
+}
+
+/**
  * Build a power line span between two pylons or substations.
  * @param flags Operation to perform.
  * @param tile_a First structure.
  * @param tile_b Second structure.
+ * @param type Line type.
  * @return The cost of this operation or an error.
  */
-CommandCost CmdBuildPowerLine(DoCommandFlags flags, TileIndex tile_a, TileIndex tile_b)
+CommandCost CmdBuildPowerLine(DoCommandFlags flags, TileIndex tile_a, TileIndex tile_b, GridLineType type)
 {
 	if (!Company::IsValidID(_current_company)) return CMD_ERROR;
+	if (!IsValidGridLineType(type)) return CMD_ERROR;
 	if (tile_a == tile_b) return CommandCost(STR_ERROR_GRID_LINE_SAME_END);
 
 	CommandCost ret = CheckLineEndpoint(tile_a);
@@ -65,26 +106,70 @@ CommandCost CmdBuildPowerLine(DoCommandFlags flags, TileIndex tile_a, TileIndex 
 	uint length = GetGridSpanDistance(tile_a, tile_b);
 	if (length > GRID_MAX_SPAN_LENGTH) return CommandCost(STR_ERROR_GRID_LINE_TOO_LONG);
 	if (FindGridSpan(tile_a, tile_b) != nullptr) return CommandCost(STR_ERROR_ALREADY_BUILT);
+	ret = CheckLineTypeLength(tile_a, tile_b, type);
+	if (ret.Failed()) return ret;
 	if (GetGridSpansAt(tile_a).size() >= GetMaxSpans(tile_a) || GetGridSpansAt(tile_b).size() >= GetMaxSpans(tile_b)) {
 		return CommandCost(STR_ERROR_GRID_TOO_MANY_LINES);
 	}
 	if (!GridSpan::CanAllocateItem()) return CommandCost(STR_ERROR_GRID_TOO_MANY_LINES);
 
-	uint extra_a = 0, extra_b = 0;
-	ret = GridCheckOpposition(tile_a, extra_a);
-	if (ret.Failed()) return ret;
-	ret = GridCheckOpposition(tile_b, extra_b);
+	uint extra = 0;
+	ret = CheckLineOpposition(tile_a, tile_b, type, extra);
 	if (ret.Failed()) return ret;
 
 	if (flags.Test(DoCommandFlag::Execute)) {
-		GridSpan::Create(tile_a, tile_b, _current_company);
+		GridSpan::Create(tile_a, tile_b, _current_company, type);
 		GridMarkTopologyDirty();
 		MarkWholeScreenDirty();
 		InvalidateWindowClassesData(WindowClass::GridOverview);
 	}
 
-	Money cost = GridGetLineBuildCost(length);
-	return CommandCost(ExpensesType::Construction, cost + cost * std::max(extra_a, extra_b) / 1000);
+	Money cost = GridGetLineBuildCost(length, type);
+	return CommandCost(ExpensesType::Construction, cost + cost * extra / 1000);
+}
+
+/**
+ * Rebuild an existing span as another line type. The company pays the difference of the build costs
+ * (plus the opposition surcharge); changing to a cheaper type costs the removal of the old line.
+ * @param flags Operation to perform.
+ * @param tile_a One end of the span.
+ * @param tile_b Other end of the span.
+ * @param type New line type.
+ * @return The cost of this operation or an error.
+ */
+CommandCost CmdUpgradePowerLine(DoCommandFlags flags, TileIndex tile_a, TileIndex tile_b, GridLineType type)
+{
+	if (!Company::IsValidID(_current_company)) return CMD_ERROR;
+	if (!IsValidGridLineType(type)) return CMD_ERROR;
+	GridSpan *s = FindGridSpan(tile_a, tile_b);
+	if (s == nullptr) return CommandCost(STR_ERROR_GRID_NO_LINE_HERE);
+	CommandCost ret = CheckOwnership(s->owner);
+	if (ret.Failed()) return ret;
+	if (s->line_type == type) return CommandCost(STR_ERROR_GRID_LINE_ALREADY_THIS_TYPE);
+	ret = CheckLineTypeLength(s->tile_a, s->tile_b, type);
+	if (ret.Failed()) return ret;
+
+	uint extra = 0;
+	if (GetGridLineTypeSpec(type).opposition > GetGridLineTypeSpec(s->line_type).opposition) {
+		/* A more visible line needs the consent of the residents again. */
+		ret = CheckLineOpposition(s->tile_a, s->tile_b, type, extra);
+		if (ret.Failed()) return ret;
+	}
+
+	uint length = s->GetLength();
+	Money new_cost = GridGetLineBuildCost(length, type);
+	Money old_cost = GridGetLineBuildCost(length, s->line_type);
+	Money cost = new_cost > old_cost ? new_cost - old_cost + new_cost * extra / 1000 : old_cost / 10;
+
+	if (flags.Test(DoCommandFlag::Execute)) {
+		s->line_type = type;
+		s->temperature = 0;
+		GridMarkTopologyDirty();
+		MarkWholeScreenDirty();
+		InvalidateWindowClassesData(WindowClass::GridOverview);
+		SetWindowClassesDirty(WindowClass::GridStructure);
+	}
+	return CommandCost(ExpensesType::Construction, cost);
 }
 
 /**
@@ -103,7 +188,7 @@ CommandCost CmdRemovePowerLine(DoCommandFlags flags, TileIndex tile_a, TileIndex
 		if (ret.Failed()) return ret;
 	}
 
-	Money cost = GridGetLineBuildCost(s->GetLength()) / 10;
+	Money cost = GridGetLineBuildCost(s->GetLength(), s->line_type) / 10;
 	if (flags.Test(DoCommandFlag::Execute)) {
 		delete s;
 		GridMarkTopologyDirty();

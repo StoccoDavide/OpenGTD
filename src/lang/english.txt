@@ -6292,3 +6292,29 @@ STR_GRID_STATS_Y_MHZ                                            :{COMMA} mHz
 STR_GRID_STATS_PAGE_TOWNS                                       :Supplied towns
 STR_GRID_STATS_SERIES_POPULATION                                :Population
 STR_GRID_STATS_SERIES_HOUSES                                    :Houses
+
+# ## OpenGTD line types and interconnectors
+STR_GRID_LINE_TYPE_LIGHT                                        :Light line
+STR_GRID_LINE_TYPE_STANDARD                                     :Standard line
+STR_GRID_LINE_TYPE_HEAVY                                        :Heavy double circuit
+STR_GRID_LINE_TYPE_CABLE                                        :Underground cable
+STR_GRID_LINE_TYPE_ITEM                                         :{STRING}: {NUM} MW, {CURRENCY_LONG} per tile, spans up to {NUM} tiles
+STR_GRID_TOOLBAR_LINE_TYPE_TOOLTIP                              :{BLACK}Line type built by the line tool and the route planner: light lines are cheap and barely noticed, heavy double circuits carry much more power but their tall pylons upset residents, underground cables are expensive and invisible and storms cannot reach them
+STR_GRID_TOOLBAR_UPGRADE_LINE                                   :Rebuild
+STR_GRID_TOOLBAR_UPGRADE_LINE_TOOLTIP                           :{BLACK}Rebuild a power line as the selected line type: click both ends of the span. You pay the difference of the build costs
+STR_GRID_STRUCTURE_LINE_TYPE                                    : [{STRING}]
+STR_GRID_PLANNER_LINE_TYPE                                      :Line type: {STRING} (select it on the grid toolbar before planning)
+STR_ERROR_GRID_CAN_T_UPGRADE_LINE                               :{WHITE}Can't rebuild the power line...
+STR_ERROR_GRID_LINE_TYPE_SPAN_TOO_LONG                          :{WHITE}... span too long for this line type (maximum {NUM} tiles)
+STR_ERROR_GRID_CABLE_RUN_TOO_LONG                               :{WHITE}... underground cable too long (maximum {NUM} tiles between two substations or junctions)
+STR_ERROR_GRID_LINE_ALREADY_THIS_TYPE                           :{WHITE}... the line is already of this type
+STR_GRID_TOOLBAR_INTERCONNECTOR                                 :Interconnector
+STR_GRID_TOOLBAR_INTERCONNECTOR_TOOLTIP                         :{BLACK}Interconnector to the neighbouring grid: click one of your substations near the map edge to build it or raise its capacity (100, 250 or 500 MW); Ctrl+click lowers it. It imports when the market is cheaper than your fuel or when you are short of power, exports your surplus, and steadies the frequency after faults
+STR_GRID_INTERCONNECTOR_INFO                                    :Interconnector level {NUM} ({NUM} MW): {STRING} {NUM} MW at {CURRENCY_LONG} per 100 MWh (your fuel: {CURRENCY_LONG} per 100 MWh)
+STR_GRID_INTERCONNECTOR_IMPORT                                  :importing
+STR_GRID_INTERCONNECTOR_EXPORT                                  :exporting
+STR_GRID_INTERCONNECTOR_IDLE                                    :idle,
+STR_GRID_OVERVIEW_MARKET                                        :Market price of the neighbouring grids now: {CURRENCY_LONG} per 100 MWh (thermal fuel: {CURRENCY_LONG} per 100 MWh)
+STR_ERROR_GRID_CAN_T_BUILD_INTERCONNECTOR                       :{WHITE}Can't change the interconnector...
+STR_ERROR_GRID_INTERCONNECTOR_NEEDS_SUBSTATION                  :{WHITE}... interconnectors are built onto one of your substations
+STR_ERROR_GRID_INTERCONNECTOR_NOT_AT_EDGE                       :{WHITE}... the substation must be within {NUM} tiles of the map edge

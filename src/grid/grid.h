@@ -19,7 +19,7 @@
 
 Money GridGetStructureBuildCost(ObjectType type);
 Money GridGetStructureClearCost(ObjectType type);
-Money GridGetLineBuildCost(uint length);
+Money GridGetLineBuildCost(uint length, GridLineType type = GridLineType::Standard);
 CommandCost GridCheckStructureBuild(TileIndex tile, ObjectType type);
 void GridOnStructureBuilt(TileIndex tile, ObjectType type, Owner owner);
 void GridOnStructureRemoved(TileIndex tile, ObjectType type);
