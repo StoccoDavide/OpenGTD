@@ -13,6 +13,8 @@
 #include "../command_type.h"
 #include "grid_type.h"
 
+CommandCost GridGetNewSpanCost(TileIndex tile_a, TileIndex tile_b, GridLineType type);
+
 CommandCost CmdBuildPowerLine(DoCommandFlags flags, TileIndex tile_a, TileIndex tile_b, GridLineType type);
 CommandCost CmdUpgradePowerLine(DoCommandFlags flags, TileIndex tile_a, TileIndex tile_b, GridLineType type);
 CommandCost CmdRemovePowerLine(DoCommandFlags flags, TileIndex tile_a, TileIndex tile_b);

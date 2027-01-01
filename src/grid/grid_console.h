@@ -26,5 +26,6 @@ void GridPlantRegisterConsoleCommands();
 void GridCarbonRegisterConsoleCommands();
 void GridCarbonConsoleReport();
 void GridTestRegisterConsoleCommands();
+void GridRegressRegisterConsoleCommands();
 
 #endif /* GRID_CONSOLE_H */

@@ -331,7 +331,7 @@ static std::string GridPlantDispatchTest()
 	}
 
 	/* The cheaper of coal and the gas turbine by merit order cost (fuel plus carbon price): coal
-	 * before the carbon price, the gas turbine in 2020 (decision 68). */
+	 * before the carbon price, the gas turbine in 2020 (decision 69). */
 	const bool coal_cheaper = GridPlantMarginalCost(p_coal) <= GridPlantMarginalCost(p_gas);
 	GridPlant *p_cheap = coal_cheaper ? p_coal : p_gas;
 	GridPlant *p_dear = coal_cheaper ? p_gas : p_coal;

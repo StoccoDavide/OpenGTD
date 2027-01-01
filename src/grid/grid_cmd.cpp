@@ -16,6 +16,7 @@
 #include "../viewport_func.h"
 #include "../window_func.h"
 #include "../economy_func.h"
+#include "../industry.h"
 #include "grid.h"
 #include "grid_cmd.h"
 #include "grid_sim.h"
@@ -86,6 +87,23 @@ static CommandCost CheckLineOpposition(TileIndex tile_a, TileIndex tile_b, GridL
 }
 
 /**
+ * Check the opposition against a new span and compute its build cost including the opposition surcharge.
+ * The structures at the ends do not need to exist yet.
+ * @param tile_a First end.
+ * @param tile_b Second end.
+ * @param type Line type.
+ * @return The cost of the span or an error.
+ */
+CommandCost GridGetNewSpanCost(TileIndex tile_a, TileIndex tile_b, GridLineType type)
+{
+	uint extra = 0;
+	CommandCost ret = CheckLineOpposition(tile_a, tile_b, type, extra);
+	if (ret.Failed()) return ret;
+	Money cost = GridGetLineBuildCost(GetGridSpanDistance(tile_a, tile_b), type);
+	return CommandCost(ExpensesType::Construction, cost + cost * extra / 1000);
+}
+
+/**
  * Build a power line span between two pylons or substations.
  * @param flags Operation to perform.
  * @param tile_a First structure.
@@ -114,9 +132,8 @@ CommandCost CmdBuildPowerLine(DoCommandFlags flags, TileIndex tile_a, TileIndex 
 	}
 	if (!GridSpan::CanAllocateItem()) return CommandCost(STR_ERROR_GRID_TOO_MANY_LINES);
 
-	uint extra = 0;
-	ret = CheckLineOpposition(tile_a, tile_b, type, extra);
-	if (ret.Failed()) return ret;
+	CommandCost cost = GridGetNewSpanCost(tile_a, tile_b, type);
+	if (cost.Failed()) return cost;
 
 	if (flags.Test(DoCommandFlag::Execute)) {
 		GridSpan::Create(tile_a, tile_b, _current_company, type);
@@ -125,8 +142,7 @@ CommandCost CmdBuildPowerLine(DoCommandFlags flags, TileIndex tile_a, TileIndex 
 		InvalidateWindowClassesData(WindowClass::GridOverview);
 	}
 
-	Money cost = GridGetLineBuildCost(length, type);
-	return CommandCost(ExpensesType::Construction, cost + cost * extra / 1000);
+	return cost;
 }
 
 /**
@@ -230,10 +246,18 @@ CommandCost CmdSetGovernor(DoCommandFlags flags, TileIndex substation, uint16_t 
 	if (!IsValidTile(substation) || GetGridStructureType(substation) != OBJECT_SUBSTATION) return CMD_ERROR;
 	CommandCost ret = CheckTileOwnership(substation);
 	if (ret.Failed()) return ret;
+	/* Find the plants from the saved state only: the cached topology is not saved and may be
+	 * empty (just loaded or joined) or outdated until the next grid hour. */
 	bool any = false;
-	for (GridPlantID id : GridGetBusPlants(substation)) {
-		GridPlant *p = GridPlant::Get(id);
-		if (p->kind != GridPlantKind::Thermal || p->owner != _current_company) continue;
+	for (GridPlant *p : GridPlant::Iterate()) {
+		if (p->kind != GridPlantKind::Thermal) continue;
+		if (p->IsIndustryPlant()) {
+			/* The topology rebuild removes these plants and gives the others to the company of their substation. */
+			if (!Industry::IsValidID(p->industry) || !GridIsPowerStation(Industry::Get(p->industry))) continue;
+		} else if (p->owner != _current_company) {
+			continue;
+		}
+		if (GridFindPlantSubstation(p) != substation) continue;
 		any = true;
 		if (flags.Test(DoCommandFlag::Execute)) {
 			p->gov_gain = FixFromInt(gain);

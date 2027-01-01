@@ -100,7 +100,7 @@ Fix GridMarketPrice(uint hour)
 /**
  * Reference marginal cost of thermal generation: the market coal bought per MWh by the average new
  * steam plant of the year (fuel market of grid_prices.h, without local discount) plus, from 2005, the
- * carbon price of its CO2 (the neighbouring grids pay it too, decision 68). The market price of the
+ * carbon price of its CO2 (the neighbouring grids pay it too, decision 69). The market price of the
  * neighbouring grids follows it. The merit order uses the cost of each plant (#GridPlantMarginalCost).
  * @return Cost in money units per MWh (fixed point).
  */

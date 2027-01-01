@@ -2,7 +2,7 @@
 
 How the economy plays in free games started in 1950, 1975, 2000 and 2020, measured with a
 scripted "reasonable player" in headless games, and the table changes made to meet the
-targets below (decision 68 in dev/DECISIONS.md). All money is game money at the **default Low
+targets below (decision 69 in dev/DECISIONS.md). All money is game money at the **default Low
 construction cost** (0.75 times the 1950 prices of ECONOMICS.md; loans are not scaled), without
 inflation.
 
@@ -31,7 +31,8 @@ Every month `gtd_balance_report play` adds a unit of its first technology (or, w
 does not reach, a cheaper peaking unit: an open cycle gas turbine, before 1955 an oil plant)
 when the peak of its towns passes 90 % of its firm capacity, borrowing within the maximum loan;
 every January it repays the loan down to £100,000. It never changes the tariff (100 %) and
-never builds or upgrades lines after the start. `BALANCE_PLAY=0` runs a passive player that
+never builds or upgrades lines after the start. Money is checked every month (the regression
+check and the monthly minimum below); the tables show the February lines. `BALANCE_PLAY=0` runs a passive player that
 never invests again.
 
 The yearly line `GTD_BALANCE_YEAR` (printed in February, for the year before) logs money, loan,
@@ -115,14 +116,17 @@ the last year before construction; "peak / firm MW" is the last year.
 
 What changed:
 - **1950 and 1975 coal**: before, towns grew about 19 % a year (x5.5 in 10 years); the player
-  kept buying oil peakers (fuel 40 % of sales) and both 1950 runs ended at a net loss with a
-  loss in the last year. After: net cash £0.8-2.0M after 10 years, payback in 7-9 years
+  had to keep buying plants, mostly oil and gas peakers (fuel 35-43 % of sales), and both 1950
+  runs still had negative net cash after 10 years (-£0.5M and -£1.1M; operating profit positive,
+  but all of it reinvested), one with lowest money £20k. After: net cash £0.8-2.0M after 10 years, payback in 7-9 years
   (1957-1959, 1982-1983), 100 % reliability, no negative money.
 - **2000 gas**: profitable in both versions (cheap gas around 2000, payback 2 years). Before,
   one grid outgrew its 200 MW trunk line (peak 261 MW, 72 % reliability); after, both stay
   at 100 %.
-- **2020**: before, the first grid (80 MW CCGT, wind and solar) did not fit the loan in one
-  seed and went bankrupt in the other (2022 gas price spike, thin margin at a £120 tariff).
+- **2020**: before, the first grid (80 MW CCGT, wind and solar) could not be completed in one
+  seed (the wind and solar builds were refused once the 80 MW CCGT, £1.5M at Low, had used most
+  of the money: "no site for the renewables", no town connected) and went bankrupt in the other
+  (2022 gas price spike, thin margin at a £120 tariff).
   After: both seeds solvent and reliable, operating profit £0.3-0.6M a year from 2025; net cash
   back to 0 in 2028 or just short of it after 10 years (payback about 9-10 years, the slowest
   era: gas plus carbon is about 65 % of the tariff in the 2020s).
@@ -138,8 +142,11 @@ What changed:
   grows from £0.23M in 2005 to £0.68M in 2014 (12 % of sales), and the gas turbines move ahead
   of coal in the merit order. Its reliability falls to 90 % in the last year as the peak
   (386 MW) outgrows what the script builds (see the limitation below).
-- **Batteries and nuclear** are not a first investment: `battery_2020` spends £1.8M first, has
-  no money left to follow growth and fails; a 150 MW nuclear plant (£16.9M at Low) does not fit
+- **Batteries and nuclear** are not a first investment: `battery_2020` spends £1.8M first and
+  the planner counted the 4-hour battery as 20 MW of firm capacity when it chose the towns; the
+  first year already peaked at 73 MW against 60 MW (84 % reliability), the penalties used up the
+  money, and nothing was left to follow the growth. (Before, the same run failed in the script:
+  no substation site in a town.) a 150 MW nuclear plant (£16.9M at Low) does not fit
   the default loan in any era (`nuclear_1975` fails to build). Both are for grown companies.
 
 Limitation of the scripted player: it never reinforces lines. Once the peak of one substation
@@ -248,8 +255,8 @@ tariff is £150.
   cheapest source from about 2015 (£36-48). Both earn only the fuel and carbon they save once a
   firm plant covers the peak, so in the game they pay when gas and carbon are dear (2022 on).
 - **2022**: gas at 400 % of its reference makes every fuel-burning plant cost more than the
-  tariff for a year; a reasonable player rides it out with the reserve (both `auto_2020` runs
-  stay above £90,000), or raises the tariff.
+  tariff for a year; a reasonable player rides it out with the reserve, or raises the tariff.
+  Lowest money over every month of the `auto` runs: 1950 £73k and £100k, 2020 £64k and £93k.
 
 ## Why the econ test margin dropped after the demand-by-era merge
 

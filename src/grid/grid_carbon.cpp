@@ -119,7 +119,7 @@ Fix GridCarbonPrice()
 
 /**
  * Marginal cost of a plant per MWh in the merit order: its fuel (#GridPlantFuelCost) plus the
- * carbon price of its direct CO2 (decision 68), so that from 2005 gas moves ahead of coal as the
+ * carbon price of its direct CO2 (decision 69), so that from 2005 gas moves ahead of coal as the
  * carbon price rises.
  * @param p Plant.
  * @return Money per MWh (fixed point).

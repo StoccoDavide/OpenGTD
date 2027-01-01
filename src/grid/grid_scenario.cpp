@@ -158,7 +158,7 @@ static bool TownSuppliedDone(CompanyID c)
 
 static bool TariffChangedDone(CompanyID c)
 {
-	return GridGetCompanyState(c).tariff != 100;
+	return GridFindCompanyState(c).tariff != 100;
 }
 
 static bool ReliableMonthDone(CompanyID c)
@@ -216,7 +216,7 @@ static const GridTutorialStep _tutorial_stability_steps[] = {
 
 static bool TariffHighDone(CompanyID c)
 {
-	return GridGetCompanyState(c).tariff >= GRID_ECONOMY_HIGH_TARIFF;
+	return GridFindCompanyState(c).tariff >= GRID_ECONOMY_HIGH_TARIFF;
 }
 
 static bool PriceOppositionDone(CompanyID)
@@ -227,7 +227,7 @@ static bool PriceOppositionDone(CompanyID)
 
 static bool TariffNormalDone(CompanyID c)
 {
-	return GridGetCompanyState(c).tariff <= 100;
+	return GridFindCompanyState(c).tariff <= 100;
 }
 
 static bool AcceptedLineDone(CompanyID c)
@@ -360,12 +360,11 @@ static void GridTutorialStartStep(CompanyID c, const GridTutorialDef &def)
 
 	uint count = static_cast<uint>(def.steps.size());
 	std::string plain = GridTutorialText(step.goal, step.params).GetDecodedString();
-	std::string title = GridTutorialText(step.title, GridTutorialParams::None).GetDecodedString();
 
 	Backup<CompanyID> cur_company(_current_company, OWNER_DEITY);
 	auto [ret, goal] = Command<Commands::CreateGoal>::Do(DoCommandFlag::Execute, c, type, dest, GridTutorialText(step.goal, step.params));
 	g.tutorial_goal = ret.Succeeded() ? goal.base() : TUTORIAL_GOAL_NONE;
-	GridTutorialStoryPage(c, GetEncodedString(STR_GRID_TUTORIAL_STEP_TITLE, g.tutorial_step + 1, count, title), GridTutorialText(step.text, step.params), step.params, ret.Succeeded() ? goal : GoalID::Invalid());
+	GridTutorialStoryPage(c, GetEncodedString(STR_GRID_TUTORIAL_STEP_TITLE, g.tutorial_step + 1, count, step.title), GridTutorialText(step.text, step.params), step.params, ret.Succeeded() ? goal : GoalID::Invalid());
 	cur_company.Restore();
 
 	g.tutorial_since = TimerGameEconomy::date.base();

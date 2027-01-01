@@ -1,0 +1,444 @@
+/*
+ * This file is part of OpenGTD, a fork of OpenTTD.
+ * OpenGTD is free software; you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, version 2.
+ * OpenGTD is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ * See the GNU General Public License for more details. You should have received a copy of the GNU General Public License along with OpenGTD. If not, see <https://www.gnu.org/licenses/old-licenses/gpl-2.0>.
+ */
+
+/** @file grid_regress_console.cpp Console regression tests of fixed power grid bugs (headless tests only). */
+
+#include "../stdafx.h"
+#include "../console_func.h"
+#include "../console_internal.h"
+#include "../command_func.h"
+#include "../company_base.h"
+#include "../company_func.h"
+#include "../core/backup_type.hpp"
+#include "../object_base.h"
+#include "../story_base.h"
+#include "../misc/endian_buffer.hpp"
+#include "../core/utf8.hpp"
+#include "../table/control_codes.h"
+#include "../object_map.h"
+#include "../object_cmd.h"
+#include "../landscape_cmd.h"
+#include "../town.h"
+#include "../industry.h"
+#include "../map_func.h"
+#include "../tile_map.h"
+#include "grid.h"
+#include "grid_base.h"
+#include "grid_cmd.h"
+#include "grid_console.h"
+#include "grid_sim.h"
+#include "grid_plant_types.h"
+#include "grid_planner.h"
+#include "grid_planner_cmd.h"
+
+#include "../safeguards.h"
+
+/**
+ * The route command must cost the same in test and execution and must not build anything when
+ * the residents at one end refuse it.
+ * @return Empty string on success, else the failure reason.
+ */
+static std::string GridRegressRouteOpposition()
+{
+	Company *c = Company::Get(_current_company);
+	c->money = INT64_MAX / 4;
+
+	Town *town = nullptr;
+	for (Town *t : Town::Iterate()) {
+		if (town == nullptr || t->cache.population > town->cache.population) town = t;
+	}
+	if (town == nullptr) return "no towns";
+	int radius = static_cast<int>(GridTownConcernRadius(town));
+
+	/* One substation just inside the concern radius, the other one far outside, in the same direction. */
+	TileIndex sub_a = INVALID_TILE, sub_b = INVALID_TILE;
+	static const int dirs[4][2] = { {1, 0}, {-1, 0}, {0, 1}, {0, -1} };
+	for (const auto &d : dirs) {
+		if (sub_a != INVALID_TILE) Command<Commands::LandscapeClear>::Do(DoCommandFlag::Execute, sub_a);
+		sub_a = INVALID_TILE;
+		for (int r = radius; r > radius - 4 && sub_a == INVALID_TILE; r--) {
+			TileIndex t = TileAddWrap(town->xy, d[0] * r, d[1] * r);
+			if (t != INVALID_TILE && Command<Commands::BuildObject>::Do({DoCommandFlag::Execute, DoCommandFlag::Auto}, t, OBJECT_SUBSTATION, 0).Succeeded()) sub_a = t;
+		}
+		if (sub_a == INVALID_TILE) continue;
+		TileIndex far = TileAddWrap(town->xy, d[0] * (radius + 30), d[1] * (radius + 30));
+		if (far == INVALID_TILE) continue;
+		sub_b = GridConsoleBuildNear(far, OBJECT_SUBSTATION, 4);
+		if (sub_b != INVALID_TILE) break;
+	}
+	if (sub_a == INVALID_TILE || sub_b == INVALID_TILE) return "could not build the substations";
+
+	GridRoutePlan plan = GridPlanRoute(sub_a, sub_b, GridRouteProfile::Cheap, GridLineType::Standard);
+	if (!plan.found || plan.pylons.empty()) return "no route with pylons";
+	GridConsoleReport(fmt::format("GTD_REGRESS route a_dist={} radius={} pylons={} first_pylon_dist={}",
+			DistanceMax(sub_a, town->xy), radius, plan.pylons.size(), DistanceMax(plan.pylons.front(), town->xy)));
+
+	GridTownState &ts = _grid_towns[town->index];
+	auto count_state = [&]() { return fmt::format("objects={} spans={} money={}", Object::GetNumItems(), GridSpan::GetNumItems(), static_cast<int64_t>(c->money)); };
+	auto route = [&](DoCommandFlags flags) { return Command<Commands::BuildPowerRoute>::Do(flags, sub_a, sub_b, GridRouteProfile::Cheap, GridLineType::Standard); };
+
+	/* Refusing town: the test fails and the execution fails without building anything. */
+	ts.opposition = 700;
+	std::string before = count_state();
+	if (route({}).Succeeded()) return "test succeeded although the town refuses";
+	CommandCost res = route(DoCommandFlag::Execute);
+	std::string after = count_state();
+	if (res.Succeeded()) return "execution succeeded although the town refuses";
+	if (before != after) return fmt::format("failed execution changed the game: {} -> {}", before, after);
+
+	/* Opposing town: the surcharge is part of the test cost and equals the execution cost. */
+	ts.opposition = 0;
+	CommandCost plain = route({});
+	ts.opposition = 300;
+	CommandCost test = route({});
+	if (plain.Failed() || test.Failed()) return "route test failed";
+	if (test.GetCost() <= plain.GetCost()) return fmt::format("no opposition surcharge in the test cost ({} vs {})", static_cast<int64_t>(test.GetCost()), static_cast<int64_t>(plain.GetCost()));
+	res = route(DoCommandFlag::Execute);
+	if (res.Failed()) return "route execution failed";
+	GridConsoleReport(fmt::format("GTD_REGRESS route plain={} test={} exec={}", static_cast<int64_t>(plain.GetCost()), static_cast<int64_t>(test.GetCost()), static_cast<int64_t>(res.GetCost())));
+	if (res.GetCost() != test.GetCost()) return fmt::format("execution cost {} differs from test cost {}", static_cast<int64_t>(res.GetCost()), static_cast<int64_t>(test.GetCost()));
+	ts.opposition = 0;
+	return {};
+}
+
+/**
+ * Demolishing a wind turbine must not leave its plant in the substation's plant list until the next
+ * grid hour: reading the structure window text or tuning governors in the same tick must not crash,
+ * also when the freed plant id is reused at once.
+ * @return Empty string on success, else the failure reason.
+ */
+static std::string GridRegressStalePlant()
+{
+	Company::Get(_current_company)->money = INT64_MAX / 4;
+	TileIndex centre = TileXY(Map::SizeX() / 2, Map::SizeY() / 2);
+	TileIndex sub = GridConsoleBuildNear(centre, OBJECT_SUBSTATION, 20);
+	if (sub == INVALID_TILE) return "could not build the substation";
+	TileIndex turbine = GridConsoleBuildNear(sub, OBJECT_WIND_TURBINE, 4);
+	if (turbine == INVALID_TILE) return "could not build the turbine";
+	GridRunHour(_grid_state.last_hour < GRID_HOURS_PER_DAY ? _grid_state.last_hour : 0);
+
+	GridPlantID id = GridPlantID::Invalid();
+	for (GridPlantID pid : GridGetBusPlants(sub)) {
+		if (GridPlant::Get(pid)->tile == turbine) id = pid;
+	}
+	if (id == GridPlantID::Invalid()) return "turbine not attached to the substation";
+
+	if (Command<Commands::LandscapeClear>::Do(DoCommandFlag::Execute, turbine).Failed()) return "could not demolish the turbine";
+	if (GridPlant::IsValidID(id)) return "turbine plant not removed";
+	std::vector<std::string> lines;
+	GridBuildStructureLines(sub, lines);
+	Command<Commands::SetGovernor>::Do({}, sub, 50, 5);
+	for (GridPlantID pid : GridGetBusPlants(sub)) {
+		if (pid == id) return "demolished plant still attached";
+	}
+
+	/* A battery far away reuses the plant id; it must not appear at the substation. */
+	TileIndex far = TileAddWrap(sub, 30, 30);
+	if (far == INVALID_TILE) far = TileAddWrap(sub, -30, -30);
+	TileIndex battery = GridConsoleBuildNear(far, OBJECT_BATTERY, 10);
+	if (battery == INVALID_TILE) return "could not build the battery";
+	lines.clear();
+	GridBuildStructureLines(sub, lines);
+	for (GridPlantID pid : GridGetBusPlants(sub)) {
+		if (GridPlant::Get(pid)->tile == battery) return "reused plant id attached to the wrong substation";
+	}
+	GridConsoleReport(fmt::format("GTD_REGRESS stale_plant id={} lines={} reused={}", id.base(), lines.size(), GridPlant::IsValidID(id) && GridPlant::Get(id)->tile == battery ? 1 : 0));
+	return {};
+}
+
+/**
+ * A thermal plant whose industry id now belongs to an industry that is not a power station
+ * (the power station closed and the id was reused) must be removed at the next topology rebuild.
+ * @return Empty string on success, else the failure reason.
+ */
+static std::string GridRegressThermalReuse()
+{
+	GridRunHour(_grid_state.last_hour < GRID_HOURS_PER_DAY ? _grid_state.last_hour : 0);
+	GridPlant *plant = nullptr;
+	for (GridPlant *p : GridPlant::Iterate()) {
+		if (p->IsIndustryPlant()) plant = p;
+	}
+	if (plant == nullptr) return "no thermal plant";
+	const Industry *other = nullptr;
+	for (const Industry *ind : Industry::Iterate()) {
+		if (!GridIsPowerStation(ind)) other = ind;
+	}
+	if (other == nullptr) return "no other industry";
+	/* Simulate the reuse of the industry id. */
+	plant->industry = other->index;
+	GridRunHour(_grid_state.last_hour < GRID_HOURS_PER_DAY ? _grid_state.last_hour : 0);
+	for (const GridPlant *p : GridPlant::Iterate()) {
+		if (p->IsIndustryPlant() && !GridIsPowerStation(Industry::Get(p->industry))) return fmt::format("thermal plant {} kept for industry {} which is not a power station", p->index.base(), p->industry.base());
+	}
+	return {};
+}
+
+/**
+ * Tune the governors at every substation of the current company, with a different gain per substation.
+ * @param delay Governor delay.
+ * @return For every substation whose command succeeded: the substation tile and the tuned plants.
+ */
+static std::string GridRegressTuneAll(uint8_t delay)
+{
+	std::vector<std::pair<TileIndex, uint16_t>> tuned;
+	uint16_t gain = 100;
+	for (const Object *o : Object::Iterate()) {
+		if (o->type != OBJECT_SUBSTATION || GetTileOwner(o->location.tile) != _current_company) continue;
+		gain++;
+		if (Command<Commands::SetGovernor>::Do(DoCommandFlag::Execute, o->location.tile, gain, delay).Succeeded()) tuned.emplace_back(o->location.tile, gain);
+	}
+	std::string result;
+	for (const auto &[tile, g] : tuned) {
+		result += fmt::format(" {}:", tile.base());
+		for (const GridPlant *p : GridPlant::Iterate()) {
+			if (p->gov_gain == FixFromInt(g) && p->gov_delay == delay) result += fmt::format("{},", p->index.base());
+		}
+	}
+	return result;
+}
+
+/**
+ * Right after loading a game (before the first grid hour rebuilt the unsaved topology) the governor
+ * command must tune the same plants as after one grid hour.
+ * @return Empty string on success, else the failure reason.
+ */
+static std::string GridRegressGovernorLoad()
+{
+	std::string loaded = GridRegressTuneAll(9);
+	GridRunHour(_grid_state.last_hour < GRID_HOURS_PER_DAY ? _grid_state.last_hour : 0);
+	std::string after_hour = GridRegressTuneAll(8);
+	GridConsoleReport(fmt::format("GTD_REGRESS governor_load loaded=[{}] after_hour=[{}]", loaded, after_hour));
+	if (after_hour.empty()) return "no governor tuned after one hour";
+	if (loaded != after_hour) return "governor command after loading differs from the command after one hour";
+	/* The tuned plants are the thermal plants the topology attaches to the substation. */
+	std::string topo;
+	for (const Object *o : Object::Iterate()) {
+		if (o->type != OBJECT_SUBSTATION || GetTileOwner(o->location.tile) != _current_company) continue;
+		std::string plants;
+		for (GridPlantID id : GridGetBusPlants(o->location.tile)) {
+			const GridPlant *p = GridPlant::Get(id);
+			if (p->kind == GridPlantKind::Thermal && p->owner == _current_company) plants += fmt::format("{},", id.base());
+		}
+		if (!plants.empty()) topo += fmt::format(" {}:{}", o->location.tile.base(), plants);
+	}
+	if (topo != after_hour) return fmt::format("tuned plants differ from the topology: [{}]", topo);
+	return {};
+}
+
+/**
+ * The overview and town window texts of a company without any grid activity must not create a
+ * (saved) grid ledger for it.
+ * @return Empty string on success, else the failure reason.
+ */
+static std::string GridRegressReadOnlyCompany()
+{
+	CompanyID c = _current_company;
+	if (_grid_companies.contains(c)) return "the company already has a grid ledger";
+	Town *town = Town::Iterate().begin() != Town::Iterate().end() ? *Town::Iterate().begin() : nullptr;
+	if (town == nullptr) return "no towns";
+	/* A town supplied by the company, so the town window reads its tariff. */
+	_grid_towns[town->index].supplier = c;
+	uint64_t hash = GridStateHash();
+
+	std::vector<std::string> lines;
+	GridBuildOverviewLines(c, lines);
+	GridBuildTownLines(town, lines);
+	uint factor = GridTownGrowthFactor(town);
+	int level = GridTownServiceLevel(town);
+	GridConsoleReport(fmt::format("GTD_REGRESS readonly_company lines={} growth_factor={} service_level={}", lines.size(), factor, level));
+
+	if (_grid_companies.contains(c)) return "reading the window texts created a grid ledger";
+	if (GridStateHash() != hash) return "reading the window texts changed the grid state hash";
+	_grid_towns[town->index].supplier = INVALID_OWNER;
+	return {};
+}
+
+/**
+ * A power station industry loses its owner when the owner's substation next to it is demolished,
+ * so the company pays no more maintenance for it.
+ * @return Empty string on success, else the failure reason.
+ */
+static std::string GridRegressThermalOrphan()
+{
+	CompanyID c = _current_company;
+	Company::Get(c)->money = INT64_MAX / 4;
+	uint hour = _grid_state.last_hour < GRID_HOURS_PER_DAY ? _grid_state.last_hour : 0;
+	GridRunHour(hour);
+	for (const Object *o : Object::Iterate()) {
+		if (IsGridObjectType(o->type)) return "the map already has grid structures";
+	}
+	TileIndex sub = INVALID_TILE;
+	GridPlantID id = GridPlantID::Invalid();
+	for (const GridPlant *p : GridPlant::Iterate()) {
+		if (!p->IsIndustryPlant()) continue;
+		const Industry *ind = Industry::Get(p->industry);
+		sub = GridConsoleBuildNear(TileAddXY(ind->location.tile, ind->location.w / 2, ind->location.h / 2), OBJECT_SUBSTATION, 4);
+		if (sub == INVALID_TILE) continue;
+		id = p->index;
+		break;
+	}
+	if (sub == INVALID_TILE) return "could not build a substation next to a power station";
+	GridRunHour(hour);
+	if (GridPlant::Get(id)->owner != c) return "power station not taken over by the company";
+
+	if (Command<Commands::LandscapeClear>::Do(DoCommandFlag::Execute, sub).Failed()) return "could not demolish the substation";
+	GridRunHour(hour);
+	if (GridPlant::Get(id)->owner != INVALID_OWNER) return fmt::format("power station still owned by company {} without a substation", GridPlant::Get(id)->owner.base());
+
+	/* The monthly bookkeeping charges no maintenance any more. */
+	GridOnMonthEconomy();
+	Money maintenance = GridFindCompanyState(c).last_money[to_underlying(GridLedger::Maintenance)];
+	GridConsoleReport(fmt::format("GTD_REGRESS thermal_orphan plant={} maintenance={}", id.base(), static_cast<int64_t>(maintenance)));
+	if (maintenance != 0) return "maintenance charged for a power station without a substation";
+	return {};
+}
+
+extern Company *DoStartupNewCompany(bool is_ai, CompanyID company);
+
+/**
+ * Merging a company into another one moves its pending grid amounts and removes its ledger,
+ * so a new company that reuses the id starts without the old tariff and ledger.
+ * @return Empty string on success, else the failure reason.
+ */
+static std::string GridRegressChangeOwner()
+{
+	CompanyID old_owner = _current_company;
+	Company *other = DoStartupNewCompany(false, CompanyID::Invalid());
+	if (other == nullptr) return "could not create a second company";
+	CompanyID new_owner = other->index;
+
+	GridCompanyState &os = GridGetCompanyState(old_owner);
+	os.tariff = 250;
+	os.pending[to_underlying(GridLedger::Maintenance)] = FixFromInt(7);
+	GridCompanyState &ns = GridGetCompanyState(new_owner);
+	ns.tariff = 120;
+	ns.pending[to_underlying(GridLedger::Maintenance)] = FixFromInt(5);
+
+	GridChangeOwner(old_owner, new_owner);
+	if (_grid_companies.contains(old_owner)) return "ledger of the merged company kept";
+	const GridCompanyState &after = GridFindCompanyState(new_owner);
+	if (after.tariff != 120) return "tariff of the buying company changed";
+	if (after.pending[to_underlying(GridLedger::Maintenance)] != FixFromInt(12)) return "pending amounts not transferred";
+	return {};
+}
+
+/**
+ * Starting a new game or loading one resets the test-only demand scale and rating divisor.
+ * @return Empty string on success, else the failure reason.
+ */
+static std::string GridRegressInitReset()
+{
+	_grid_test_demand_scale = 7;
+	_grid_test_rating_divisor = 3;
+	InitializeGrid();
+	GridConsoleReport(fmt::format("GTD_REGRESS init_reset demand_scale={} rating_divisor={}", _grid_test_demand_scale, _grid_test_rating_divisor));
+	if (_grid_test_demand_scale != 1 || _grid_test_rating_divisor != 1) return "test scales not reset";
+	return {};
+}
+
+/**
+ * Loading a savegame from before the grid plants (GridBase until before GridSimulation) creates the
+ * plants of its wind turbines, solar farms and batteries. No such save exists, so the plants are
+ * removed from a new game and recreated by the load conversion.
+ * @return Empty string on success, else the failure reason.
+ */
+static std::string GridRegressMissingPlants()
+{
+	Company::Get(_current_company)->money = INT64_MAX / 4;
+	TileIndex centre = TileXY(Map::SizeX() / 2, Map::SizeY() / 2);
+	std::vector<TileIndex> tiles;
+	for (ObjectType type : { OBJECT_WIND_TURBINE, OBJECT_SOLAR_FARM, OBJECT_BATTERY }) {
+		TileIndex t = GridConsoleBuildNear(centre, type, 20);
+		if (t == INVALID_TILE) return "could not build a plant object";
+		tiles.push_back(t);
+	}
+	for (GridPlant *p : GridPlant::Iterate()) {
+		if (!p->IsIndustryPlant()) delete p;
+	}
+	GridCreateMissingObjectPlants();
+	GridCreateMissingObjectPlants(); // must not create a second plant
+	for (TileIndex t : tiles) {
+		uint found = 0;
+		for (const GridPlant *p : GridPlant::Iterate()) {
+			if (p->IsIndustryPlant() || p->tile != t) continue;
+			found++;
+			if (p->owner != _current_company || p->type != GridPlantTypeForObject(GetObjectType(t))) return "recreated plant has the wrong owner or type";
+		}
+		if (found != 1) return fmt::format("{} plants for the object at tile {}", found, t.base());
+	}
+	return {};
+}
+
+/**
+ * The titles of the tutorial story pages are saved as string ids with parameters, never as text
+ * decoded in the language of the server.
+ * @return Empty string on success, else the failure reason.
+ */
+static std::string GridRegressStoryTitles()
+{
+	auto [marker, marker_len] = EncodeUtf8(SCC_ENCODED_STRING);
+	std::string_view raw_param(marker, marker_len);
+	uint pages = 0;
+	for (const StoryPage *page : StoryPage::Iterate()) {
+		std::vector<uint8_t> bytes;
+		EndianBufferWriter<> writer(bytes);
+		writer << page->title;
+		std::string_view title(reinterpret_cast<const char *>(bytes.data()), bytes.size());
+		if (title.find(raw_param) != std::string_view::npos) return fmt::format("story page {} title contains decoded text: {}", page->index.base(), page->title.GetDecodedString());
+		pages++;
+	}
+	GridConsoleReport(fmt::format("GTD_REGRESS story_titles pages={}", pages));
+	if (pages < 2) return "no tutorial step page";
+	return {};
+}
+
+/** A regression test case. */
+struct GridRegressCase {
+	std::string_view name; ///< Name on the console.
+	std::string (*proc)(); ///< Test procedure, returns the failure reason or an empty string.
+};
+
+static const GridRegressCase _grid_regress_cases[] = {
+	{ "route_opposition", GridRegressRouteOpposition },
+	{ "stale_plant", GridRegressStalePlant },
+	{ "thermal_reuse", GridRegressThermalReuse },
+	{ "governor_load", GridRegressGovernorLoad },
+	{ "readonly_company", GridRegressReadOnlyCompany },
+	{ "thermal_orphan", GridRegressThermalOrphan },
+	{ "change_owner", GridRegressChangeOwner },
+	{ "init_reset", GridRegressInitReset },
+	{ "missing_plants", GridRegressMissingPlants },
+	{ "story_titles", GridRegressStoryTitles },
+};
+
+/** @copydoc IConsoleCmdProc */
+static bool ConGridRegress(std::span<std::string_view> argv)
+{
+	if (argv.size() != 2) {
+		IConsolePrint(CC_HELP, "Run a regression test of the power grid as the local company. Usage: 'gtd_regress <case>'.");
+		return true;
+	}
+	for (const GridRegressCase &rc : _grid_regress_cases) {
+		if (rc.name != argv[1]) continue;
+		std::string result = "no local company";
+		if (Company::IsValidID(_local_company)) {
+			Backup<CompanyID> cur_company(_current_company, _local_company);
+			result = rc.proc();
+			cur_company.Restore();
+		}
+		GridConsoleReport(fmt::format("GTD_REGRESS {} {}", rc.name, result.empty() ? "PASS" : "FAIL " + result));
+		return true;
+	}
+	IConsolePrint(CC_ERROR, "Unknown regression test.");
+	return true;
+}
+
+/** Register the console commands of the grid regression tests. */
+void GridRegressRegisterConsoleCommands()
+{
+	IConsole::CmdRegister("gtd_regress", ConGridRegress, ConHookGridNoNetwork);
+}

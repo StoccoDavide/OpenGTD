@@ -26,6 +26,7 @@ CommandCost GridCheckStructureBuild(TileIndex tile, ObjectType type);
 void GridOnStructureBuilt(TileIndex tile, ObjectType type, Owner owner);
 void GridOnStructureRemoved(TileIndex tile, ObjectType type);
 void GridChangeOwner(Owner old_owner, Owner new_owner);
+void GridCreateMissingObjectPlants();
 void GridMarkTopologyDirty();
 void InitializeGrid();
 

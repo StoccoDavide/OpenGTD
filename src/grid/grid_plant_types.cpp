@@ -51,12 +51,12 @@ static constexpr int32_t GRID_YEAR_NEVER_ENDS = 5000000; ///< Last year of techn
  * power in the 1950s, commercial nuclear around 1960, modern wind turbines in the 1980s, combined
  * cycle gas in the 1990s, utility solar in the 2000s and grid batteries in the 2010s.
  *
- * Minimum stable output is enforced only where the dispatch models it (decision 68): nuclear
+ * Minimum stable output is enforced only where the dispatch models it (decision 69): nuclear
  * (baseload, 70 %) and the minimum flow of hydro (20 %). Coal, oil and combined cycle plants are not
  * committed (no start-up decisions), so they may turn down to zero within their ramp; their
  * minimum is 0 in the table so that the plant window shows what the dispatch does. The combined
  * cycle unit is 40 MW (a single-shaft block of about 400 MW scaled like the 30 MW coal unit of
- * about 300-500 MW), so that a first gas grid fits in the default loan (decision 68).
+ * about 300-500 MW), so that a first gas grid fits in the default loan (decision 69).
  */
 static constexpr GridPlantTypeInfo _grid_plant_types[] = {
 	/* type                          kind                  object                name                         console    MW min ramp fuel              eff   CO2  capex/MW  O&M/MW-yr h  first  last  water river head radius town  struct baseload */
@@ -212,7 +212,7 @@ struct GridLearningNode {
  * costs: onshore wind about 4x in 1980, 2x in 1990, 1.5x in 2000, 1.2x in 2010; utility PV about
  * 8x in 2000, 4x in 2010, 1.6x in 2015; lithium-ion storage about 4x in 2010, 2x in 2015, 1.2x in
  * 2020). Before the first year the first value applies, after the last one 1000. Years in between
- * are interpolated linearly (decision 68).
+ * are interpolated linearly (decision 69).
  */
 static const GridLearningNode _grid_learning[] = {
 	{ 1980, 4000, 8000, 4000 },

@@ -145,7 +145,7 @@ Results of the last run (all on macOS, Apple clang 21):
   days, no desync); never over a real network or with several clients. Test console
   commands that bypass the command system are refused in network games.
 - Balance across eras is measured with a scripted reasonable player (`gtd_balance`,
-  `tools/balance_matrix.sh`, docs/opengtd/BALANCE.md, decision 68): 10-year games from 1950,
+  `tools/balance_matrix.sh`, docs/opengtd/BALANCE.md, decision 69): 10-year games from 1950,
   1975, 2000 and 2020 stay solvent and reliable and pay back in 2-10 years; the script never
   reinforces lines, so grids beyond about 240 MW per substation trip lines. No game from 1950
   into the carbon era was played in one run.

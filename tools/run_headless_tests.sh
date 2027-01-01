@@ -41,6 +41,8 @@ L=$(run dyn_bad 5000 4242 tests/headless/dyn_bad -g); check "badly tuned governo
 
 # Step 8: route planner.
 L=$(run plan 20 4242 tests/headless/plan -g); check "route planner" "GTD_PLANTEST PASS" "$L"
+# Route command: the opposition surcharge is in the test cost; a refusing town at one end builds nothing.
+L=$(run regress_route 5 4242 tests/headless/regress_route -g); check "route command test cost equals execution, no partial build" "GTD_REGRESS route_opposition PASS" "$L"
 
 # Step 9: scenarios.
 L=$(run tutorial 9000 4242 tests/headless/tutorial -g); check "tutorial completes" "steps=6 steps_done=6 story_pages=8 " "$L"
@@ -243,9 +245,22 @@ L=$(run reg_bad 12000 4242 tests/headless/reg_bad -g)
 check "regulator fines a company with blackouts" "GTD_REGULATOR company=0 last_saidi=[1-9][0-9]* last_events=[0-9]* last_money=[1-9]" "$L"
 check "sandbox scores and league tables" "GTD_SCORES company=0 value=[1-9][0-9]* reliability=[0-9]* population=[1-9][0-9]* growth=-*[0-9]* league_tables=3 league_elements=3" "$LG"
 
+# Regression tests of fixed grid bugs.
+L=$(run regress_stale_plant 5 4242 tests/headless/regress_stale_plant -g -t 2015); check "demolished plant leaves the topology at once" "GTD_REGRESS stale_plant PASS" "$L"
+L=$(run regress_thermal_reuse 5 4242 tests/headless/regress_thermal_reuse -g); check "plant of a reused non power station industry id is removed" "GTD_REGRESS thermal_reuse PASS" "$L"
+# Governor command right after loading (unsaved topology still empty) tunes the same plants as after one grid hour.
+L=$(run regress_governor_save 300 4242 tests/headless/regress_governor_save -g); check "governor regression save written" "GTD_STRESSBUILD routes=[1-9]" "$L"
+L=$(run regress_governor_load 1 4242 tests/headless/regress_governor_load -g "$ROOT/run/tests/regress_governor_save/save/regress_gov.sav"); check "governor command after loading equals after one hour" "GTD_REGRESS governor_load PASS" "$L"
+L=$(run regress_readonly_company 2 4242 tests/headless/regress_readonly_company -g); check "window texts of a company without grid activity create no ledger" "GTD_REGRESS readonly_company PASS" "$L"
+L=$(run regress_thermal_orphan 2 4242 tests/headless/regress_thermal_orphan -g); check "power station without a substation has no owner and costs no maintenance" "GTD_REGRESS thermal_orphan PASS" "$L"
+L=$(run regress_change_owner 2 4242 tests/headless/regress_change_owner -g); check "merged company ledger moves its pending amounts and is removed" "GTD_REGRESS change_owner PASS" "$L"
+L=$(run regress_init_reset 2 4242 tests/headless/regress_init_reset -g); check "test demand scale and rating divisor reset for a new game" "GTD_REGRESS init_reset PASS" "$L"
+L=$(run regress_missing_plants 2 4242 tests/headless/regress_missing_plants -g -t 2015); check "plants recreated for plant objects of saves before grid plants" "GTD_REGRESS missing_plants PASS" "$L"
+L=$(run regress_story_titles 300 4242 tests/headless/regress_story_titles -g); check "tutorial story page titles are saved as string ids, not decoded text" "GTD_REGRESS story_titles PASS" "$L"
+
 # Balance (docs/opengtd/BALANCE.md): a reasonable player who starts in 1950 (coal) or 2020 (gas, wind
-# and solar) with the default loan never has negative money (checked every month), serves its towns reliably and has an operating
-# profit (before construction) in its fifth year.
+# and solar) with the default loan never has negative money (checked every month), serves its
+# towns reliably and has an operating profit (before construction) in its fifth year.
 tools/balance.sh bal_1950 1950 4242 5 auto > run/tests/bal_1950.txt 2>&1 &
 tools/balance.sh bal_2020 2020 4242 5 auto > run/tests/bal_2020.txt 2>&1 &
 wait

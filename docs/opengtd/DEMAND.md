@@ -148,7 +148,7 @@ one MWh (tariff 100% of the price table, `GridReferencePrice`: £150 in 2020s mo
 
 (None before 2005; interpolated by month; the history loosely follows the EU emissions
 trading scheme: about 30 pounds (2020s) per tonne in 2005 and 2018, 84 in 2022, 120 in 2030.)
-The carbon price of a plant's CO2 is part of its cost in the merit order (decision 68), so
+The carbon price of a plant's CO2 is part of its cost in the merit order (decision 69), so
 from 2005 gas runs before coal as the price rises.
 
 ### CO2 targets

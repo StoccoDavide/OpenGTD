@@ -117,7 +117,7 @@ uint GridTownGrowthFactor(const Town *t)
 	auto it = _grid_towns.find(t->index);
 	if (it == _grid_towns.end() || !Company::IsValidID(it->second.supplier)) return 1000;
 	const GridTownState &ts = it->second;
-	uint tariff = GridGetCompanyState(ts.supplier).tariff;
+	uint tariff = GridFindCompanyState(ts.supplier).tariff;
 	uint factor;
 	if (ts.last_reliability >= 980) {
 		factor = 1000;
@@ -154,7 +154,7 @@ int GridTownServiceLevel(const Town *t)
 		return 0;
 	}
 	/* Expensive electricity holds the town back. */
-	uint tariff = GridGetCompanyState(ts.supplier).tariff;
+	uint tariff = GridFindCompanyState(ts.supplier).tariff;
 	if (tariff > 200) level -= 2;
 	else if (tariff > 130) level -= 1;
 	return std::max(level, 0);

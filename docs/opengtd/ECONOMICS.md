@@ -47,7 +47,7 @@ line tile costs £2,343 and the standard tariff is £2.81/MWh at Low. The balanc
 | Phase shifter (`PhaseShifter`) | 66 kV phase-shifting transformer with bay, 4M | per line | £100,000 | 2 % | £167 |
 | Thermal fixed O&M (`ThermalFixedOM`) | coal plant, 30k per MW per year | per MW of capacity | — | — | £62.50 per MW (40 MW: £2,500) |
 | Thermal variable O&M (`ThermalVariableOM`) | 3 per MWh, not counting fuel | per MWh | £0.075 | — | — |
-| Tariff (`Tariff`) | 150 per MWh: a blended retail price without VAT and levies for a utility that generates, transmits and sells (wholesale 50–100, domestic retail 250+); in 1950 it is the real post-war price of about 1d per kWh (decision 68) | per MWh | £3.75 at 100 % (adjustable 50–300 %) | — | — |
+| Tariff (`Tariff`) | 150 per MWh: a blended retail price without VAT and levies for a utility that generates, transmits and sells (wholesale 50–100, domestic retail 250+); in 1950 it is the real post-war price of about 1d per kWh (decision 69) | per MWh | £3.75 at 100 % (adjustable 50–300 %) | — | — |
 | Blackout penalty (`Penalty`) | 400 per MWh not delivered to a supplied town: regulated customer compensation, about 2.7× the tariff | per MWh | £10 | — | — |
 | Interconnector (`InterconnectorMW`) | AC tie to the neighbouring grid (transformers, bays, reinforcement), 128k per MW of transfer capacity; subsea HVDC links cost about 1M per MW | per MW | £3,200 (100 MW: £320,000; 250 MW: £800,000; 500 MW: £1,600,000) | 2 % | £5.33 per MW |
 | Value of lost load (reference only) | about 17,000 per MWh (UK regulator estimates) | — | — | — | — |
@@ -55,7 +55,7 @@ line tile costs £2,343 and the standard tariff is £2.81/MWh at Low. The balanc
 - **Demolition** costs 10 % of the build cost.
 - **Wind, solar and batteries** are priced at 2020s costs in these rows. They unlock in 1980,
   2000 and 2010 (plant table), and in free play their build price follows a learning curve
-  (`_grid_learning` in `grid_plant_types.cpp`, decision 68): wind 4× the row in 1980, 2× in
+  (`_grid_learning` in `grid_plant_types.cpp`, decision 69): wind 4× the row in 1980, 2× in
   1990, 1.5× in 2000, 1.2× in 2010; solar 8× until 2000, 4× in 2010, 1.6× in 2015, 1.1× in
   2020; batteries 4× until 2010, 2× in 2015, 1.2× in 2020; the row price from 2023. Their O&M
   stays the row's share of the 2020s price. Their capex in the plant table equals these rows
@@ -102,7 +102,7 @@ Map power stations and player-built coal and oil plants use the efficiency of th
 steam plant of the year (below), capped by the technology's efficiency (coal 36 %, oil 33 %).
 Gas turbines (30 %), combined cycle (52 %) and nuclear (33 %) use the value of the plant table.
 The plant's marginal cost in the merit order is this fuel cost plus, from 2005, the carbon
-price times the direct CO2 of its technology (`GridPlantMarginalCost`, decision 68). Gas and nuclear
+price times the direct CO2 of its technology (`GridPlantMarginalCost`, decision 69). Gas and nuclear
 fuel have their own indices (gas dear before North Sea gas, cheap in the 1970s and 1990s,
 400 % in 2022; nuclear fuel dear in the early years, then following the uranium booms):
 

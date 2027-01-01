@@ -494,7 +494,10 @@ The demand/carbon work met the player-built plants and the historic price table 
 - **Unlock years (54)**: the renewables test and the multiplayer test start in 2015, when wind, solar and batteries can be built in free play.
 - **mp_test robustness**: one full `ctest -j8` run (machine load average above 30, other worktrees building) failed because the client never joined and wrote no log at net=1. The test now picks a port no other process uses and logs the client at net=3; afterwards two standalone runs and a full `ctest -j8` run passed. The time limits (perl alarm, 3 s per game day + 90 s) and the kill of the server stay.
 
-## 68. Balance across eras, measured with a scripted reasonable player
+## 68. Commands never read the cached grid topology
+The electrical topology (`_grid_topo`) is derived, unsaved data: it is empty after loading or joining and outdated after building or demolishing until the next grid hour. `CmdSetGovernor` therefore finds its plants from the saved state with `GridFindPlantSubstation(p)`, the same rule the hourly rebuild uses (substations in object pool order, closest first, a power station stays with its owner while that owner has a substation in range). Power station plants the rebuild would drop (invalid or non power station industry) are skipped; a power station is tuned when its substation belongs to the company, as the rebuild would give it to that company. The topology is not rebuilt on load or on demand: the rebuild changes saved state (plants, owners, town suppliers), so running it at another moment on one client would desync. Plants deleted between rebuilds are removed from the cached plant lists at once (`GridSimForgetPlant`), and read-only users skip invalid plant ids.
+
+## 69. Balance across eras, measured with a scripted reasonable player
 `gtd_balance` (console, tests only) plays a reasonable player in a free game without industries:
 it takes the maximum loan, builds the era's best-value plant (coal before 1990, combined cycle gas
 from 1990, plus two wind turbines from 2010 and two solar farms from 2020), connects the largest

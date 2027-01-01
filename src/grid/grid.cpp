@@ -203,6 +203,23 @@ void GridOnStructureBuilt(TileIndex tile, ObjectType type, Owner owner)
 }
 
 /**
+ * Create the missing plants of power plant objects. Savegames from GridBase until before
+ * GridSimulation have wind turbines, solar farms and batteries but no plants.
+ */
+void GridCreateMissingObjectPlants()
+{
+	std::set<TileIndex> have_plant;
+	for (const GridPlant *p : GridPlant::Iterate()) {
+		if (!p->IsIndustryPlant()) have_plant.insert(p->tile);
+	}
+	for (const Object *o : Object::Iterate()) {
+		TileIndex tile = o->location.tile;
+		if (GridPlantTypeForObject(o->type) == GridPlantType::End || have_plant.contains(tile)) continue;
+		GridOnStructureBuilt(tile, o->type, GetTileOwner(tile));
+	}
+}
+
+/**
  * Called when a grid structure is removed (demolished, flooded or bankrupt owner).
  * Removes all spans ending at the structure.
  * @param tile Tile of the structure.
@@ -213,7 +230,10 @@ void GridOnStructureRemoved(TileIndex tile, [[maybe_unused]] ObjectType type)
 	for (GridSpan *s : GetGridSpansAt(tile)) delete s;
 	GridInterconnectorsOnStructureRemoved(tile);
 	for (GridPlant *p : GridPlant::Iterate()) {
-		if (!p->IsIndustryPlant() && p->tile == tile) delete p;
+		if (!p->IsIndustryPlant() && p->tile == tile) {
+			GridSimForgetPlant(p->index);
+			delete p;
+		}
 	}
 	GridMarkTopologyDirty();
 	MarkWholeScreenDirty();
@@ -235,7 +255,15 @@ void GridChangeOwner(Owner old_owner, Owner new_owner)
 			s->owner = new_owner;
 		}
 	}
-	if (new_owner == INVALID_OWNER) _grid_companies.erase(old_owner);
+	/* The ledger goes with the company; a new company reusing the id starts with a fresh one. */
+	auto it = _grid_companies.find(old_owner);
+	if (it != _grid_companies.end()) {
+		if (new_owner != INVALID_OWNER) {
+			GridCompanyState &ns = GridGetCompanyState(new_owner);
+			for (uint i = 0; i < to_underlying(GridLedger::End); i++) ns.pending[i] += it->second.pending[i];
+		}
+		_grid_companies.erase(old_owner);
+	}
 	GridInterconnectorsChangeOwner(old_owner, new_owner);
 	for (GridPlant *p : GridPlant::Iterate()) {
 		if (p->owner != old_owner) continue;
