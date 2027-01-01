@@ -269,6 +269,8 @@ void DrawGridViewportOverlay(const Viewport &vp, const DrawPixelInfo *dpi)
 		}
 	}
 
+	if (_grid_overlay_mode == GridOverlayMode::PhaseAngle) DrawGridPhaseOverlay(vp, dpi);
+
 	DrawGridPlannerPreview(vp, dpi);
 
 	/* Rubber band of the line tool. */
@@ -372,12 +374,18 @@ struct GridToolbarWindow : Window {
 				ShowGridOverviewWindow();
 				break;
 
+			case WID_GRT_PROBE:
+				HandlePlacePushButton(this, widget, SPR_CURSOR_QUERY, HT_RECT);
+				this->last_user_action = widget;
+				break;
+
 			default: break;
 		}
 	}
 
 	std::string GetWidgetString(WidgetID widget, StringID stringid) const override
 	{
+		if (widget == WID_GRT_OVERLAY && _grid_overlay_mode == GridOverlayMode::PhaseAngle) return GetString(STR_GRID_TOOLBAR_OVERLAY_PHASE);
 		if (widget == WID_GRT_OVERLAY) return GetString(STR_GRID_TOOLBAR_OVERLAY_OFF + to_underlying(_grid_overlay_mode));
 		return this->Window::GetWidgetString(widget, stringid);
 	}
@@ -434,6 +442,10 @@ struct GridToolbarWindow : Window {
 				PlaceProc_DemolishArea(tile);
 				break;
 
+			case WID_GRT_PROBE:
+				ShowGridProbeWindow(tile);
+				break;
+
 			case WID_GRT_PLANNER:
 				if (GetGridStructureType(tile) != OBJECT_SUBSTATION) {
 					ShowErrorMessage(GetEncodedString(STR_ERROR_GRID_CAN_T_BUILD_LINE), GetEncodedString(STR_ERROR_GRID_ROUTE_NEEDS_SUBSTATIONS), WarningLevel::Info);
@@ -473,6 +485,7 @@ struct GridToolbarWindow : Window {
 
 	void OnMouseLoop() override
 	{
+		if (this->last_user_action == WID_GRT_PROBE && this->IsWidgetLowered(WID_GRT_PROBE)) GridProbeHover(this);
 		if (!_grid_line_tool_active || _grid_line_start == INVALID_TILE) return;
 		TileIndex cursor = (_thd.pos.x >= 0 && _thd.pos.y >= 0) ? TileVirtXY(_thd.pos.x, _thd.pos.y) : INVALID_TILE;
 		if (cursor != this->last_cursor_tile) {
@@ -503,6 +516,7 @@ struct GridToolbarWindow : Window {
 		Hotkey('6', "solar", WID_GRT_SOLAR),
 		Hotkey('7', "battery", WID_GRT_BATTERY),
 		Hotkey('8', "planner", WID_GRT_PLANNER),
+		Hotkey('9', "probe", WID_GRT_PROBE),
 		Hotkey('D', "demolish", WID_GRT_DEMOLISH),
 		Hotkey('O', "overlay", WID_GRT_OVERLAY),
 		Hotkey('G' | WKC_GLOBAL_HOTKEY | WKC_SHIFT, "overview", WID_GRT_OVERVIEW),
@@ -524,6 +538,7 @@ static constexpr std::initializer_list<NWidgetPart> _nested_grid_toolbar_widgets
 		NWidget(WWT_TEXTBTN, Colours::DarkGreen, WID_GRT_SOLAR), SetFill(0, 1), SetStringTip(STR_GRID_TOOLBAR_SOLAR, STR_GRID_TOOLBAR_SOLAR_TOOLTIP),
 		NWidget(WWT_TEXTBTN, Colours::DarkGreen, WID_GRT_BATTERY), SetFill(0, 1), SetStringTip(STR_GRID_TOOLBAR_BATTERY, STR_GRID_TOOLBAR_BATTERY_TOOLTIP),
 		NWidget(WWT_TEXTBTN, Colours::DarkGreen, WID_GRT_PLANNER), SetFill(0, 1), SetStringTip(STR_GRID_TOOLBAR_PLANNER, STR_GRID_TOOLBAR_PLANNER_TOOLTIP),
+		NWidget(WWT_TEXTBTN, Colours::DarkGreen, WID_GRT_PROBE), SetFill(0, 1), SetStringTip(STR_GRID_TOOLBAR_PROBE, STR_GRID_TOOLBAR_PROBE_TOOLTIP),
 		NWidget(WWT_IMGBTN, Colours::DarkGreen, WID_GRT_DEMOLISH), SetToolbarMinimalSize(1), SetFill(0, 1), SetSpriteTip(SPR_IMG_DYNAMITE, STR_TOOLTIP_DEMOLISH_BUILDINGS_ETC),
 		NWidget(WWT_PUSHTXTBTN, Colours::DarkGreen, WID_GRT_OVERLAY), SetFill(0, 1), SetToolTip(STR_GRID_TOOLBAR_OVERLAY_TOOLTIP),
 		NWidget(WWT_PUSHTXTBTN, Colours::DarkGreen, WID_GRT_OVERVIEW), SetFill(0, 1), SetStringTip(STR_GRID_TOOLBAR_OVERVIEW, STR_GRID_TOOLBAR_OVERVIEW_TOOLTIP),
@@ -955,5 +970,5 @@ void ShowGridStructureWindow(TileIndex tile)
 /** Called after every grid step to refresh windows and the overlay. */
 void GridGuiOnStep()
 {
-	if (_grid_overlay_mode == GridOverlayMode::Loading || _grid_overlay_mode == GridOverlayMode::Stability) MarkWholeScreenDirty();
+	if (_grid_overlay_mode == GridOverlayMode::Loading || _grid_overlay_mode == GridOverlayMode::Stability || _grid_overlay_mode == GridOverlayMode::PhaseAngle) MarkWholeScreenDirty();
 }

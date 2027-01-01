@@ -34,7 +34,10 @@
 #include "grid_sim.h"
 #include "grid_planner.h"
 #include "grid_planner_cmd.h"
+#include "grid_gui.h"
+#include "../viewport_func.h"
 #include "../industry.h"
+#include "../misc_cmd.h"
 
 #include "../safeguards.h"
 
@@ -238,9 +241,9 @@ std::string GridConsoleConnect(TileIndex from, TileIndex to)
  * Connect the power station closest to the largest town to that town.
  * @return Empty string on success, else the failure reason.
  */
-static std::string GridBuildTestInner()
+static std::string GridBuildTestInner(bool free_money = true)
 {
-	Company::Get(_local_company)->money = INT64_MAX / 4;
+	if (free_money) Company::Get(_local_company)->money = INT64_MAX / 4;
 	const Town *town = nullptr;
 	for (const Town *t : Town::Iterate()) {
 		if (town == nullptr || t->cache.population > town->cache.population) town = t;
@@ -282,6 +285,29 @@ static bool ConGridBuildTest(std::span<std::string_view> argv)
 }
 
 /** @copydoc IConsoleCmdProc */
+static bool ConGridEconTest(std::span<std::string_view> argv)
+{
+	if (argv.empty()) {
+		IConsolePrint(CC_HELP, "Economy test: take the maximum loan and connect the power station closest to the largest town with it, paying normal prices. Usage: 'gtd_econtest'.");
+		return true;
+	}
+	std::string result;
+	if (!Company::IsValidID(_local_company)) {
+		result = "no local company";
+	} else {
+		Backup<CompanyID> cur_company(_current_company, _local_company);
+		Command<Commands::IncreaseLoan>::Do(DoCommandFlag::Execute, LoanCommand::Max, 0);
+		const Company *c = Company::Get(_local_company);
+		Money before = c->money;
+		result = GridBuildTestInner(false);
+		GridConsoleReport(fmt::format("GTD_ECONTEST cost={} money={} loan={} max_loan={}", before - c->money, c->money, c->current_loan, c->GetMaxLoan()));
+		cur_company.Restore();
+	}
+	GridConsoleReport(result.empty() ? "GTD_ECONTEST PASS" : "GTD_ECONTEST FAIL " + result);
+	return true;
+}
+
+/** @copydoc IConsoleCmdProc */
 static bool ConGridReport(std::span<std::string_view> argv)
 {
 	if (argv.empty()) {
@@ -305,6 +331,19 @@ static bool ConGridReport(std::span<std::string_view> argv)
 	for (const auto &[cid, cs] : _grid_companies) {
 		GridConsoleReport(fmt::format("GTD_LEDGER company={} tariff={} sales={} fuel={} maint={} penalties={} last_sales={} energy={} last_energy={}",
 			cid.base(), cs.tariff, -cs.month_money[0], cs.month_money[1], cs.month_money[2], cs.month_money[3], -cs.last_money[0], FixToInt(cs.month_energy), FixToInt(cs.last_energy)));
+	}
+	for (const Company *c : Company::Iterate()) {
+		/* Finances as the finance window shows them: this year and last year, by category (positive = cost). */
+		auto year = [&](int y) {
+			const Expenses &e = c->yearly_expenses[y];
+			Money total = 0;
+			for (Money m : e) total += m;
+			return fmt::format("sales={} fuel={} maint={} penalties={} construction={} interest={} total={}",
+				-e[ExpensesType::TrainRevenue], e[ExpensesType::TrainRun], e[ExpensesType::Property], e[ExpensesType::RoadVehRun],
+				e[ExpensesType::Construction], e[ExpensesType::LoanInterest], -total);
+		};
+		GridConsoleReport(fmt::format("GTD_FINANCE company={} year={} money={} loan={} value={} this_year: {} last_year: {}",
+			c->index.base(), TimerGameEconomy::year.base(), c->money, c->current_loan, c->old_economy[0].company_value, year(0), year(1)));
 	}
 	for (const GridPlant *p : GridPlant::Iterate()) {
 		if (!Company::IsValidID(p->owner)) continue;
@@ -568,6 +607,107 @@ static bool ConGridSaveDated(std::span<std::string_view> argv)
 	return true;
 }
 
+/**
+ * Print the probe data of one bus.
+ * @param bus Bus index in #_grid_probe.
+ */
+static void GridConsoleProbeBus(uint32_t bus)
+{
+	const GridProbeBus &pb = _grid_probe.buses[bus];
+	const GridProbeIsland &isl = _grid_probe.islands[pb.island];
+	GridConsoleReport(fmt::format("GTD_PROBE_BUS tile={} x={} y={} island={} slack={} theta_urad={} theta_ddeg={} inj_kw={} load={} served={} gen={} blackout={}",
+		pb.tile.base(), TileX(pb.tile), TileY(pb.tile), pb.island, isl.slack == bus ? 1 : 0, FixToInt(pb.theta * 1000000), GridAngleDeciDegrees(pb.theta), FixToInt(pb.injection * 1000),
+		FixToInt(pb.load), FixToInt(pb.served), FixToInt(pb.gen), (isl.load > 0 && isl.served <= 0) ? 1 : 0));
+}
+
+/**
+ * Print the probe data of one branch.
+ * @param br Branch.
+ */
+static void GridConsoleProbeBranch(const GridProbeBranch &br)
+{
+	const GridProbeBus &a = _grid_probe.buses[br.bus_a];
+	const GridProbeBus &b = _grid_probe.buses[br.bus_b];
+	int loading = br.rating > 0 ? static_cast<int>(FixToInt(FixDiv(FixAbs(br.flow), br.rating) * 100)) : 0;
+	GridConsoleReport(fmt::format("GTD_PROBE_LINE a={} b={} length={} in_service={} b_mmw={} shift_urad={} theta_a_urad={} theta_b_urad={} flow_kw={} rating_mw={} loading_pct={} heat_pct={}",
+		a.tile.base(), b.tile.base(), br.length, br.in_service ? 1 : 0, FixToInt(br.susceptance * 1000), FixToInt(br.phase_shift * 1000000),
+		FixToInt(a.theta * 1000000), FixToInt(b.theta * 1000000), FixToInt(br.flow * 1000), FixToInt(br.rating), loading, FixToInt(br.temperature * 100)));
+}
+
+/** @copydoc IConsoleCmdProc */
+static bool ConGridProbe(std::span<std::string_view> argv)
+{
+	if (argv.size() != 2) {
+		IConsolePrint(CC_HELP, "Measure phase angles, line flows and heating at a grid tile, or everywhere. Usage: 'gtd_probe <tile>|all'.");
+		return true;
+	}
+	const GridProbeState &p = _grid_probe;
+	if (argv[1] == "all") {
+		GridConsoleReport(fmt::format("GTD_PROBE_ALL hour={} buses={} branches={} islands={}", p.hour, p.buses.size(), p.branches.size(), p.islands.size()));
+		for (size_t i = 0; i < p.islands.size(); i++) {
+			const GridProbeIsland &isl = p.islands[i];
+			GridConsoleReport(fmt::format("GTD_PROBE_ISLAND id={} slack_tile={} slack_theta_urad={} buses={} load={} served={} gen={}",
+				i, p.buses[isl.slack].tile.base(), FixToInt(p.buses[isl.slack].theta * 1000000), isl.num_buses, FixToInt(isl.load), FixToInt(isl.served), FixToInt(isl.gen)));
+		}
+		for (uint32_t b = 0; b < p.buses.size(); b++) GridConsoleProbeBus(b);
+		for (const GridProbeBranch &br : p.branches) GridConsoleProbeBranch(br);
+		/* The probe window text of the bus with the largest angle, the most interesting one. */
+		const GridProbeBus *widest = nullptr;
+		for (const GridProbeBus &pb : p.buses) {
+			if (widest == nullptr || FixAbs(pb.theta) > FixAbs(widest->theta)) widest = &pb;
+		}
+		if (widest != nullptr) {
+			std::vector<std::string> lines;
+			GridBuildProbeLines(widest->tile, lines);
+			for (const std::string &l : lines) GridConsoleReport("GTD_PROBE_TEXT " + l);
+		}
+		return true;
+	}
+	auto tile = ParseInteger(argv[1]);
+	if (!tile.has_value() || *tile >= Map::Size()) return false;
+	GridProbeTarget target = GridResolveProbeTarget(TileIndex(*tile));
+	GridConsoleReport(fmt::format("GTD_PROBE tile={} hour={} bus={} branch={}", *tile, p.hour, target.bus, target.branch));
+	if (target.bus >= 0) {
+		GridConsoleProbeBus(static_cast<uint32_t>(target.bus));
+		for (const GridProbeBranch &br : p.branches) {
+			if (br.bus_a == static_cast<uint32_t>(target.bus) || br.bus_b == static_cast<uint32_t>(target.bus)) GridConsoleProbeBranch(br);
+		}
+	} else if (target.branch >= 0) {
+		GridConsoleProbeBranch(p.branches[target.branch]);
+	}
+	std::vector<std::string> lines;
+	GridBuildProbeLines(TileIndex(*tile), lines);
+	for (const std::string &l : lines) GridConsoleReport("GTD_PROBE_TEXT " + l);
+	return true;
+}
+
+/** @copydoc IConsoleCmdProc */
+static bool ConGridProbeWindow(std::span<std::string_view> argv)
+{
+	if (argv.size() != 2) {
+		IConsolePrint(CC_HELP, "GUI only: open the probe window on a tile (or on the bus with the largest angle), scroll there and show the phase angle overlay. Usage: 'gtd_probe_window <tile>|widest'.");
+		return true;
+	}
+	TileIndex tile = INVALID_TILE;
+	if (argv[1] == "widest") {
+		const GridProbeBus *widest = nullptr;
+		for (const GridProbeBus &pb : _grid_probe.buses) {
+			if (widest == nullptr || FixAbs(pb.theta) > FixAbs(widest->theta)) widest = &pb;
+		}
+		if (widest != nullptr) tile = widest->tile;
+	} else {
+		auto v = ParseInteger(argv[1]);
+		if (v.has_value() && *v < Map::Size()) tile = TileIndex(*v);
+	}
+	if (tile == INVALID_TILE) return false;
+	_grid_overlay_mode = GridOverlayMode::PhaseAngle;
+	ShowGridProbeWindow(tile);
+	ScrollMainWindowToTile(tile, true);
+	MarkWholeScreenDirty();
+	GridConsoleReport(fmt::format("GTD_PROBE_WINDOW tile={}", tile.base()));
+	return true;
+}
+
 /** Register the power grid console commands. */
 void GridRegisterConsoleCommands()
 {
@@ -575,6 +715,7 @@ void GridRegisterConsoleCommands()
 	IConsole::CmdRegister("gtd_hash", ConGridHash);
 	IConsole::CmdRegister("gtd_cmdtest", ConGridCommandTest, ConHookGridNoNetwork);
 	IConsole::CmdRegister("gtd_buildtest", ConGridBuildTest, ConHookGridNoNetwork);
+	IConsole::CmdRegister("gtd_econtest", ConGridEconTest, ConHookGridNoNetwork);
 	IConsole::CmdRegister("gtd_report", ConGridReport);
 	IConsole::CmdRegister("gtd_save_dated", ConGridSaveDated);
 	IConsole::CmdRegister("gtd_governor", ConGridGovernor, ConHookGridNoNetwork);
@@ -583,6 +724,8 @@ void GridRegisterConsoleCommands()
 	IConsole::CmdRegister("gtd_rating_divisor", ConGridRatingDivisor, ConHookGridNoNetwork);
 	IConsole::CmdRegister("gtd_stressbuild", ConGridStressBuild, ConHookGridNoNetwork);
 	IConsole::CmdRegister("gtd_tileinfo", ConGridTileInfo);
+	IConsole::CmdRegister("gtd_probe", ConGridProbe);
+	IConsole::CmdRegister("gtd_probe_window", ConGridProbeWindow);
 	IConsole::CmdRegister("gtd_tutorial_autoplay", ConGridTutorialAutoplay, ConHookGridNoNetwork);
 	IConsole::CmdRegister("gtd_selftest", ConGridSelfTest, ConHookGridNoNetwork);
 	GridPlannerRegisterConsoleCommands();

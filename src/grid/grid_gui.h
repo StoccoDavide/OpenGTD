@@ -15,6 +15,8 @@
 #include "../gfx_type.h"
 #include "../viewport_type.h"
 #include "../window_type.h"
+#include "grid_type.h"
+#include "grid_fixed.h"
 
 /** What the grid overlay in the main viewport shows. */
 enum class GridOverlayMode : uint8_t {
@@ -22,6 +24,7 @@ enum class GridOverlayMode : uint8_t {
 	Wires, ///< Wires in neutral colour.
 	Loading, ///< Wires coloured by loading.
 	Stability, ///< Substations coloured by dynamic stability.
+	PhaseAngle, ///< Buses coloured by voltage phase angle, arrows for the flow direction.
 	End, ///< End marker.
 };
 
@@ -36,6 +39,24 @@ void ShowGridPlannerWindow(TileIndex from, TileIndex to);
 void ShowGridStructureWindow(TileIndex tile);
 void DrawGridViewportOverlay(const Viewport &vp, const DrawPixelInfo *dpi);
 void GridGuiOnStep();
+
+/* grid_probe_gui.cpp */
+
+/** What the probe tool measures for a clicked tile. */
+struct GridProbeTarget {
+	int bus = -1; ///< Bus index in #_grid_probe, or -1.
+	int branch = -1; ///< Branch index in #_grid_probe (for lines and pass-through pylons), or -1.
+	GridSpanID span = GridSpanID::Invalid(); ///< Span under the cursor, if any.
+	GridPlantID plant = GridPlantID::Invalid(); ///< Plant on the tile, if any.
+};
+
+int64_t GridAngleDeciDegrees(Fix theta);
+const GridSpan *GridFindSpanOverTile(TileIndex tile);
+GridProbeTarget GridResolveProbeTarget(TileIndex tile);
+void GridBuildProbeLines(TileIndex tile, std::vector<std::string> &lines);
+void ShowGridProbeWindow(TileIndex tile);
+void GridProbeHover(Window *w);
+void DrawGridPhaseOverlay(const Viewport &vp, const DrawPixelInfo *dpi);
 
 void CcGridBuildPylonForLine(Commands cmd, const CommandCost &result, TileIndex tile, ObjectType type, uint8_t view);
 void CcGridBuildLine(Commands cmd, const CommandCost &result, TileIndex tile_a, TileIndex tile_b);

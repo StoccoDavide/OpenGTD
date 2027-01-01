@@ -24,6 +24,7 @@ enum GridToolbarWidgets : WidgetID {
 	WID_GRT_DEMOLISH, ///< Demolish.
 	WID_GRT_OVERLAY, ///< Cycle the grid overlay mode.
 	WID_GRT_OVERVIEW, ///< Open the grid overview.
+	WID_GRT_PROBE, ///< Probe tool: measure angles and flows at a structure.
 };
 
 /** Widgets of the #GridOverviewWindow class. */
@@ -57,6 +58,15 @@ enum GridPlannerWidgets : WidgetID {
 	WID_GRP_CHEAP, ///< Build the cheap route.
 	WID_GRP_BALANCED, ///< Build the balanced route.
 	WID_GRP_ACCEPTED, ///< Build the accepted route.
+};
+
+/** Widgets of the #GridProbeWindow class. */
+enum GridProbeWidgets : WidgetID {
+	WID_GPR_CAPTION, ///< Caption.
+	WID_GPR_LOCATION, ///< Centre view on the probed bus.
+	WID_GPR_PANEL, ///< Measurements.
+	WID_GPR_SCROLLBAR, ///< Scrollbar of the measurements.
+	WID_GPR_EXPLAIN, ///< Plain words explanation.
 };
 
 #endif /* WIDGETS_GRID_WIDGET_H */

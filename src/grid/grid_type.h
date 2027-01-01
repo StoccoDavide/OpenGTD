@@ -44,5 +44,6 @@ static constexpr uint GRID_MAX_SUBSTATION_SPANS = 8; ///< Maximum number of span
 static constexpr uint GRID_PLANT_CONNECT_RADIUS = 6; ///< Plants connect to a substation within this many tiles.
 static constexpr uint GRID_TOWN_CONNECT_RADIUS = 12; ///< Towns are served by a substation within this many tiles of the centre.
 static constexpr uint GRID_HOURS_PER_DAY = 24; ///< Grid steps per economy day.
+static constexpr uint GRID_TILE_LENGTH_M = 500; ///< Length of one tile for line costs and display, in metres (see DECISIONS.md and docs/opengtd/ECONOMICS.md).
 
 #endif /* GRID_TYPE_H */

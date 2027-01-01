@@ -18,6 +18,7 @@
 #include "grid_base.h"
 
 Money GridGetStructureBuildCost(ObjectType type);
+int64_t GridGetStructureRealCost(ObjectType type);
 Money GridGetStructureClearCost(ObjectType type);
 Money GridGetLineBuildCost(uint length);
 CommandCost GridCheckStructureBuild(TileIndex tile, ObjectType type);
