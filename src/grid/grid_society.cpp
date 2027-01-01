@@ -131,6 +131,35 @@ uint GridTownGrowthFactor(const Town *t)
 }
 
 /**
+ * Service level of a town by the power grid, used by town growth in place of served stations.
+ * In OpenGTD the player does not transport passengers or goods; a town develops on its own
+ * when it receives reliable and affordable electricity.
+ * @param t Town.
+ * @return 0 (not supplied or frequent blackouts) to 5 (reliable and cheap power).
+ */
+int GridTownServiceLevel(const Town *t)
+{
+	auto it = _grid_towns.find(t->index);
+	if (it == _grid_towns.end() || !Company::IsValidID(it->second.supplier)) return 0;
+	const GridTownState &ts = it->second;
+	int level;
+	if (ts.last_reliability >= 980) {
+		level = 5;
+	} else if (ts.last_reliability >= 900) {
+		level = 3;
+	} else if (ts.last_reliability >= 700) {
+		level = 1;
+	} else {
+		return 0;
+	}
+	/* Expensive electricity holds the town back. */
+	uint tariff = GridGetCompanyState(ts.supplier).tariff;
+	if (tariff > 200) level -= 2;
+	else if (tariff > 130) level -= 1;
+	return std::max(level, 0);
+}
+
+/**
  * Adjust the normal growth interval of a town for its power supply.
  * @param t Town.
  * @param rate Growth interval in ticks.

@@ -83,3 +83,6 @@ was chosen each time.
 
 ## 27. Shipped identity is "opengtd"
 The executable, package, bundle (OpenGTD.app, io.github.opengtd.opengtd), install directory and desktop entry are named OpenGTD/opengtd, so an install never overwrites or shadows a real OpenTTD. The CMake target stays `openttd` so upstream tests and scripts keep working. The package homepage points at the upstream OpenTTD repository as the source this fork is based on; the description says "not an official OpenTTD project".
+
+## 28. Grid-only gameplay: the player builds only the power grid
+The main toolbar no longer shows rail, road, tram, water and airport construction, vehicle lists, stations or subsidies (and their hotkeys are ignored). A Power grid button is added and the grid toolbar opens at game start. Towns develop on their own: a town's grid service level (0-5, from last month's reliability and the tariff) counts like served stations in OpenTTD's town growth (GetNormalGrowthRate and the "unserved town" malus in UpdateTownGrowth). Fuel comes from the market or from vehicles/industries without player-built transport. Measured: same seed, 30000 ticks, powered town 76 houses vs 59 without a grid.
