@@ -792,7 +792,7 @@ void ShowIndustryViewWindow(IndustryID industry);
 static bool ConGridShow(std::span<std::string_view> argv)
 {
 	if (argv.size() < 2) {
-		IConsolePrint(CC_HELP, "Open a window of the game (used for screenshots of the manual). Usage: 'gtd_show toolbar|overview|story|goals|help|manual|settings [advisors]|news|finances|industry [<id>]|scenario|closeall|structure <tile>|object <pylon|substation|wind|solar|battery>|town [<id>]|substation town|town2|station|planner <from> <to>'.");
+		IConsolePrint(CC_HELP, "Open a window of the game (used for screenshots of the manual). Usage: 'gtd_show toolbar|overview|story|goals|help|manual|settings [advisors|limitations]|news|finances|industry [<id>]|scenario|closeall|structure <tile>|object <pylon|substation|wind|solar|battery>|town [<id>]|substation town|town2|station|planner <from> <to>'.");
 		IConsolePrint(CC_HELP, "  'scenario' scrolls the map to the town of the running scenario. 'closeall' closes all windows that are not sticky.");
 		IConsolePrint(CC_HELP, "  'object' opens your structure of a type closest to the scenario town; 'industry' opens the power station of the scenario, or the industry with that id.");
 		IConsolePrint(CC_HELP, "  'substation' opens your substation closest to the scenario town, second town or power station; 'planner' plans a route between two of them.");
@@ -812,7 +812,10 @@ static bool ConGridShow(std::span<std::string_view> argv)
 	} else if (what == "manual") {
 		ShowOpenGTDManual();
 	} else if (what == "settings") {
-		ShowGameOptionsSettings(argv.size() == 3 && argv[2] == "advisors" ? STR_CONFIG_SETTING_ADVISORS : STR_NULL);
+		StringID page = STR_NULL;
+		if (argv.size() == 3 && argv[2] == "advisors") page = STR_CONFIG_SETTING_ADVISORS;
+		if (argv.size() == 3 && argv[2] == "limitations") page = STR_CONFIG_SETTING_LIMITATIONS;
+		ShowGameOptionsSettings(page);
 	} else if (what == "news") {
 		ShowMessageHistory();
 	} else if (what == "closeall") {

@@ -88,7 +88,8 @@ news_check() {
 }
 L=$(run news 30000 4242 tests/headless/news -g)
 news_check "overloaded grid" "$L" 1000 30 100
-check "no subsidies in a new game" "GTD_NEWS .* subsidies=0 subsidy_pool=0 subsidy_duration=0 " "$L"
+LAST=$(grep "GTD_NEWS " "$L" | tail -1)
+case "$LAST" in *" subsidies=0 subsidy_pool=0 subsidy_duration=0 "*) echo "PASS no subsidies in a new game";; *) echo "FAIL no subsidies in a new game: $LAST"; FAIL=1;; esac
 L=$(run news_collapse 30000 4242 tests/headless/news_collapse -g)
 news_check "collapsing weak region" "$L" 1000 30 100
 # The shipped scenario saves store subsidy_duration=1: still no subsidy is offered in 13 months.

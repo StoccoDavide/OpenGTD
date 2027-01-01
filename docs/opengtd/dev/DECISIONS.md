@@ -598,9 +598,10 @@ docs/opengtd/BALANCE.md. Changes (tables and two small functions):
   is still not fetched.
 - **Subsidies**: `difficulty.subsidy_duration` defaults to 0 and the monthly subsidy timer never
   offers a subsidy, whatever the value in the game (old saves and the shipped scenarios store 1);
-  offers left in old saves run out without news. This removes one `RandomRange(16)` call per month
+  offers left in old saves still expire with OpenTTD's news. This removes one `RandomRange(16)` call per month
   from the game's random stream, so games develop differently from before (towns, industries);
-  the headless tests and balance checks pass unchanged.
+  the headless tests and balance checks pass. Negative control: with OpenTTD's subsidy code, the
+  `news_subsidy` run (economy tutorial save, 13 months) offers 4 subsidies; with this change none.
 - **Settings window**: transport, vehicle, station, signal, timetable, cargo distribution,
   subsidy and AI company settings are added to a container that is never shown instead of the
   settings tree. The settings themselves, their savegame and config entries and their strings are
