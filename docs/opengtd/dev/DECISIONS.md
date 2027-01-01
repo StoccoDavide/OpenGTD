@@ -575,8 +575,8 @@ procedural drawings in `src/grid/grid_line_draw.cpp`; no sprite files, no origin
 state (the look is derived from the spans, whose type is already saved).
 - **One geometry table** (`GridTowerShape`) gives the height of each structure and where every
   conductor and the earth wire hang; the pylon drawing and the wires use the same table, so every
-  conductor ends at its insulator. Light: wooden pole, 22 world pixels, crossarm with two pin
-  insulators and one on top of the pole, no earth wire. Standard: single circuit lattice tower,
+  conductor ends at its insulator. Light: wooden pole, 22 world pixels, one crossarm fixed to the
+  side of the pole with three pin insulators side by side, no earth wire. Standard: single circuit lattice tower,
   46 px, body up to a waist, a two-legged head with one wide crossarm (middle phase in the window),
   earth wire peak. Heavy: double circuit lattice tower, 66 px, three crossarms on each side, twin
   bundles (a spacer under each string when zoomed in), earth wire on top. Substations get a steel
@@ -617,3 +617,7 @@ state (the look is derived from the spans, whose type is already saved).
   standard spans, 256x256, BMP, best of 3, per screenshot): overlay off 3.78 s before (transmitter
   sprites) / 4.33 s after (procedural pylons); wires 6.53 s before / 6.19 s after, i.e. pylons and
   all conductors cost no more than the old single wire (the span cache replaced per-draw work).
+- Known limit: a wire piece is sorted by the bounding box of the span's centre line; the outer
+  conductors hang up to 9 world px beside it, so on diagonal lines a tall building on the
+  neighbouring tile may hide them slightly wrongly. Interconnector tie lines end on a double
+  circuit gantry of their substation (one circuit per level, at most two drawn).

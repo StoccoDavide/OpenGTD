@@ -49,8 +49,8 @@ struct GridTowerShape {
 
 /** Pylons of the overhead line types: wooden pole, single circuit lattice tower, double circuit lattice tower. */
 static const GridTowerShape _grid_tower_shapes[] = {
-	/* Light: three pin insulators, two on the crossarm and one on top of the pole. */
-	{ 22, 3, {{ { -5.0f, 21.0f }, { 0.0f, 23.5f }, { 5.0f, 21.0f } }}, false, { 0.0f, 0.0f }, {{ 1, 0 }}, 1 },
+	/* Light: three pin insulators side by side on a crossarm fixed to the side of the pole. */
+	{ 22, 3, {{ { -5.0f, 21.0f }, { 0.0f, 21.0f }, { 5.0f, 21.0f } }}, false, { 0.0f, 0.0f }, {{ 1, 0 }}, 1 },
 	/* Standard: one wide crossarm with a window for the middle phase, earth wire on a peak. */
 	{ 46, 3, {{ { -9.0f, 36.0f }, { 0.0f, 36.0f }, { 9.0f, 36.0f } }}, true, { 0.0f, 46.0f }, {{ 0, 2 }}, 2 },
 	/* Heavy: two circuits on three crossarm levels, earth wire on top. */
@@ -353,17 +353,16 @@ static void DrawGridTower(const GridTowerPainter &p, GridLineType type)
 			/* Wooden pole with a crossarm and pin insulators. */
 			PixelColour wood = GetColourGradient(Colours::Brown, Shade::Dark);
 			PixelColour arm = GetColourGradient(Colours::Brown, Shade::Light);
-			p.Line(0, 0, 0, 0, 0, shape.height, wood, 1.2f);
+			/* The pole stands a little behind the crossarm (along the line), so the middle pin is free. */
+			const float pole = -1.0f;
+			p.Line(0, pole, 0, 0, pole, shape.height, wood, 1.2f);
 			p.Line(-5.5f, 0, 19.5f, 5.5f, 0, 19.5f, arm, 0.8f);
 			if (p.zoom <= ZoomLevel::Normal) {
-				p.Line(-3.0f, 0, 19.5f, 0, 0, 16.5f, arm);
-				p.Line(3.0f, 0, 19.5f, 0, 0, 16.5f, arm);
+				p.Line(-3.0f, 0, 19.5f, 0, pole, 16.5f, arm);
+				p.Line(3.0f, 0, 19.5f, 0, pole, 16.5f, arm);
 			}
 			if (p.zoom <= ZoomLevel::Out2x) {
-				for (const GridConductorPoint &c : std::span(shape.points.data(), shape.conductors)) {
-					float base = c.s == 0 ? shape.height : 19.5f;
-					p.Line(c.s, 0, base, c.s, 0, c.h, steel.insulator, 0.8f);
-				}
+				for (const GridConductorPoint &c : std::span(shape.points.data(), shape.conductors)) p.Line(c.s, 0, 19.5f, c.s, 0, c.h, steel.insulator, 0.8f);
 			}
 			break;
 		}
@@ -499,6 +498,18 @@ static void DrawGridLineStructurePiece(const ViewportProceduralSprite &ps, ZoomL
 			DrawGridSealingEnd(p);
 		}
 	});
+	/* The tie line of an interconnector ends on a double circuit gantry facing the map edge. */
+	if (_grid_interconnectors.contains(tile)) {
+		TileIndex edge = GridInterconnectorEdgeTile(tile);
+		float dx = static_cast<float>(TileX(edge)) - TileX(tile);
+		float dy = static_cast<float>(TileY(edge)) - TileY(tile);
+		float len = std::hypot(dx, dy);
+		if (len > 0) {
+			dx /= len;
+			dy /= len;
+			DrawGridGantry({ ps.a.x + dx * GRID_GANTRY_OFFSET, ps.a.y + dy * GRID_GANTRY_OFFSET, static_cast<float>(ps.a.z), -dy, dx, zoom }, _grid_gantry_shapes[1]);
+		}
+	}
 }
 
 /**
@@ -518,14 +529,14 @@ void DrawGridLineStructureTile(const TileInfo *ti, ObjectType type)
 		bb_min = { foot.x - 2, foot.y - 2, foot.z };
 		bb_max = { foot.x + 1, foot.y + 1, foot.z + height };
 	} else {
-		if (GridDrawSpansAt(ti->tile).empty()) return;
+		if (GridDrawSpansAt(ti->tile).empty() && !_grid_interconnectors.contains(ti->tile)) return;
 		/* Above the transformers of the substation sprite (same tile), so the gantries are drawn after them. */
 		height = 18;
 		bb_min = { foot.x - half, foot.y - half, foot.z + 1 };
-		bb_max = { foot.x + half - 1, foot.y + half - 1, foot.z + 24 };
+		bb_max = { foot.x + half, foot.y + half, foot.z + 24 };
 	}
 	/* The tile and everything above it up to the top of the structure; crossarms reach beyond the tile. */
-	int margin = static_cast<int>(ZOOM_BASE) * 24;
+	int margin = static_cast<int>(ZOOM_BASE) * 36;
 	Point top = RemapCoords(foot.x, foot.y, foot.z + height);
 	Point bottom = RemapCoords(foot.x, foot.y, foot.z);
 	Rect screen{ bottom.x - margin, top.y - margin, bottom.x + margin, bottom.y + margin };
@@ -650,12 +661,13 @@ static PixelColour GridSpanColour(const GridSpan *s)
  * @param tile End of the span.
  * @param other Other end of the span.
  * @param type Line type of the span.
+ * @param count Number of conductors drawn (three per circuit).
  * @param lx Left of the span direction (from its first to its second end), X.
  * @param ly Left of the span direction, Y.
  * @param[out] out Conductors, then the earth wire.
  * @param[out] earth Whether there is an earth wire at this end.
  */
-static void GridSpanEndPoints(TileIndex tile, TileIndex other, GridLineType type, float lx, float ly, std::array<GridWorldPoint, 7> &out, bool &earth)
+static void GridSpanEndPoints(TileIndex tile, TileIndex other, GridLineType type, uint count, float lx, float ly, std::array<GridWorldPoint, 7> &out, bool &earth)
 {
 	float cx = static_cast<float>(TileX(tile) * TILE_SIZE + TILE_SIZE / 2);
 	float cy = static_cast<float>(TileY(tile) * TILE_SIZE + TILE_SIZE / 2);
@@ -700,7 +712,6 @@ static void GridSpanEndPoints(TileIndex tile, TileIndex other, GridLineType type
 		return;
 	}
 	auto place = [&](const GridConductorPoint &c) { return GridWorldPoint{ cx + c.s * ux, cy + c.s * uy, cz + c.h }; };
-	uint count = GetGridLineTypeSpec(type).circuits * 3;
 	for (uint k = 0; k < count; k++) {
 		/* A single circuit on a double circuit structure hangs on its left side. */
 		uint index = shape->conductors > count ? k + 3 : k;
@@ -766,10 +777,10 @@ void ViewportAddGridWires(const DrawPixelInfo *dpi)
 		float dx = static_cast<float>(bx - ax), dy = static_cast<float>(by - ay);
 		float len = std::max(1e-3f, std::hypot(dx, dy));
 		bool earth_a, earth_b;
-		GridSpanEndPoints(s.tile_a, s.tile_b, s.type, -dy / len, dx / len, w.a, earth_a);
-		GridSpanEndPoints(s.tile_b, s.tile_a, s.type, -dy / len, dx / len, w.b, earth_b);
-		w.underground = underground;
 		w.count = underground ? 1 : s.circuits * 3;
+		GridSpanEndPoints(s.tile_a, s.tile_b, s.type, w.count, -dy / len, dx / len, w.a, earth_a);
+		GridSpanEndPoints(s.tile_b, s.tile_a, s.type, w.count, -dy / len, dx / len, w.b, earth_b);
+		w.underground = underground;
 		w.earth = earth_a && earth_b;
 		w.bundled = s.type == GridLineType::Heavy;
 		const GridTowerShape &shape = _grid_tower_shapes[to_underlying(underground ? GridLineType::Standard : s.type)];
