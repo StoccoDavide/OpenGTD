@@ -12,6 +12,7 @@
 
 #include "../economy_type.h"
 #include "../tile_type.h"
+#include "grid_type.h"
 
 /** How a planned route trades construction cost against public opposition. */
 enum class GridRouteProfile : uint8_t {
@@ -34,7 +35,7 @@ struct GridRoutePlan {
 	uint32_t houses_near = 0; ///< Number of houses near the pylons, summed over the pylons.
 };
 
-GridRoutePlan GridPlanRoute(TileIndex from, TileIndex to, GridRouteProfile profile);
+GridRoutePlan GridPlanRoute(TileIndex from, TileIndex to, GridRouteProfile profile, GridLineType type = GridLineType::Standard);
 std::string_view GridRouteProfileName(GridRouteProfile profile);
 
 #endif /* GRID_PLANNER_H */

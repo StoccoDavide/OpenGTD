@@ -26,6 +26,9 @@ enum GridToolbarWidgets : WidgetID {
 	WID_GRT_OVERVIEW, ///< Open the grid overview.
 	WID_GRT_HELP, ///< Open the OpenGTD manual.
 	WID_GRT_STATISTICS, ///< Open the grid statistics graph.
+	WID_GRT_LINE_TYPE, ///< Select the line type of the line tool, the planner and the upgrade tool.
+	WID_GRT_UPGRADE_LINE, ///< Rebuild a span as the selected line type.
+	WID_GRT_INTERCONNECTOR, ///< Build or upgrade an interconnector at a substation near the map edge.
 };
 
 /** Widgets of the #GridOverviewWindow class. */

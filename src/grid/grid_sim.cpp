@@ -36,6 +36,8 @@
 #include "grid_dynamics.h"
 #include "grid_sim.h"
 #include "grid_gui.h"
+#include "grid_line_types.h"
+#include "grid_interconnector.h"
 
 #include "../table/strings.h"
 
@@ -128,6 +130,8 @@ struct GridTopoBranch {
 	uint32_t bus_a; ///< First bus.
 	uint32_t bus_b; ///< Second bus.
 	uint32_t length; ///< Total length in tiles.
+	uint64_t reactance = 0; ///< Sum of length times the reactance per tile (permille of a standard line) of the spans.
+	Fix rating = 0; ///< Lowest thermal limit of the spans in MW.
 	std::vector<std::pair<GridSpanID, bool>> spans; ///< Spans and whether they point from bus_a to bus_b.
 	int32_t phase_shift = 0; ///< Phase shift of the branch in milliradians.
 };
@@ -234,6 +238,9 @@ static void GridRebuildTopology()
 				used.insert(cur->index);
 				br.spans.emplace_back(cur->index, cur->tile_a == prev);
 				br.length += cur->GetLength();
+				br.reactance += static_cast<uint64_t>(cur->GetLength()) * GetGridLineTypeSpec(cur->line_type).reactance;
+				Fix rating = GridLineTypeRating(cur->line_type);
+				br.rating = br.spans.size() == 1 ? rating : std::min(br.rating, rating);
 				if (cur->flags.Test(GridSpanFlag::PhaseShifter)) br.phase_shift += (cur->tile_a == prev) ? cur->phase_shift : -cur->phase_shift;
 				TileIndex next = cur->GetOtherEnd(prev);
 				auto bit = t.bus_of_tile.find(next);
@@ -366,7 +373,6 @@ static Fix GridIndustryDemand()
 }
 
 static constexpr Fix GRID_SUSCEPTANCE_PER_TILE = FixFromInt(20000); ///< Susceptance of one tile of line in MW/rad (divided by length).
-static constexpr Fix GRID_SPAN_RATING = FixFromInt(200); ///< Thermal rating of a line in MW.
 static constexpr Fix GRID_HEAT_TRIP = FixFromRatio(115, 100); ///< Heating level that trips a line.
 static constexpr Fix GRID_INSTANT_TRIP = FixFromRatio(150, 100); ///< Loading that trips a line immediately.
 static constexpr uint16_t GRID_RECLOSE_HOURS = 6; ///< Hours a tripped line stays open.
@@ -407,9 +413,10 @@ static Fix GridPlantAvailable(const GridPlant *p, uint hour)
 static void GridDispatchHourIsland(const std::vector<uint32_t> &buses, uint hour, std::vector<Fix> &injections)
 {
 	const GridTopology &t = _grid_topo;
-	Fix load = 0, renewable = 0, battery = 0, thermal = 0;
+	Fix load = 0, renewable = 0, battery = 0, thermal = 0, link = 0;
 	for (uint32_t b : buses) {
 		load += _grid_bus_hour[b].load;
+		link += GridInterconnectorCapacityAt(t.bus_tiles[b], t.bus_owner[b]);
 		for (GridPlantID id : t.bus_plants[b]) {
 			const GridPlant *p = GridPlant::Get(id);
 			Fix avail = GridPlantAvailable(p, hour);
@@ -421,17 +428,31 @@ static void GridDispatchHourIsland(const std::vector<uint32_t> &buses, uint hour
 		}
 	}
 
-	/* Merit order: renewables, thermal, then batteries; batteries also cover the evening peak. */
+	/* Merit order: renewables, thermal, then batteries; batteries also cover the evening peak.
+	 * Interconnectors import before thermal plants when the market is cheaper than fuel, and
+	 * always import rather than leave demand unserved. */
 	bool peak = hour >= 17 && hour <= 21;
+	Fix price = link > 0 ? GridMarketPrice(hour) : 0;
+	Fix marginal = link > 0 ? GridThermalMarginalCost() : 0;
 	Fix use_renewable = std::min(renewable, load);
 	Fix rest = load - use_renewable;
 	Fix use_battery = peak ? std::min(battery, rest) : 0;
 	rest -= use_battery;
+	Fix use_import = 0;
+	if (link > 0 && price < marginal) {
+		use_import = std::min(link, rest);
+		rest -= use_import;
+	}
 	Fix use_thermal = std::min(thermal, rest);
 	rest -= use_thermal;
 	if (rest > 0 && !peak) {
 		Fix extra = std::min(battery, rest);
 		use_battery += extra;
+		rest -= extra;
+	}
+	if (rest > 0 && link > use_import) {
+		Fix extra = std::min(link - use_import, rest);
+		use_import += extra;
 		rest -= extra;
 	}
 	Fix supplied = load - rest;
@@ -450,6 +471,15 @@ static void GridDispatchHourIsland(const std::vector<uint32_t> &buses, uint hour
 	Fix extra_thermal = std::max<Fix>(0, use_charge - surplus);
 	use_thermal += extra_thermal;
 
+	/* Export: renewable surplus that no battery takes, and spare thermal capacity when the market pays more than fuel. */
+	Fix export_renewable = 0, use_export = 0;
+	if (link > 0 && use_import == 0) {
+		export_renewable = std::min(link, surplus - std::min(surplus, use_charge));
+		Fix export_thermal = price > marginal ? std::min(link - export_renewable, thermal - use_thermal) : 0;
+		use_thermal += export_thermal;
+		use_export = export_renewable + export_thermal;
+	}
+
 	/* Generation per plant, proportional to availability within each class. */
 	for (uint32_t b : buses) {
 		GridBusHour &bh = _grid_bus_hour[b];
@@ -467,10 +497,17 @@ static void GridDispatchHourIsland(const std::vector<uint32_t> &buses, uint hour
 					if (charge_room > 0) out -= FixMul(room, FixDiv(use_charge, charge_room));
 					break;
 				}
-				default: out = renewable > 0 ? FixMul(avail, FixDiv(use_renewable + std::min(surplus, use_charge), renewable)) : 0; break;
+				default: out = renewable > 0 ? FixMul(avail, FixDiv(use_renewable + std::min(surplus, use_charge) + export_renewable, renewable)) : 0; break;
 			}
 			p->output = out;
 			bh.gen += out;
+		}
+		/* Interconnectors share the trade in proportion to their capacity. */
+		Fix cap = link > 0 ? GridInterconnectorCapacityAt(t.bus_tiles[b], t.bus_owner[b]) : 0;
+		if (cap > 0) {
+			Fix flow = FixMul(use_import - use_export, FixDiv(cap, link));
+			GridInterconnectorSetFlow(t.bus_tiles[b], flow, price);
+			bh.gen += flow;
 		}
 	}
 
@@ -504,9 +541,10 @@ static std::vector<GridFlowBranch> GridMakeFlowBranches()
 		GridFlowBranch fb{};
 		fb.from = br.bus_a;
 		fb.to = br.bus_b;
-		fb.susceptance = GRID_SUSCEPTANCE_PER_TILE / std::max<uint32_t>(1, br.length);
+		/* Series reactances add up; a standard line gives GRID_SUSCEPTANCE_PER_TILE / length exactly. */
+		fb.susceptance = GRID_SUSCEPTANCE_PER_TILE * 1000 / static_cast<Fix>(std::max<uint64_t>(1, br.reactance));
 		fb.phase_shift = FixFromRatio(br.phase_shift, 1000);
-		fb.rating = GRID_SPAN_RATING / _grid_test_rating_divisor;
+		fb.rating = br.rating;
 		fb.in_service = true;
 		for (auto [id, forward] : br.spans) {
 			if (!GridSpan::Get(id)->IsInService()) fb.in_service = false;
@@ -654,6 +692,28 @@ static void GridRunDynamics(uint hour, const std::vector<GridFlowBranch> &pre_br
 			load_after[lb] = served - inverter;
 			Fix before = curve > 0 ? FixMul(served, FixDiv(prev_curve, curve)) : served;
 			load_before[lb] = before - inverter;
+			Fix link = GridInterconnectorCapacityAt(t.bus_tiles[b], t.bus_owner[b]);
+			if (link > 0) {
+				/* The neighbouring grid is a strong frequency reference: a machine with a large inertia and
+				 * a stiff governor, limited to the capacity of the link in both directions. A machine
+				 * can only produce, so it runs at capacity plus the import against a fixed extra load of
+				 * the capacity at the same bus. */
+				auto ic = _grid_interconnectors.find(t.bus_tiles[b]);
+				Fix flow = ic != _grid_interconnectors.end() ? ic->second.pre_flow : 0;
+				GridDynMachine m;
+				m.bus = lb;
+				m.M = link * 3;
+				m.D = link / 2;
+				m.Pm0 = link + flow;
+				m.Pref = m.Pm0;
+				m.Pmax = link * 2;
+				m.K = FixDiv(link * 5, FIX_TWO_PI);
+				m.T = FixFromRatio(1, 5);
+				m.delay_steps = 0;
+				machines.push_back(m);
+				load_after[lb] += link;
+				load_before[lb] += link;
+			}
 			total_load += served;
 			ramp += served - before;
 		}
@@ -802,6 +862,7 @@ void GridRunHour(uint hour)
 		}
 	}
 	for (GridPlant *p : GridPlant::Iterate()) p->output = 0;
+	for (auto &[tile, ic] : _grid_interconnectors) ic.flow = 0;
 
 	/* Protection loop: instantaneous trips cascade within the hour. */
 	std::vector<GridFlowBranch> branches = GridMakeFlowBranches();
@@ -827,6 +888,7 @@ void GridRunHour(uint hour)
 		if (round == 0) {
 			pre_hour = _grid_bus_hour;
 			for (const GridPlant *p : GridPlant::Iterate()) pre_output.emplace_back(p->index, p->output);
+			for (auto &[tile, ic] : _grid_interconnectors) ic.pre_flow = ic.flow;
 		}
 		bool tripped = false;
 		for (size_t i = 0; i < branches.size(); i++) {
@@ -860,6 +922,7 @@ void GridRunHour(uint hour)
 
 	/* Frequency dynamics after faults and fast load changes. */
 	GridRunDynamics(hour, pre_branches, faulted, pre_hour, pre_output);
+	GridInterconnectorsAccountHour();
 
 	/* Storage state of charge, fuel use. */
 	for (GridPlant *p : GridPlant::Iterate()) {
@@ -1006,6 +1069,7 @@ void GridSimInitialize()
 	_grid_stats = {};
 	_grid_stability.clear();
 	_grid_last_event = {};
+	_grid_interconnectors.clear();
 }
 
 /**
@@ -1031,6 +1095,7 @@ void GridBuildStructureLines(TileIndex tile, std::vector<std::string> &lines)
 			const GridTownState &ts = it->second;
 			lines.push_back(GetString(STR_GRID_STRUCTURE_TOWN, tid, FixToInt(ts.served), FixToInt(ts.demand), ts.last_reliability / 10, ts.last_reliability % 10));
 		}
+		GridBuildInterconnectorLines(tile, lines);
 		auto bit = _grid_topo.bus_of_tile.find(tile);
 		if (bit != _grid_topo.bus_of_tile.end() && !_grid_topo.bus_industries[bit->second].empty()) {
 			lines.push_back(GetString(STR_GRID_STRUCTURE_INDUSTRY_LOADS, _grid_topo.bus_industries[bit->second].size()));
@@ -1055,11 +1120,11 @@ void GridBuildStructureLines(TileIndex tile, std::vector<std::string> &lines)
 		}
 		for (const GridSpan *s : GetGridSpansAt(tile)) {
 			TileIndex other = s->GetOtherEnd(tile);
-			std::string extra;
+			std::string extra = GetString(STR_GRID_STRUCTURE_LINE_TYPE, GetGridLineTypeSpec(s->line_type).name);
 			if (!s->IsInService()) {
-				extra = GetString(STR_GRID_STRUCTURE_LINE_TRIPPED);
+				extra += GetString(STR_GRID_STRUCTURE_LINE_TRIPPED);
 			} else if (s->flags.Test(GridSpanFlag::PhaseShifter)) {
-				extra = GetString(STR_GRID_STRUCTURE_LINE_PST, s->phase_shift);
+				extra += GetString(STR_GRID_STRUCTURE_LINE_PST, s->phase_shift);
 			}
 			Fix flow = s->tile_a == tile ? s->flow : -s->flow;
 			lines.push_back(GetString(STR_GRID_STRUCTURE_LINE, TileX(other), TileY(other), FixToInt(flow), GridGetSpanLoadingPercent(s), extra));

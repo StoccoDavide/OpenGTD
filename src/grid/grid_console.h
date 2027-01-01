@@ -12,14 +12,16 @@
 
 #include "../object_type.h"
 #include "../tile_type.h"
+#include "grid_type.h"
 
 enum class ConsoleHookResult : uint8_t;
 ConsoleHookResult ConHookGridNoNetwork(bool echo);
 void GridRegisterConsoleCommands();
 void GridConsoleReport(const std::string &text);
 TileIndex GridConsoleBuildNear(TileIndex centre, ObjectType type, uint radius);
-std::string GridConsoleConnect(TileIndex from, TileIndex to);
+std::string GridConsoleConnect(TileIndex from, TileIndex to, GridLineType type = GridLineType::Standard);
 void GridPlannerRegisterConsoleCommands();
+void GridLineTypesRegisterConsoleCommands();
 void GridTestRegisterConsoleCommands();
 
 #endif /* GRID_CONSOLE_H */

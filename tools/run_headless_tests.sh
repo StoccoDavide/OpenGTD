@@ -97,6 +97,29 @@ L=$(run stats_rt 1 1 "$S/stats.scr" -g "$ROOT/run/tests/growth_grid/save/$SV.sav
 check "grid statistics round trip" "GTD_HASH $HS" "$L"
 check "grid statistics recorded" "GTD_STATS_MONTH company=0 ago=1 demand=[1-9][0-9]* served=[1-9][0-9]* thermal=[1-9]" "$L"
 
+# Line types: build cost and limit per type, storms, standard vs heavy overload, upgrade; save/load round trip.
+L=$(run linetest 30 4242 tests/headless/linetest -g); check "line types build, storms, heavy vs standard, upgrade" "GTD_LINETEST PASS" "$L"
+check "every line type built" "GTD_LINETYPES light=[1-9][0-9]* standard=[1-9][0-9]* heavy=[1-9][0-9]* cable=[1-9][0-9]*" "$L"
+HL=$(grep GTD_HASH "$L" | tail -1 | sed 's/.*GTD_HASH //' | cut -d' ' -f1)
+TL=$(grep GTD_LINETYPES "$L" | tail -1 | sed 's/.*GTD_LINETYPES //')
+[ -n "$HL" ] || { echo "FAIL no hash from line type test"; FAIL=1; HL=missing; }
+printf 'gtd_hash\ngtd_linetypes\n' > "$S/linetypes.scr"
+L=$(run linetest_rt 1 4242 "$S/linetypes.scr" -g "$ROOT/run/tests/linetest/save/linetest.sav"); check "line types save/load round trip" "GTD_HASH $HL" "$L"
+check "line types restored" "GTD_LINETYPES $TL" "$L"
+# Savegames from before line types load with every span standard.
+L=$(run linetypes_old 1 1 "$S/linetypes.scr" -g "$ROOT/scenario/opengtd_weak_region.sav"); check "old save spans are standard" "GTD_LINETYPES light=0 standard=[1-9][0-9]* heavy=0 cable=0 interconnectors=0" "$L"
+
+# Interconnectors: import when short, export of surplus, economic dispatch, frequency support; save/load; determinism.
+L=$(run ictest 8000 4242 tests/headless/ictest -g); check "interconnector imports, exports, dispatch and nadir" "GTD_ICTEST PASS" "$L"
+HI=$(grep GTD_HASH "$L" | head -1 | sed 's/.*GTD_HASH //' | cut -d' ' -f1)
+[ -n "$HI" ] || { echo "FAIL no hash from interconnector test"; FAIL=1; HI=missing; }
+L2=$(run ictest_rt 1 4242 "$S/linetypes.scr" -g "$ROOT/run/tests/ictest/save/ictest.sav"); check "interconnector save/load round trip" "GTD_HASH $HI" "$L2"
+check "interconnector restored" "GTD_LINETYPES .*interconnectors=1 levels=3" "$L2"
+grep GTD_HASH "$L" | sed 's/.*GTD_HASH/GTD_HASH/' > run/tests/ictest1.hashes
+L=$(run ictest_again 8000 4242 tests/headless/ictest -g)
+grep GTD_HASH "$L" | sed 's/.*GTD_HASH/GTD_HASH/' > run/tests/ictest2.hashes
+if [ "$(wc -l < run/tests/ictest1.hashes)" -ge 3 ] && cmp -s run/tests/ictest1.hashes run/tests/ictest2.hashes; then echo "PASS interconnector grid deterministic"; else echo "FAIL interconnector grid deterministic"; FAIL=1; fi
+
 # Multiplayer: dedicated server and client, grid built with network commands, no desync.
 if tools/mp_test.sh 24 > run/tests/mp.log 2>&1; then sed 's/^PASS /PASS multiplayer: /' run/tests/mp.log | grep "^PASS"; else echo "FAIL multiplayer"; cat run/tests/mp.log; FAIL=1; fi
 

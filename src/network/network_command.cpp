@@ -54,6 +54,7 @@
 #include "../script/script_cmd.h"
 #include "../grid/grid_cmd.h"
 #include "../grid/grid_planner_cmd.h"
+#include "../grid/grid_interconnector.h"
 #include "../grid/grid_gui.h"
 
 #include "../safeguards.h"

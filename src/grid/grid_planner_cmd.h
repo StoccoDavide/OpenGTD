@@ -13,7 +13,7 @@
 #include "../command_type.h"
 #include "grid_planner.h"
 
-CommandCost CmdBuildPowerRoute(DoCommandFlags flags, TileIndex from, TileIndex to, GridRouteProfile profile);
+CommandCost CmdBuildPowerRoute(DoCommandFlags flags, TileIndex from, TileIndex to, GridRouteProfile profile, GridLineType type);
 
 DEF_CMD_TRAIT(Commands::BuildPowerRoute, CmdBuildPowerRoute, CommandFlags({CommandFlag::Auto}), CommandType::LandscapeConstruction)
 

@@ -32,10 +32,11 @@ struct GridSpan : GridSpanPool::PoolItem<&_grid_span_pool> {
 	int16_t phase_shift = 0; ///< Phase shift in milliradians (only with #GridSpanFlag::PhaseShifter).
 	Fix temperature = 0; ///< Conductor heating, 0 = ambient, #FIX_ONE = trip limit.
 	Fix flow = 0; ///< Last computed active power flow from a to b in MW.
+	GridLineType line_type = GridLineType::Standard; ///< Type of the line (saved from GridLineTypes; older spans are standard).
 
 	GridSpan(GridSpanID index) : GridSpanPool::PoolItem<&_grid_span_pool>(index) {}
-	GridSpan(GridSpanID index, TileIndex a, TileIndex b, Owner owner) :
-		GridSpanPool::PoolItem<&_grid_span_pool>(index), tile_a(a), tile_b(b), owner(owner) {}
+	GridSpan(GridSpanID index, TileIndex a, TileIndex b, Owner owner, GridLineType line_type = GridLineType::Standard) :
+		GridSpanPool::PoolItem<&_grid_span_pool>(index), tile_a(a), tile_b(b), owner(owner), line_type(line_type) {}
 
 	uint GetLength() const;
 	bool IsInService() const { return !this->flags.Test(GridSpanFlag::Tripped); }

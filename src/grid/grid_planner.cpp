@@ -30,6 +30,7 @@
 #include "grid_cmd.h"
 #include "grid_planner.h"
 #include "grid_planner_cmd.h"
+#include "grid_line_types.h"
 
 #include "../table/strings.h"
 
@@ -159,6 +160,7 @@ public:
 protected:
 	TileIndex end_tile; ///< Destination substation.
 	int opposition_weight; ///< Weight of the opposition score in the cost.
+	int opposition_scale; ///< Visual opposition of the line type in permille of a standard line.
 	int min_x, min_y, max_x, max_y; ///< Search area.
 	std::vector<int32_t> tile_cost_cache; ///< Cached extra cost per tile in the search area, -1 when not computed.
 
@@ -190,7 +192,7 @@ protected:
 		} else if (slope != SLOPE_FLAT) {
 			cost += GRID_PLANNER_SLOPE_COST;
 		}
-		if (this->opposition_weight > 0) cost += this->opposition_weight * static_cast<int>(GetGridTileOpposition(tile).score);
+		if (this->opposition_weight > 0 && this->opposition_scale > 0) cost += this->opposition_weight * static_cast<int>(GetGridTileOpposition(tile).score) * this->opposition_scale / 1000;
 		cached = cost;
 		return cost;
 	}
@@ -201,12 +203,14 @@ public:
 	 * @param start_tile Start substation.
 	 * @param end_tile Destination substation.
 	 * @param profile Route profile.
+	 * @param type Line type.
 	 */
-	GridPlannerPathfinder(TileIndex start_tile, TileIndex end_tile, GridRouteProfile profile)
+	GridPlannerPathfinder(TileIndex start_tile, TileIndex end_tile, GridRouteProfile profile, GridLineType type)
 	{
 		this->max_search_nodes = GRID_PLANNER_MAX_NODES;
 		this->end_tile = end_tile;
 		this->opposition_weight = GetGridProfileOppositionWeight(profile);
+		this->opposition_scale = GetGridLineTypeSpec(type).opposition;
 		this->min_x = std::max<int>(0, std::min(TileX(start_tile), TileX(end_tile)) - GRID_PLANNER_SEARCH_MARGIN);
 		this->min_y = std::max<int>(0, std::min(TileY(start_tile), TileY(end_tile)) - GRID_PLANNER_SEARCH_MARGIN);
 		this->max_x = std::min<int>(Map::MaxX(), std::max(TileX(start_tile), TileX(end_tile)) + GRID_PLANNER_SEARCH_MARGIN);
@@ -286,14 +290,15 @@ public:
  * @param anchor_index Index in the corridor that the anchor stands for.
  * @param pylons Pylons chosen so far.
  * @param[out] next_index Index in the corridor that the new pylon stands for.
+ * @param max_span Longest span of the line type.
  * @return Tile of the new pylon, or INVALID_TILE when no pylon can be placed.
  */
-static TileIndex ChooseNextGridPylon(const std::vector<TileIndex> &path, TileIndex anchor, size_t anchor_index, const std::vector<TileIndex> &pylons, size_t &next_index)
+static TileIndex ChooseNextGridPylon(const std::vector<TileIndex> &path, TileIndex anchor, size_t anchor_index, const std::vector<TileIndex> &pylons, size_t &next_index, uint max_span)
 {
 	const TileIndex from = path.front();
 	const TileIndex to = path.back();
 	auto usable = [&](TileIndex t) {
-		return t != INVALID_TILE && t != from && t != to && t != anchor && GetGridSpanDistance(anchor, t) <= GRID_MAX_SPAN_LENGTH &&
+		return t != INVALID_TILE && t != from && t != to && t != anchor && GetGridSpanDistance(anchor, t) <= max_span &&
 				std::find(pylons.begin(), pylons.end(), t) == pylons.end() && CanPlaceGridPylon(t);
 	};
 
@@ -307,7 +312,7 @@ static TileIndex ChooseNextGridPylon(const std::vector<TileIndex> &path, TileInd
 
 	/* No corridor tile can carry a pylon; try tiles beside the corridor, still preferring progress. */
 	for (size_t i = path.size() - 2; i > anchor_index; i--) {
-		if (GetGridSpanDistance(anchor, path[i]) > GRID_MAX_SPAN_LENGTH + 2) continue;
+		if (GetGridSpanDistance(anchor, path[i]) > max_span + 2) continue;
 		for (int r = 1; r <= 2; r++) {
 			for (int dy = -r; dy <= r; dy++) {
 				for (int dx = -r; dx <= r; dx++) {
@@ -330,29 +335,32 @@ static TileIndex ChooseNextGridPylon(const std::vector<TileIndex> &path, TileInd
  * @param from Start substation.
  * @param to End substation.
  * @param profile Route profile.
+ * @param type Line type.
  * @return The plan; check GridRoutePlan::found.
  */
-GridRoutePlan GridPlanRoute(TileIndex from, TileIndex to, GridRouteProfile profile)
+GridRoutePlan GridPlanRoute(TileIndex from, TileIndex to, GridRouteProfile profile, GridLineType type)
 {
 	GridRoutePlan plan;
-	if (profile >= GridRouteProfile::End) return plan;
+	if (profile >= GridRouteProfile::End || !IsValidGridLineType(type)) return plan;
+	const GridLineTypeSpec &spec = GetGridLineTypeSpec(type);
+	const uint max_span = spec.max_span;
 	if (!IsValidTile(from) || !IsValidTile(to) || from == to) return plan;
 	if (DistanceMax(from, to) > GRID_PLANNER_MAX_DISTANCE) return plan;
 
 	std::vector<TileIndex> path;
-	if (GetGridSpanDistance(from, to) <= GRID_MAX_SPAN_LENGTH) {
+	if (GetGridSpanDistance(from, to) <= max_span) {
 		path = { from, to };
 	} else {
-		GridPlannerPathfinder pf(from, to, profile);
+		GridPlannerPathfinder pf(from, to, profile, type);
 		if (!pf.FindCorridor(path)) return plan;
 	}
 
 	/* Convert the corridor to pylon positions. */
 	TileIndex anchor = from;
 	size_t anchor_index = 0;
-	while (GetGridSpanDistance(anchor, to) > GRID_MAX_SPAN_LENGTH) {
+	while (GetGridSpanDistance(anchor, to) > max_span) {
 		size_t next_index = 0;
-		TileIndex next = ChooseNextGridPylon(path, anchor, anchor_index, plan.pylons, next_index);
+		TileIndex next = ChooseNextGridPylon(path, anchor, anchor_index, plan.pylons, next_index, max_span);
 		if (next == INVALID_TILE) {
 			plan.pylons.clear();
 			return plan;
@@ -367,14 +375,14 @@ GridRoutePlan GridPlanRoute(TileIndex from, TileIndex to, GridRouteProfile profi
 	auto add_span = [&](TileIndex t) {
 		uint length = GetGridSpanDistance(prev, t);
 		plan.length_tiles += length;
-		plan.cost += GridGetLineBuildCost(length);
+		plan.cost += GridGetLineBuildCost(length, type);
 		prev = t;
 	};
 	for (TileIndex p : plan.pylons) {
 		add_span(p);
 		plan.cost += GridGetStructureBuildCost(OBJECT_PYLON);
 		GridTileOpposition opposition = GetGridTileOpposition(p);
-		plan.opposition += opposition.score;
+		plan.opposition += opposition.score * spec.opposition / 1000;
 		plan.houses_near += opposition.houses;
 	}
 	add_span(to);
@@ -399,12 +407,13 @@ static CommandCost CheckRouteSubstation(TileIndex tile)
  * @param from Start substation.
  * @param to End substation.
  * @param profile Route profile.
+ * @param type Line type of the spans.
  * @return The cost of this operation or an error.
  */
-CommandCost CmdBuildPowerRoute(DoCommandFlags flags, TileIndex from, TileIndex to, GridRouteProfile profile)
+CommandCost CmdBuildPowerRoute(DoCommandFlags flags, TileIndex from, TileIndex to, GridRouteProfile profile, GridLineType type)
 {
 	if (!Company::IsValidID(_current_company)) return CMD_ERROR;
-	if (profile >= GridRouteProfile::End) return CMD_ERROR;
+	if (profile >= GridRouteProfile::End || !IsValidGridLineType(type)) return CMD_ERROR;
 
 	CommandCost ret = CheckRouteSubstation(from);
 	if (ret.Failed()) return ret;
@@ -413,8 +422,9 @@ CommandCost CmdBuildPowerRoute(DoCommandFlags flags, TileIndex from, TileIndex t
 	if (from == to) return CommandCost(STR_ERROR_GRID_LINE_SAME_END);
 	if (DistanceMax(from, to) > GRID_PLANNER_MAX_DISTANCE) return CommandCost(STR_ERROR_GRID_ROUTE_TOO_FAR);
 
-	GridRoutePlan plan = GridPlanRoute(from, to, profile);
+	GridRoutePlan plan = GridPlanRoute(from, to, profile, type);
 	if (!plan.found) return CommandCost(STR_ERROR_GRID_ROUTE_NOT_FOUND);
+	if (type == GridLineType::Cable && plan.length_tiles > GRID_CABLE_MAX_RUN) return CommandCostWithParam(STR_ERROR_GRID_CABLE_RUN_TOO_LONG, GRID_CABLE_MAX_RUN);
 
 	std::vector<TileIndex> chain;
 	chain.push_back(from);
@@ -436,7 +446,7 @@ CommandCost CmdBuildPowerRoute(DoCommandFlags flags, TileIndex from, TileIndex t
 			total.AddCost(ret.GetCost());
 		}
 		for (size_t i = 1; i < chain.size(); i++) {
-			total.AddCost(GridGetLineBuildCost(GetGridSpanDistance(chain[i - 1], chain[i])));
+			total.AddCost(GridGetLineBuildCost(GetGridSpanDistance(chain[i - 1], chain[i]), type));
 		}
 		return total;
 	}
@@ -447,7 +457,7 @@ CommandCost CmdBuildPowerRoute(DoCommandFlags flags, TileIndex from, TileIndex t
 			if (ret.Failed()) return ret;
 			total.AddCost(ret.GetCost());
 		}
-		ret = Command<Commands::BuildPowerLine>::Do(flags, chain[i - 1], chain[i]);
+		ret = Command<Commands::BuildPowerLine>::Do(flags, chain[i - 1], chain[i], type);
 		if (ret.Failed()) return ret;
 		total.AddCost(ret.GetCost());
 	}

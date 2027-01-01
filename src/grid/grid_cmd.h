@@ -13,7 +13,8 @@
 #include "../command_type.h"
 #include "grid_type.h"
 
-CommandCost CmdBuildPowerLine(DoCommandFlags flags, TileIndex tile_a, TileIndex tile_b);
+CommandCost CmdBuildPowerLine(DoCommandFlags flags, TileIndex tile_a, TileIndex tile_b, GridLineType type);
+CommandCost CmdUpgradePowerLine(DoCommandFlags flags, TileIndex tile_a, TileIndex tile_b, GridLineType type);
 CommandCost CmdRemovePowerLine(DoCommandFlags flags, TileIndex tile_a, TileIndex tile_b);
 
 CommandCost CmdSetGridTariff(DoCommandFlags flags, uint16_t percent);
@@ -21,6 +22,7 @@ CommandCost CmdSetGovernor(DoCommandFlags flags, TileIndex substation, uint16_t 
 CommandCost CmdSetPhaseShift(DoCommandFlags flags, TileIndex tile_a, TileIndex tile_b, int16_t shift);
 
 DEF_CMD_TRAIT(Commands::BuildPowerLine, CmdBuildPowerLine, CommandFlags({CommandFlag::Auto}), CommandType::LandscapeConstruction)
+DEF_CMD_TRAIT(Commands::UpgradePowerLine, CmdUpgradePowerLine, CommandFlags({CommandFlag::Auto}), CommandType::LandscapeConstruction)
 DEF_CMD_TRAIT(Commands::RemovePowerLine, CmdRemovePowerLine, CommandFlags({CommandFlag::Auto}), CommandType::LandscapeConstruction)
 DEF_CMD_TRAIT(Commands::SetGovernor, CmdSetGovernor, CommandFlags({}), CommandType::OtherManagement)
 DEF_CMD_TRAIT(Commands::SetPhaseShift, CmdSetPhaseShift, CommandFlags({}), CommandType::LandscapeConstruction)

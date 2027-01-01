@@ -149,7 +149,76 @@ No OpenGFX sprite exists for them, so they stay procedural (no new sprite files)
 ## 40. Grid statistics are monthly aggregates per company, saved (GridStatistics)
 Each company's grid state keeps the running month and the last 24 months: demand, served energy, generation per plant kind, lowest frequency deviation of the month's dynamic events, income, costs and population/houses of supplied towns. They are updated by the deterministic hourly step (fixed point) and closed in the monthly economy, included in the grid state hash and saved in the GCMP chunk from savegame version GridStatistics (375). The whole-map view sums all companies. Hourly history over the last days was not kept: it would cost 24x the state for little gameplay value. The "Grid statistics" window reuses BaseGraphWindow (graph_gui.cpp) with a company selector and pages (energy, reliability, frequency nadir, income and costs, supplied towns) and is opened from the grid toolbar and the overview window. Its strings are in a block marked `# ## OpenGTD statistics` at the end of english.txt (a line starting with exactly "##" is a strgen pragma and breaks the build, hence the leading "# ").
 
-## 41-e2e. End to end verification of the "not verified" gaps
+## 41. Line types: one table, standard line unchanged (GridLineTypes)
+Four line types share one network (user decision 6): light (wooden poles), standard (the only
+type before), heavy double circuit and underground cable. Their properties live in one table in
+`src/grid/grid_line_types.cpp` (thermal limit, reactance per tile, build cost and maintenance per
+tile, opposition weight, storm exposure, longest span, drawing). Costs are base-price multipliers
+like every other grid price; they are to be unified with the economics price table
+(`grid_prices.h`) when the branches are merged. The standard row reproduces the old constants
+exactly (200 MW, 20000 MW/rad per tile, 25 x BuildObject per tile, 10 per tile and month, storm
+fault 1 in 40 per hour drawing the same random numbers, span 10), so all-standard grids, the
+tutorials and the old tests behave bit for bit as before. A branch (chain of spans through
+pass-through pylons) gets the sum of the span reactances and the lowest span rating. Spans store
+their type (`GridSpan::line_type`, saved from savegame version `GridLineTypes` = 377); older
+saves load with every span standard.
+
+| Type | Limit | Reactance | Cost/tile | Maint./tile | Opposition | Storm faults | Span |
+|---|---|---|---|---|---|---|---|
+| Light | 90 MW | 150% | 14 | 6 | 50% | 140% | 8 |
+| Standard | 200 MW | 100% | 25 | 10 | 100% | 100% (1/40 h) | 10 |
+| Heavy | 500 MW | 45% | 60 | 22 | 180% | 60% | 10 |
+| Cable | 260 MW | 35% | 160 | 30 | 0 | none | 6 |
+
+Underground cables are also limited to 40 tiles of continuous cable between two buses (the
+charging current of long AC cables); the DC model has no charging, so this is a build rule.
+Opposition: a pylon counts 40 permille of town opposition times the largest opposition weight of
+the lines on it (a pylon without lines counts as standard); the opposition surcharge on building
+a line is scaled by the weight; cables skip the opposition check (residents do not see them).
+The route planner uses the selected type's span length, cost and opposition weight.
+
+## 42. Rebuilding a span as another type pays the difference
+`CmdUpgradePowerLine` rebuilds one span (same ends) as another line type. A more expensive type
+costs the difference of the build costs plus the opposition surcharge of the new type (a more
+visible line asks the residents again); a cheaper type costs the removal of the old line (a
+tenth of its build cost), with no refund. The target type's span and cable-run limits apply. The
+conductor temperature is reset; the tripped state is kept.
+
+## 43. Interconnectors are an upgrade of a substation near the map edge, not a new object type
+The object types 5-9 are all used and type 10 is the first NewGRF object type
+(`NEW_OBJECT_OFFSET`); moving it would need a savegame conversion and would clash with the
+parallel work on player-built plants. So an interconnector (converter station and tie line to
+the neighbouring grid) is built onto one of the company's substations within 6 tiles of the map
+edge with `CmdSetInterconnector(tile, level)`: level 1/2/3 = 100/250/500 MW, each step paid
+(8000/10000/16000 x BuildObject), level 0 removes it (a tenth of the build cost). Maintenance is
+500 money units per level and month. Interconnectors are kept in a map by substation tile and
+saved in the new chunk `GICN` (from `GridLineTypes`); demolishing the substation removes it.
+The viewport draws a purple tie line (one circuit per level) from the substation to the map edge.
+
+## 44. Neighbouring grid market and dispatch
+The market price is a pure function of the date and hour (no saved state, no draws from the grid
+random generator, which the storms use): 0.9 money units per MWh times a daily shape (0.40 at
+night to 1.40 in the evening peak), a season factor (0.88 summer to 1.20 winter), a yearly factor
+(0.85-1.15) and a daily factor (0.90-1.10), the last two from an integer hash of the year and the
+day. Thermal fuel costs 0.5 per MWh, so the market is cheaper at night and dearer by day.
+Dispatch per island: renewables, (peak) batteries, then imports before thermal when the market
+is cheaper than fuel, thermal, (off-peak) batteries, then imports for any remaining shortage at
+any price (unserved energy costs more). With no import, the surplus is exported: renewable
+surplus not taken by batteries always, spare thermal capacity when the market pays more than
+fuel. Several interconnectors in an island share the trade by capacity. Islands without an
+interconnector run the old arithmetic unchanged. Imports are booked in the ledger as Fuel and
+exports as Sales (no new ledger category, so the saved ledger arrays and the other branches'
+categories are untouched).
+
+## 45. Interconnectors in the swing dynamics
+The neighbouring grid is a strong frequency reference: at the interconnector bus the dynamics
+get a machine with inertia M = 3 x capacity (MW s^2/rad), damping capacity/2 and a governor of
+5 x capacity MW/Hz with 0.2 s lag and no dead time, limited to the link capacity in both
+directions. A machine can only produce, so it runs at capacity + import against an extra fixed
+load of the capacity at the same bus. Measured effect: see REPORT (gtd_ictest, nadir after the
+morning ramp with and without the interconnector).
+
+## 46-e2e. End to end verification of the "not verified" gaps
 - **Test logging**: `gtd_hourlog 1` prints one `GTD_HOUR` line per grid hour (weather, renewable availability and output, battery output and state of charge, load, tripped spans). It only prints; it is not saved and is allowed in network games. `_grid_stats` gained unsaved fuel counters (delivered, burnt from stock, bought) shown by `gtd_report`; `GTD_LEDGER` shows `last_fuel`.
 - **Renewables**: tested on an island grid with no thermal plant and a constant 4 MW industry load (`gtd_renewtest`), so the battery's midday charge and evening discharge are not hidden by thermal night charging or town load. The checks recompute the availability formulas from the logged weather (`tests/headless/renew/check.awk`).
 - **Fuel by vehicles**: with grid-only gameplay (28) the player builds no transport, so no truck route test was added (an earlier attempt was dropped). The test checks instead that power stations run on market fuel that is booked in the ledger. `GridOnFuelDelivered` stays for AI/industry deliveries and is not covered end to end.

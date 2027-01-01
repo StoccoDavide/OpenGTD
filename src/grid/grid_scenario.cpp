@@ -683,7 +683,7 @@ std::string GridTutorialAutoplay()
 				TileIndex s2 = town2 == nullptr ? INVALID_TILE : GridConsoleBuildNear(town2->xy, OBJECT_SUBSTATION, 8);
 				if (s1 == INVALID_TILE || s2 == INVALID_TILE) {
 					result = "no substation site";
-				} else if (Command<Commands::BuildPowerRoute>::Do(DoCommandFlag::Execute, s1, s2, GridRouteProfile::Accepted).Failed()) {
+				} else if (Command<Commands::BuildPowerRoute>::Do(DoCommandFlag::Execute, s1, s2, GridRouteProfile::Accepted, GridLineType::Standard).Failed()) {
 					result = "accepted route failed";
 				}
 			}

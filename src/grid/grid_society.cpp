@@ -28,6 +28,7 @@
 #include "../command_func.h"
 #include "grid.h"
 #include "grid_sim.h"
+#include "grid_line_types.h"
 
 #include "../table/strings.h"
 
@@ -57,7 +58,7 @@ static void GridUpdateOpposition(const Town *t, GridTownState &ts)
 	for (const Object *o : Object::Iterate()) {
 		if (!IsGridObjectType(o->type) || DistanceMax(o->location.tile, t->xy) > radius) continue;
 		switch (o->type) {
-			case OBJECT_PYLON: pylons += 40; break;
+			case OBJECT_PYLON: pylons += 40 * GridPylonVisualWeight(o->location.tile) / 1000; break;
 			case OBJECT_SUBSTATION: pylons += 20; break;
 			case OBJECT_WIND_TURBINE: pylons += 60; break;
 			case OBJECT_BATTERY: pylons += 10; break;

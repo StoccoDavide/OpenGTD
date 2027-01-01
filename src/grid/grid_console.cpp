@@ -44,6 +44,7 @@
 #include "../window_func.h"
 #include "../viewport_func.h"
 #include "grid_gui.h"
+#include "grid_line_types.h"
 #include "../graph_gui.h"
 
 #include "../safeguards.h"
@@ -153,14 +154,14 @@ static std::string GridSelfTestInner()
 		if (target == INVALID_TILE) return "map too small";
 		TileIndex p = GridConsoleBuildNear(target, i == 4 ? OBJECT_SUBSTATION : OBJECT_PYLON, 2);
 		if (p == INVALID_TILE) return fmt::format("could not build structure {}", i);
-		if (Command<Commands::BuildPowerLine>::Do(DoCommandFlag::Execute, chain.back(), p).Failed()) return fmt::format("could not build span {}", i);
+		if (Command<Commands::BuildPowerLine>::Do(DoCommandFlag::Execute, chain.back(), p, GridLineType::Standard).Failed()) return fmt::format("could not build span {}", i);
 		chain.push_back(p);
 	}
 	if (GridSpan::GetNumItems() != spans_before + 4) return "wrong span count after building";
 
 	/* Invalid spans must be refused. */
-	if (Command<Commands::BuildPowerLine>::Do(DoCommandFlag::Execute, chain[0], chain[1]).Succeeded()) return "duplicate span accepted";
-	if (Command<Commands::BuildPowerLine>::Do(DoCommandFlag::Execute, chain[0], chain[4]).Succeeded()) return "too long span accepted";
+	if (Command<Commands::BuildPowerLine>::Do(DoCommandFlag::Execute, chain[0], chain[1], GridLineType::Standard).Succeeded()) return "duplicate span accepted";
+	if (Command<Commands::BuildPowerLine>::Do(DoCommandFlag::Execute, chain[0], chain[4], GridLineType::Standard).Succeeded()) return "too long span accepted";
 
 	/* Demolishing a pylon removes its two spans. */
 	if (Command<Commands::LandscapeClear>::Do(DoCommandFlag::Execute, chain[2]).Failed()) return "could not demolish pylon";
@@ -169,12 +170,12 @@ static std::string GridSelfTestInner()
 
 	/* Rebuild the pylon and reconnect. */
 	if (Command<Commands::BuildObject>::Do(DoCommandFlag::Execute, chain[2], OBJECT_PYLON, 0).Failed()) return "could not rebuild pylon";
-	if (Command<Commands::BuildPowerLine>::Do(DoCommandFlag::Execute, chain[1], chain[2]).Failed()) return "could not rebuild span 2";
-	if (Command<Commands::BuildPowerLine>::Do(DoCommandFlag::Execute, chain[2], chain[3]).Failed()) return "could not rebuild span 3";
+	if (Command<Commands::BuildPowerLine>::Do(DoCommandFlag::Execute, chain[1], chain[2], GridLineType::Standard).Failed()) return "could not rebuild span 2";
+	if (Command<Commands::BuildPowerLine>::Do(DoCommandFlag::Execute, chain[2], chain[3], GridLineType::Standard).Failed()) return "could not rebuild span 3";
 
 	/* Removing a single span. */
 	if (Command<Commands::RemovePowerLine>::Do(DoCommandFlag::Execute, chain[3], chain[4]).Failed()) return "could not remove span";
-	if (Command<Commands::BuildPowerLine>::Do(DoCommandFlag::Execute, chain[3], chain[4]).Failed()) return "could not rebuild span 4";
+	if (Command<Commands::BuildPowerLine>::Do(DoCommandFlag::Execute, chain[3], chain[4], GridLineType::Standard).Failed()) return "could not rebuild span 4";
 	if (GridSpan::GetNumItems() != spans_before + 4) return "wrong final span count";
 
 
@@ -212,33 +213,36 @@ static bool ConGridSelfTest(std::span<std::string_view> argv)
  * Build a line of pylons and spans between two structures, roughly straight.
  * @param from Start structure.
  * @param to End structure.
+ * @param type Line type of the spans.
  * @return Empty string on success, else the reason.
  */
-std::string GridConsoleConnect(TileIndex from, TileIndex to)
+std::string GridConsoleConnect(TileIndex from, TileIndex to, GridLineType type)
 {
+	const uint max_span = GetGridLineTypeSpec(type).max_span;
+	const int step = std::min<int>(8, max_span - 2);
 	TileIndex prev = from;
 	for (int guard = 0; guard < 64; guard++) {
-		if (GetGridSpanDistance(prev, to) <= GRID_MAX_SPAN_LENGTH) {
-			if (Command<Commands::BuildPowerLine>::Do(DoCommandFlag::Execute, prev, to).Failed()) return "final span failed";
+		if (GetGridSpanDistance(prev, to) <= max_span) {
+			if (Command<Commands::BuildPowerLine>::Do(DoCommandFlag::Execute, prev, to, type).Failed()) return "final span failed";
 			return {};
 		}
 		/* Next pylon about 8 tiles towards the target. */
 		int dx = static_cast<int>(TileX(to)) - static_cast<int>(TileX(prev));
 		int dy = static_cast<int>(TileY(to)) - static_cast<int>(TileY(prev));
 		int dist = std::max(std::abs(dx), std::abs(dy));
-		TileIndex target = TileXY(TileX(prev) + dx * 8 / dist, TileY(prev) + dy * 8 / dist);
+		TileIndex target = TileXY(TileX(prev) + dx * step / dist, TileY(prev) + dy * step / dist);
 		TileIndex p = INVALID_TILE;
 		for (uint r = 0; r <= 2 && p == INVALID_TILE; r++) {
 			for (int ox = -static_cast<int>(r); ox <= static_cast<int>(r) && p == INVALID_TILE; ox++) {
 				for (int oy = -static_cast<int>(r); oy <= static_cast<int>(r) && p == INVALID_TILE; oy++) {
 					TileIndex t = TileAddWrap(target, ox, oy);
-					if (t == INVALID_TILE || GetGridSpanDistance(prev, t) > GRID_MAX_SPAN_LENGTH) continue;
+					if (t == INVALID_TILE || GetGridSpanDistance(prev, t) > max_span) continue;
 					if (Command<Commands::BuildObject>::Do({DoCommandFlag::Execute, DoCommandFlag::Auto}, t, OBJECT_PYLON, 0).Succeeded()) p = t;
 				}
 			}
 		}
 		if (p == INVALID_TILE) return "no pylon site";
-		if (Command<Commands::BuildPowerLine>::Do(DoCommandFlag::Execute, prev, p).Failed()) return "span failed";
+		if (Command<Commands::BuildPowerLine>::Do(DoCommandFlag::Execute, prev, p, type).Failed()) return "span failed";
 		prev = p;
 	}
 	return "too long";
@@ -438,9 +442,9 @@ static uint GridStressBuild()
 		std::vector<TileIndex> sorted = station_subs;
 		std::sort(sorted.begin(), sorted.end(), [&](TileIndex a, TileIndex b) { return DistanceMax(a, s) < DistanceMax(b, s); });
 		for (size_t i = 0; i < std::min<size_t>(2, sorted.size()); i++) {
-			if (Command<Commands::BuildPowerRoute>::Do({DoCommandFlag::Execute, DoCommandFlag::Auto}, sorted[i], s, GridRouteProfile::Balanced).Succeeded()) built++;
+			if (Command<Commands::BuildPowerRoute>::Do({DoCommandFlag::Execute, DoCommandFlag::Auto}, sorted[i], s, GridRouteProfile::Balanced, GridLineType::Standard).Succeeded()) built++;
 		}
-		if (!town_subs.empty() && Command<Commands::BuildPowerRoute>::Do({DoCommandFlag::Execute, DoCommandFlag::Auto}, town_subs.back(), s, GridRouteProfile::Cheap).Succeeded()) built++;
+		if (!town_subs.empty() && Command<Commands::BuildPowerRoute>::Do({DoCommandFlag::Execute, DoCommandFlag::Auto}, town_subs.back(), s, GridRouteProfile::Cheap, GridLineType::Standard).Succeeded()) built++;
 		town_subs.push_back(s);
 	}
 	return built;
@@ -696,7 +700,7 @@ static std::string GridShowcaseInner()
 	TileIndex p3 = near(4, -4, OBJECT_PYLON);
 	uint spans = 0;
 	for (auto [a, b] : { std::pair{sub, p1}, std::pair{sub, p2}, std::pair{sub, p3}, std::pair{p2, p1}, std::pair{p3, p1} }) {
-		if (a != INVALID_TILE && b != INVALID_TILE && Command<Commands::BuildPowerLine>::Do(DoCommandFlag::Execute, a, b).Succeeded()) spans++;
+		if (a != INVALID_TILE && b != INVALID_TILE && Command<Commands::BuildPowerLine>::Do(DoCommandFlag::Execute, a, b, GridLineType::Standard).Succeeded()) spans++;
 	}
 	uint plants = 0;
 	if (sub != INVALID_TILE) {
@@ -796,5 +800,6 @@ void GridRegisterConsoleCommands()
 	IConsole::CmdRegister("gtd_overlay", ConGridOverlay);
 	IConsole::CmdRegister("gtd_show", ConGridShow);
 	GridPlannerRegisterConsoleCommands();
+	GridLineTypesRegisterConsoleCommands();
 	GridTestRegisterConsoleCommands();
 }
