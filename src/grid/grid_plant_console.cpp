@@ -16,6 +16,7 @@
 #include "../core/backup_type.hpp"
 #include "../core/string_consumer.hpp"
 #include "../object_cmd.h"
+#include "../landscape_cmd.h"
 #include "../object_base.h"
 #include "../industry.h"
 #include "../town.h"
@@ -772,21 +773,23 @@ static std::string GridBalanceExpand()
 		result = "no site";
 
 	} else {
-		if (Command<Commands::BuildObject>::Do({DoCommandFlag::Execute, DoCommandFlag::Auto}, site, info.object, 0).Failed()) {
-			result = "refused";
-		} else {
-			bool joined = false;
-			for (TileIndex s : subs) joined |= DistanceMax(s, site) <= GRID_PLANT_CONNECT_RADIUS;
-			if (!joined) {
-				Money spent = 0;
-				new_sub = GridTestBuildSubstation(site, 1, 3, spent);
-				TileIndex from = subs[0];
-				for (TileIndex s : subs) {
-					if (DistanceManhattan(s, site) < DistanceManhattan(from, site)) from = s;
-				}
-				if (new_sub == INVALID_TILE || !GridConsoleConnect(from, new_sub).empty()) result = "not connected";
+		/* A site away from the grid gets its substation and line first; when the line cannot be
+		 * built, the substation is removed again and no plant is built (it would be stranded). */
+		bool joined = false;
+		for (TileIndex s : subs) joined |= DistanceMax(s, site) <= GRID_PLANT_CONNECT_RADIUS;
+		if (!joined) {
+			Money spent = 0;
+			new_sub = GridTestBuildSubstation(site, 1, 3, spent);
+			TileIndex from = subs[0];
+			for (TileIndex s : subs) {
+				if (DistanceManhattan(s, site) < DistanceManhattan(from, site)) from = s;
+			}
+			if (new_sub == INVALID_TILE || !GridConsoleConnect(from, new_sub).empty()) {
+				result = "not connected";
+				if (new_sub != INVALID_TILE) Command<Commands::LandscapeClear>::Do(DoCommandFlag::Execute, new_sub);
 			}
 		}
+		if (result.empty() && Command<Commands::BuildObject>::Do({DoCommandFlag::Execute, DoCommandFlag::Auto}, site, info.object, 0).Failed()) result = "refused";
 	}
 	GridConsoleReport(fmt::format("GTD_BALANCE_EXPAND year={} month={} tech={} site={} new_sub={} peak={} capacity={} result={}", TimerGameCalendar::year.base(), TimerGameCalendar::month + 1,
 		info.console_name, site.base(), new_sub.base(), FixToInt(peak), FixToInt(capacity), result.empty() ? "OK" : result));
@@ -805,7 +808,7 @@ static bool ConGridBalanceReport(std::span<std::string_view> argv)
 	std::string expanded;
 	if (argv.size() == 2 && argv[1] == "play") {
 		Backup<CompanyID> cur_company(_current_company, _local_company);
-		GridBalanceReconnect();
+		if (TimerGameCalendar::month == 0) GridBalanceReconnect();
 		expanded = GridBalanceExpand();
 		if (TimerGameCalendar::month == 0) {
 			/* Once a year: repay the loan down to a cash reserve. */
