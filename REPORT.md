@@ -60,7 +60,7 @@ Results of the last run (all on macOS, Apple clang 21):
 ## What works
 - Pylons, substations, wind turbines, solar farms, batteries as company objects; power line
   spans (max 10 tiles) with build, remove, demolition cascade, bankruptcy/merger handling;
-  all saved (savegame versions 369-374, chunks GSPN, GPLT, GTWN, GRDS, GCMP, GIND).
+  all saved (savegame versions 369-375, chunks GSPN, GPLT, GTWN, GRDS, GCMP, GIND).
 - Hourly simulation (24 steps per day): daily demand curve, merit order dispatch
   (renewables, thermal, batteries for the evening peak / deficits, night charging), DC power
   flow per island in fixed point, instantaneous protection (>150 %), conductor heating trips,
@@ -81,8 +81,9 @@ Results of the last run (all on macOS, Apple clang 21):
 ## What does not work / not verified
 - **Windows never clicked by a human**: map rendering was checked on headless screenshots,
   but the toolbar, overview, structure and planner windows were only exercised through the
-  same code paths from console tests. Wires and procedural structures are drawn on top of
-  buildings (not depth sorted).
+  same code paths from console tests. Wires and procedural structures are depth sorted with
+  the other sprites (`docs/opengtd/wires_depth_sorting.png`); the grid statistics graph was
+  checked on headless screenshots (`docs/opengtd/grid_statistics.png`).
 - Fuel delivery by real vehicles was not tested end to end (the hook in
   `DeliverGoodsToIndustry` is in place; tests use market fuel).
 - Solar output and the battery evening discharge are only exercised indirectly.
@@ -95,7 +96,7 @@ Results of the last run (all on macOS, Apple clang 21):
 
 ## Key decisions
 See DECISIONS.md (26 entries). Most important: grid structures are OpenTTD objects; lines are
-a span pool drawn as a viewport overlay; Q20 fixed point everywhere in the simulation; the grid
+a span pool whose wires are depth sorted procedural sprites; Q20 fixed point everywhere in the simulation; the grid
 has its own saved random generator; money is booked as "Other" with a separate ledger; the
 route planner reuses the YAPF core (AyStar no longer exists in 16.0).
 
