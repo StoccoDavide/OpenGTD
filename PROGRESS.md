@@ -68,3 +68,5 @@ Agent work is saved on branches (worktrees in .claude/worktrees/ still hold the 
 - `wip/render-stats` — WIP, unverified: depth-sorted wires (viewport.cpp), grid statistics graph window (graph_gui), new saved history (grid_sl.cpp/saveload.h), gtd_centre console cmd. Next: build, fix, screenshots before/after, save/load round trip.
 Conflicts expected on merge: src/lang/english.txt (separate marked blocks), src/saveload/saveload.h (docs-tutorials and render-stats both add a SaveLoadVersion after GridScenarios=374: give them consecutive numbers), grid_sl.cpp, grid_console.cpp, grid_sim.cpp.
 Resume: for each branch `git merge wip/<name>` (installers first), build, `cd build && ctest -j8`, fix, commit; then update REPORT.md.
+
+- `wip/grid-toolbar` — main-toolbar Power grid button, grid toolbar auto-opens at game start, fix for headless blit crash with 32bpp-anim blitter. Builds and verified by screenshot; ctest not yet run. Merge first next time.
