@@ -155,7 +155,7 @@ static std::string GridLicenceTest()
 static bool ConGridRulesTest(std::span<std::string_view> argv)
 {
 	if (argv.size() != 2) {
-		IConsolePrint(CC_HELP, "Test the game rules. Usage: 'gtd_rulestest takeover|licence'.");
+		IConsolePrint(CC_HELP, "Test the game rules. Usage: 'gtd_rulestest takeover|orphan|licence'.");
 		return true;
 	}
 	if (!Company::IsValidID(_local_company)) return false;
@@ -164,6 +164,22 @@ static bool ConGridRulesTest(std::span<std::string_view> argv)
 	if (argv[1] == "takeover") {
 		GridGiveTestMoney(_local_company);
 		result = GridTakeoverTest();
+	} else if (argv[1] == "orphan") {
+		/* A substation in a town far from the supplied grid, not connected to any generation. */
+		GridGiveTestMoney(_local_company);
+		const Town *orphan = nullptr;
+		for (const Town *t : Town::Iterate()) {
+			if (t->cache.population < 200) continue;
+			bool near_grid = false;
+			for (const Object *o : Object::Iterate()) {
+				if (IsGridObjectType(o->type) && DistanceMax(o->location.tile, t->xy) <= GRID_TOWN_CONNECT_RADIUS + GRID_MAX_SPAN_LENGTH) near_grid = true;
+			}
+			if (near_grid) continue;
+			if (orphan == nullptr || t->cache.population > orphan->cache.population) orphan = t;
+		}
+		TileIndex sub = orphan == nullptr ? INVALID_TILE : GridConsoleBuildNear(orphan->xy, OBJECT_SUBSTATION, 8);
+		if (sub == INVALID_TILE) result = "no orphan substation";
+		GridConsoleReport(fmt::format("GTD_ORPHAN town={} substation={}", orphan == nullptr ? -1 : static_cast<int>(orphan->index.base()), sub.base()));
 	} else if (argv[1] == "licence") {
 		result = GridLicenceTest();
 	} else {

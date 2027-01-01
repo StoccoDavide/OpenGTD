@@ -272,7 +272,7 @@ void GridBuildInterconnectorLines(TileIndex tile, std::vector<std::string> &line
 	const GridInterconnector &ic = it->second;
 	StringID direction = ic.flow > 0 ? STR_GRID_INTERCONNECTOR_IMPORT : (ic.flow < 0 ? STR_GRID_INTERCONNECTOR_EXPORT : STR_GRID_INTERCONNECTOR_IDLE);
 	lines.push_back(GetString(STR_GRID_INTERCONNECTOR_INFO, ic.level, FixToInt(GridInterconnectorCapacity(ic.level)), direction, FixToInt(FixAbs(ic.flow)),
-		static_cast<Money>(FixToInt(ic.price * 100)), static_cast<Money>(FixToInt(GridThermalMarginalCost() * 100))));
+		static_cast<Money>(FixToInt((ic.flow > 0 ? ic.bill_price : ic.price) * 100)), static_cast<Money>(FixToInt(GridThermalMarginalCost() * 100))));
 }
 
 /**

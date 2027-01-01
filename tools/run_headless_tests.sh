@@ -261,6 +261,8 @@ run rules_insolvent 27000 4242 tests/headless/rules_insolvent -g > /dev/null &
 run rules_unreliable 30000 4242 tests/headless/rules_unreliable -g > /dev/null &
 # An interconnector without any plant loses money before 2005 (capacity fee, scarcity price).
 run rules_import 30000 4242 tests/headless/rules_import -g -t 1990 > /dev/null &
+# A town substation not connected to generation is neither a licence strike nor a declining town (like the blackout penalty).
+run rules_orphan 22000 4242 tests/headless/rules_orphan -g > /dev/null &
 wait
 P100=$(grep "GTD_FINANCE company=0 year=1952" run/tests/rules_tariff.log | tail -1 | sed -E 's/.*last_year: .* total=(-?[0-9]+).*/\1/')
 P300=$(grep "GTD_FINANCE company=0 year=1952" run/tests/rules_tariff300.log | tail -1 | sed -E 's/.*last_year: .* total=(-?[0-9]+).*/\1/')
@@ -275,6 +277,10 @@ check "unreliable supply revokes the licence" "GTD_LICENCE revoked company=0 rea
 H0=$(grep "GTD_RULES_TOWN 3 " run/tests/rules_unreliable.log | sed -E 's/.* houses=([0-9]+).*/\1/' | sort -n | tail -1)
 H1=$(grep "GTD_RULES_TOWN 3 " run/tests/rules_unreliable.log | tail -1 | sed -E 's/.* houses=([0-9]+).*/\1/')
 if [ -n "$H0" ] && [ -n "$H1" ] && [ "$H1" -lt "$H0" ] && grep -q "GTD_RULES_TOWN 3 .*poor_months=[7-9]" run/tests/rules_unreliable.log; then echo "PASS town with very poor supply declines ($H0 to $H1 houses)"; else echo "FAIL town with very poor supply declines ($H0 to $H1 houses)"; FAIL=1; fi
+OT=$(grep "GTD_ORPHAN town=" run/tests/rules_orphan.log | sed -E 's/.*town=([0-9]+).*/\1/')
+LASTO=$(grep "GTD_RULES company=0 " run/tests/rules_orphan.log | tail -1)
+LASTT=$(grep "GTD_RULES_TOWN $OT " run/tests/rules_orphan.log | tail -1)
+case "$LASTO $LASTT" in *month=10\ *strikes=0\ *reliability=0\ poor_months=0\ *) echo "PASS unconnected town substation: no licence strike, no decline";; *) echo "FAIL unconnected town substation: no licence strike, no decline: $LASTO $LASTT"; FAIL=1;; esac
 check "import-only grid built" "GTD_IMPORTONLY .* PASS" run/tests/rules_import.log
 OP=$(grep "GTD_FINANCE company=0 year=1991" run/tests/rules_import.log | tail -1 | sed -E 's/.*last_year: (.*)/\1/' | awk '{ for (i = 1; i <= NF; i++) { split($i, kv, "="); v[kv[1]] = kv[2] } print v["total"] + v["construction"] + v["interest"] }')
 if [ -n "$OP" ] && [ "$OP" -lt 0 ]; then echo "PASS import-only grid loses money before 2005 (operating result $OP)"; else echo "FAIL import-only grid loses money before 2005 (operating result $OP)"; FAIL=1; fi

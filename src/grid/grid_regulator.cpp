@@ -37,6 +37,7 @@
 #include "grid.h"
 #include "grid_sim.h"
 #include "grid_carbon.h"
+#include "grid_prices.h"
 
 #include "../table/strings.h"
 
@@ -225,9 +226,13 @@ void GridRevokeLicence(CompanyID company, GridLicence reason)
 static bool GridCheckLicenceMonth(CompanyID cid, GridCompanyState &cs, const GridMonthStats &st)
 {
 	if (cs.licence != GridLicence::Held) return false;
-	/* Only a company that supplies (anything) is judged: a town substation waiting for its first plant is not a breach. */
-	if (st.demand <= 0 || st.served <= 0) return false;
-	uint reliability = static_cast<uint>(std::min<int64_t>(1000, FixToInt(FixDiv(st.served, st.demand) * 1000)));
+	/* The energy not supplied is the energy the company compensates its towns for: like the blackout
+	 * penalty, a town substation not yet connected to generation is not a breach. */
+	if (st.served <= 0) return false;
+	Fix penalty_price = GridRunningPrice(GridPriceItem::Penalty);
+	Fix compensated = FixFromInt(cs.month_money[to_underlying(GridLedger::Penalties)]) + cs.pending[to_underlying(GridLedger::Penalties)];
+	Fix unserved = penalty_price > 0 ? std::max<Fix>(0, FixDiv(compensated, penalty_price)) : 0;
+	uint reliability = static_cast<uint>(std::min<int64_t>(1000, FixToInt(FixDiv(st.served, st.served + unserved) * 1000)));
 	if (reliability >= GRID_LICENCE_RELIABILITY) {
 		if (cs.licence_strikes > 0) cs.licence_strikes--;
 		return false;

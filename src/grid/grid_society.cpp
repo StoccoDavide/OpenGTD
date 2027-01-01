@@ -169,8 +169,9 @@ void GridOnMonthSociety()
 		GridTownState &ts = _grid_towns[t->index];
 		GridUpdateOpposition(t, ts);
 
-		/* Long very poor supply: the town stops growing (service level 0) and then declines. */
-		if (Company::IsValidID(ts.supplier) && ts.last_reliability < GRID_TOWN_POOR_SUPPLY) {
+		/* Long very poor supply: the town stops growing (service level 0) and then declines. A town
+		 * that got no energy at all is not yet connected to generation and does not count. */
+		if (Company::IsValidID(ts.supplier) && ts.last_reliability > 0 && ts.last_reliability < GRID_TOWN_POOR_SUPPLY) {
 			if (ts.poor_months < UINT8_MAX) ts.poor_months++;
 			if (ts.poor_months > GRID_TOWN_DECLINE_MONTHS) GridTownDecline(t);
 		} else {
