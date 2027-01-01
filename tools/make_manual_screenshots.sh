@@ -50,3 +50,13 @@ shotg linetypes 6000 -t 2020; crop "$(shotfile linetypes linetypes)" linetypes 1
 shotg interconnector 6000; crop "$(shotfile interconnector interconnector)" interconnector 525 100 0 28
 shotg stats_co2 14000 -t 2020; crop "$(shotfile stats_co2 stats_co2)" stats_co2 852 292 0 28
 # The industry window has no console command to open it, so it has no screenshot.
+
+# Main menu and About window (docs/opengtd/img/branding/). The main menu has no calendar, so the
+# null driver runs the screenshot script after the last tick ('endscript'); the About window is
+# shot in a game after a few months, slowed down ('sleep') so that its credits have scrolled in.
+rm -rf run/tests/shot_menu run/tests/shot_about
+tools/headless_run.sh shot_menu 300 1 tests/headless/shots/menu -r 1280x720 -v "null:ticks=300,blit,endscript=menu.scr" > run/tests/shot_menu.log 2>&1
+tools/headless_run.sh shot_about 9000 1 tests/headless/shots/about -r 1280x720 -v "null:ticks=9000,blit,sleep=3" -g > run/tests/shot_about.log 2>&1
+mkdir -p "$OUT/branding"
+crop "run/tests/shot_menu/screenshot/menu.png" branding/menu_after 900 500 0 0
+crop "run/tests/shot_about/screenshot/about.png" branding/about 920 600 180 60

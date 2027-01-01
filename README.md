@@ -27,13 +27,16 @@ reliable, affordable electricity.
 
     cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo && ninja -C build
     tools/fetch_opengfx.sh build        # OpenGFX graphics, once
-    build/opengtd                       # then Load Game > opengtd_tutorial.sav
+    build/opengtd                       # then Play Scenario > opengtd_tutorial
 
 In the game the Power Grid toolbar opens at start: build a substation near a town, one next
 to a power station, connect them with *Line*, and set your tariff in *Overview*. The
 tutorials `opengtd_tutorial.sav` (first grid), `opengtd_tutorial_stability.sav` (stability
 and governors) and `opengtd_tutorial_economy.sav` (economy and public opinion) guide you with
-Story Book pages and goals.
+Story Book pages and goals. The main menu shows a small town supplied by a power grid; *Play
+Scenario* lists the tutorials and the weak-region challenge.
+
+<p align="center"><img src="docs/opengtd/img/branding/menu_after.png" alt="OpenGTD main menu" width="600"></p>
 
 - **Player manual**: [docs/opengtd/MANUAL.md](docs/opengtd/MANUAL.md) (also in game: *Help &
   manuals* > *OpenGTD manual*, or *?* on the Power Grid toolbar).
