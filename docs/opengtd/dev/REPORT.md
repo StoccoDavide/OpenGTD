@@ -84,13 +84,20 @@ Results of the last run (all on macOS, Apple clang 21):
   same code paths from console tests. Wires and procedural structures are depth sorted with
   the other sprites (`docs/opengtd/wires_depth_sorting.png`); the grid statistics graph was
   checked on headless screenshots (`docs/opengtd/grid_statistics.png`).
-- Fuel delivery by real vehicles was not tested end to end (the hook in
-  `DeliverGoodsToIndustry` is in place; tests use market fuel).
-- Solar output and the battery evening discharge are only exercised indirectly.
-- Old OpenTTD saves with NewGRF objects: the object type shift is implemented but untested
-  (a plain OpenTTD 16.0 save without NewGRF objects is tested).
-- Multiplayer was not tested (all player actions are commands and the state is
-  deterministic, but no network game was run). Test console commands are refused in network games.
+- Fuel delivery by vehicles is not tested end to end: with grid-only gameplay the player
+  builds no transport (the `DeliverGoodsToIndustry` hook stays); the headless suite checks
+  that power stations run on market fuel that is booked in the ledger.
+- Solar, battery and wind are tested end to end on a renewable island over half a year
+  (`tests/headless/renew`): solar follows time of day, season and clouds exactly, the
+  battery charges midday and discharges in the evening peak, wind follows the power curve
+  with storm cut-out, a forced storm faults lines that reclose.
+- Old OpenTTD saves with NewGRF objects: no such save can be produced here (no object GRF,
+  no NewGRF compiler); the conversion code is unit tested with a synthetic 16.0 mapping
+  (`src/tests/grid_object_convert.cpp`, see BLOCKERS.md).
+- Multiplayer is tested on localhost only (`tools/mp_test.sh`: dedicated server and a
+  null-driver client building a grid with network commands, grid hashes compared every 2
+  days, no desync); never over a real network or with several clients. Test console
+  commands that bypass the command system are refused in network games.
 - Translations: only English strings exist for the new features.
 - The binary is still called `openttd`; window titles and texts say OpenGTD.
 
