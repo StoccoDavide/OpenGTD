@@ -50,6 +50,13 @@ static constexpr int32_t GRID_YEAR_NEVER_ENDS = 5000000; ///< Last year of techn
  * commercial use: coal, oil and hydro before 1900, pumped storage from the 1930s, gas turbines for
  * power in the 1950s, commercial nuclear around 1960, modern wind turbines in the 1980s, combined
  * cycle gas in the 1990s, utility solar in the 2000s and grid batteries in the 2010s.
+ *
+ * Minimum stable output is enforced only where the dispatch models it (decision 68): nuclear
+ * (baseload, 70 %) and the minimum flow of hydro (20 %). Coal, oil and combined cycle plants are not
+ * committed (no start-up decisions), so they may turn down to zero within their ramp; their
+ * minimum is 0 in the table so that the plant window shows what the dispatch does. The combined
+ * cycle unit is 40 MW (a single-shaft block of about 400 MW scaled like the 30 MW coal unit of
+ * about 300-500 MW), so that a first gas grid fits in the default loan (decision 68).
  */
 static constexpr GridPlantTypeInfo _grid_plant_types[] = {
 	/* type                          kind                  object                name                         console    MW min ramp fuel              eff   CO2  capex/MW  O&M/MW-yr h  first  last  water river head radius town  struct baseload */
@@ -57,10 +64,10 @@ static constexpr GridPlantTypeInfo _grid_plant_types[] = {
 	{ GridPlantType::Wind,       GridPlantKind::Wind,    OBJECT_WIND_TURBINE,  STR_GRID_PLANT_NAME_WIND,     "wind",      6,  0,   0, GridFuel::None,      0,   0,  35000,     0, 0, 1980, GRID_YEAR_NEVER_ENDS, 0, 0, 0, 0,   0,  60, false },
 	{ GridPlantType::Solar,      GridPlantKind::Solar,   OBJECT_SOLAR_FARM,    STR_GRID_PLANT_NAME_SOLAR,    "solar",     5,  0,   0, GridFuel::None,      0,   0,  17500,     0, 0, 2000, GRID_YEAR_NEVER_ENDS, 0, 0, 0, 0,   0,   0, false },
 	{ GridPlantType::Battery,    GridPlantKind::Battery, OBJECT_BATTERY,       STR_GRID_PLANT_NAME_BATTERY,  "battery",  20,  0,   0, GridFuel::None,    900,   0,  30000,     0, 4, 2010, GRID_YEAR_NEVER_ENDS, 0, 0, 0, 0,   0,  10, false },
-	{ GridPlantType::Coal,       GridPlantKind::Thermal, OBJECT_COAL_PLANT,    STR_GRID_PLANT_NAME_COAL,     "coal",     30, 40,  50, GridFuel::Coal,    360, 950,  50000,   750, 0, GRID_YEAR_ALWAYS, GRID_YEAR_NEVER_ENDS, 4, 0, 0, 0,   0,  40, false },
-	{ GridPlantType::Oil,        GridPlantKind::Thermal, OBJECT_OIL_PLANT,     STR_GRID_PLANT_NAME_OIL,      "oil",      20, 30,  80, GridFuel::Oil,     330, 800,  40000,   625, 0, GRID_YEAR_ALWAYS, GRID_YEAR_NEVER_ENDS, 4, 0, 0, 0,   0,  40, false },
+	{ GridPlantType::Coal,       GridPlantKind::Thermal, OBJECT_COAL_PLANT,    STR_GRID_PLANT_NAME_COAL,     "coal",     30,  0,  50, GridFuel::Coal,    360, 950,  50000,   750, 0, GRID_YEAR_ALWAYS, GRID_YEAR_NEVER_ENDS, 4, 0, 0, 0,   0,  40, false },
+	{ GridPlantType::Oil,        GridPlantKind::Thermal, OBJECT_OIL_PLANT,     STR_GRID_PLANT_NAME_OIL,      "oil",      20,  0,  80, GridFuel::Oil,     330, 800,  40000,   625, 0, GRID_YEAR_ALWAYS, GRID_YEAR_NEVER_ENDS, 4, 0, 0, 0,   0,  40, false },
 	{ GridPlantType::GasOCGT,    GridPlantKind::Thermal, OBJECT_GAS_OCGT,      STR_GRID_PLANT_NAME_GAS_OCGT, "ocgt",     25,  0, 100, GridFuel::Gas,     300, 650,  20000,   375, 0, 1955, GRID_YEAR_NEVER_ENDS, 0, 0, 0, 0,   0,  30, false },
-	{ GridPlantType::GasCCGT,    GridPlantKind::Thermal, OBJECT_GAS_CCGT,      STR_GRID_PLANT_NAME_GAS_CCGT, "ccgt",     80, 40,  70, GridFuel::Gas,     520, 380,  25000,   500, 0, 1990, GRID_YEAR_NEVER_ENDS, 4, 0, 0, 0,   0,  30, false },
+	{ GridPlantType::GasCCGT,    GridPlantKind::Thermal, OBJECT_GAS_CCGT,      STR_GRID_PLANT_NAME_GAS_CCGT, "ccgt",     40,  0,  70, GridFuel::Gas,     520, 380,  25000,   500, 0, 1990, GRID_YEAR_NEVER_ENDS, 4, 0, 0, 0,   0,  30, false },
 	{ GridPlantType::Hydro,      GridPlantKind::Thermal, OBJECT_HYDRO_PLANT,   STR_GRID_PLANT_NAME_HYDRO,    "hydro",    20, 20, 100, GridFuel::None,      0,   0,  75000,  1000, 12, GRID_YEAR_ALWAYS, GRID_YEAR_NEVER_ENDS, 0, 2, 2, 3,   0,  20, false },
 	{ GridPlantType::Nuclear,    GridPlantKind::Thermal, OBJECT_NUCLEAR_PLANT, STR_GRID_PLANT_NAME_NUCLEAR,  "nuclear", 150, 70,  10, GridFuel::Uranium, 330,   0, 150000,  2500, 0, 1960, GRID_YEAR_NEVER_ENDS, 3, 0, 0, 0, 700,   0, true },
 	{ GridPlantType::PumpedHydro, GridPlantKind::Battery, OBJECT_PUMPED_HYDRO, STR_GRID_PLANT_NAME_PUMPED_HYDRO, "pumped", 40,  0,   0, GridFuel::None,    750,   0,  50000,   500, 8, 1930, GRID_YEAR_NEVER_ENDS, 3, 0, 3, 4,   0,  20, false },
@@ -191,6 +198,59 @@ bool GridIsPlantTypeAvailable(GridPlantType type)
 	return year >= info.first_year && year <= info.last_year;
 }
 
+/** Real build price of a young technology in a year, permille of its 2020s price in the price table. */
+struct GridLearningNode {
+	int32_t year; ///< Calendar year.
+	uint16_t wind; ///< Onshore wind.
+	uint16_t solar; ///< Utility solar PV.
+	uint16_t battery; ///< Lithium-ion grid battery.
+};
+
+/**
+ * Learning curves of wind, solar and batteries: the price table holds 2020s prices; earlier
+ * turbines, panels and cells cost more in real terms (approximate IRENA/BNEF history of installed
+ * costs: onshore wind about 4x in 1980, 2x in 1990, 1.5x in 2000, 1.2x in 2010; utility PV about
+ * 8x in 2000, 4x in 2010, 1.6x in 2015; lithium-ion storage about 4x in 2010, 2x in 2015, 1.2x in
+ * 2020). Before the first year the first value applies, after the last one 1000. Years in between
+ * are interpolated linearly (decision 68).
+ */
+static const GridLearningNode _grid_learning[] = {
+	{ 1980, 4000, 8000, 4000 },
+	{ 1990, 2000, 8000, 4000 },
+	{ 2000, 1500, 8000, 4000 },
+	{ 2010, 1200, 4000, 4000 },
+	{ 2015, 1100, 1600, 2000 },
+	{ 2020, 1000, 1100, 1200 },
+	{ 2023, 1000, 1000, 1000 },
+};
+
+/**
+ * Build price factor of a technology in a year (learning curve of wind, solar and batteries).
+ * The tutorials and scenarios (built with every technology available from 1950) keep the 2020s prices.
+ * @param type Technology.
+ * @param year Calendar year.
+ * @return Permille of the price table price (1000 for every other technology).
+ */
+uint GridPlantLearningFactor(GridPlantType type, int32_t year)
+{
+	uint16_t GridLearningNode::*column;
+	switch (type) {
+		case GridPlantType::Wind: column = &GridLearningNode::wind; break;
+		case GridPlantType::Solar: column = &GridLearningNode::solar; break;
+		case GridPlantType::Battery: column = &GridLearningNode::battery; break;
+		default: return 1000;
+	}
+	if (!GridPlantYearRulesApply()) return 1000;
+	if (year <= _grid_learning[0].year) return _grid_learning[0].*column;
+	for (size_t i = 1; i < std::size(_grid_learning); i++) {
+		const GridLearningNode &lo = _grid_learning[i - 1];
+		const GridLearningNode &hi = _grid_learning[i];
+		if (year > hi.year) continue;
+		return static_cast<uint>(lo.*column + (static_cast<int>(hi.*column) - static_cast<int>(lo.*column)) * (year - lo.year) / (hi.year - lo.year));
+	}
+	return 1000;
+}
+
 /**
  * Build cost of a player-built plant: capex per MW times the capacity, on the scale of the price table.
  * @param type Technology.
@@ -199,7 +259,7 @@ bool GridIsPlantTypeAvailable(GridPlantType type)
 Money GridPlantBuildCost(GridPlantType type)
 {
 	GridPriceItem item = GridPlantPriceItem(type);
-	if (item != GridPriceItem::End) return GridCapitalPrice(item);
+	if (item != GridPriceItem::End) return GridCapitalPrice(item) * GridPlantLearningFactor(type, TimerGameCalendar::year.base()) / 1000;
 	const GridPlantTypeInfo &info = GetGridPlantTypeInfo(type);
 	/* Price::BuildObject starts at 40 per pound, as in GridCapitalPrice. */
 	return GetPrice(Price::BuildObject, 1, nullptr) * (static_cast<int64_t>(info.capex) * info.capacity) / static_cast<Money>(40);

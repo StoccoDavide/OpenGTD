@@ -31,6 +31,7 @@ bool GridPlantIsStorage(GridPlantKind kind);
 bool GridPlantIsStorage(const GridPlant *p);
 uint GridCarbonPricePermille(int32_t year, uint month);
 Fix GridCarbonPrice();
+Fix GridPlantMarginalCost(const GridPlant *p);
 const GridCarbonTarget *GridCarbonTargetAt(uint index);
 const GridCarbonTarget *GridCurrentCarbonTarget();
 void GridAccountEmissions(const GridPlant *p, Fix mwh);

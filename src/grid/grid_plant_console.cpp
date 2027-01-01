@@ -661,7 +661,7 @@ static void GridBalancePeakAndCapacity(Fix &peak, Fix &capacity)
 
 /**
  * The reasonable player's monthly investment: when the peak demand of its towns passes 90 % of its
- * dispatchable capacity, it builds another unit of its first technology at the same substation,
+ * dispatchable capacity, it builds another unit of its first technology (or a cheaper peaking unit) at a substation,
  * borrowing if needed (within the maximum loan).
  * @return Console name of the technology built, or empty.
  */
@@ -676,10 +676,21 @@ static std::string GridBalanceExpand()
 	}
 	if (first == nullptr) return {};
 	Company *c = Company::Get(_local_company);
-	const GridPlantTypeInfo &info = GetGridPlantTypeInfo(first->type);
-	/* The unit, and a substation and a short line if it cannot join an existing substation. */
-	const Money cost = GridPlantBuildCost(first->type) + GridGetStructureBuildCost(OBJECT_SUBSTATION) + GridGetLineBuildCost(20);
-	if (c->money + (c->GetMaxLoan() - c->current_loan) - GRID_BALANCE_RESERVE < cost) return {};
+	/* Another unit of the first technology; when the money does not reach, a cheaper peaking unit
+	 * (open cycle gas turbine, else oil). The unit, a substation and a short line if it cannot join
+	 * an existing substation. */
+	GridPlantType type = GridPlantType::End;
+	Money cost = 0;
+	for (GridPlantType t : { first->type, GridPlantType::GasOCGT, GridPlantType::Oil }) {
+		if (!GridIsPlantTypeAvailable(t)) continue;
+		cost = GridPlantBuildCost(t) + GridGetStructureBuildCost(OBJECT_SUBSTATION) + GridGetLineBuildCost(20);
+		if (c->money + (c->GetMaxLoan() - c->current_loan) - GRID_BALANCE_RESERVE >= cost) {
+			type = t;
+			break;
+		}
+	}
+	if (type == GridPlantType::End) return {};
+	const GridPlantTypeInfo &info = GetGridPlantTypeInfo(type);
 	std::vector<TileIndex> subs;
 	for (const Object *o : Object::Iterate()) {
 		if (o->type == OBJECT_SUBSTATION && GetTileOwner(o->location.tile) == _local_company) subs.push_back(o->location.tile);
@@ -695,11 +706,11 @@ static std::string GridBalanceExpand()
 	std::string result;
 	TileIndex site = INVALID_TILE;
 	for (TileIndex s : subs) {
-		site = GridTestFindSite(first->type, s, GRID_PLANT_CONNECT_RADIUS, {});
+		site = GridTestFindSite(type, s, GRID_PLANT_CONNECT_RADIUS, {});
 		if (site != INVALID_TILE) break;
 	}
 	TileIndex new_sub = INVALID_TILE;
-	if (site == INVALID_TILE) site = GridTestFindSite(first->type, first->tile, 24, {});
+	if (site == INVALID_TILE) site = GridTestFindSite(type, first->tile, 24, {});
 	if (site == INVALID_TILE) {
 		result = "no site";
 

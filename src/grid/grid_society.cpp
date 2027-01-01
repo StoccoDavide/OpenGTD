@@ -120,9 +120,9 @@ uint GridTownGrowthFactor(const Town *t)
 	uint tariff = GridGetCompanyState(ts.supplier).tariff;
 	uint factor;
 	if (ts.last_reliability >= 980) {
-		factor = 600;
+		factor = 1000;
 	} else if (ts.last_reliability >= 900) {
-		factor = 800;
+		factor = 1200;
 	} else {
 		factor = 1400;
 	}

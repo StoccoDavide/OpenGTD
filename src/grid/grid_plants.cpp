@@ -16,6 +16,7 @@
 #include "../strings_func.h"
 #include "grid_sim.h"
 #include "grid_plant_types.h"
+#include "grid_carbon.h"
 
 #include "../table/strings.h"
 
@@ -206,7 +207,7 @@ Fix GridDispatchPlants(const std::vector<GridPlant *> &plants, Fix load, uint ho
 					Fix down = info.ramp == 0 ? 0 : prev - cap * info.ramp / 100;
 					Fix floor = info.baseload ? cap * info.min_stable / 100 : 0;
 					u.must = std::min(u.upper, std::max(floor, down));
-					u.cost = GridPlantFuelCost(p);
+					u.cost = GridPlantMarginalCost(p);
 				}
 				must += u.must;
 				break;

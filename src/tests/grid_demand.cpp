@@ -15,6 +15,7 @@
 #include "../grid/grid_demand.h"
 #include "../grid/grid_carbon.h"
 #include "../grid/grid_plant_types.h"
+#include "../grid/grid_prices.h"
 
 #include "../safeguards.h"
 
@@ -148,4 +149,22 @@ TEST_CASE("GridRegulator - fines, bonuses and standards", "[grid]")
 	CHECK(GridRegulatorSaidiTarget(1950, 0) > GridRegulatorSaidiTarget(1980, 0));
 	CHECK(GridRegulatorSaidiTarget(1980, 0) > GridRegulatorSaidiTarget(2020, 0));
 	CHECK(GridRegulatorEventsAllowed(1950) > GridRegulatorEventsAllowed(2020));
+}
+
+TEST_CASE("GridFuel - market cost per MWh is positive and plausible for every fuel and year", "[grid]")
+{
+	/* 2020s pounds per MWh of electricity: from a few pounds (cheap nuclear fuel) to a few hundred
+	 * (oil in the 1980 crisis, gas in 2022), never negative (nuclear fuel used to overflow). */
+	for (int32_t year = 1950; year <= 2050; year++) {
+		for (GridFuel fuel : { GridFuel::Coal, GridFuel::Oil, GridFuel::Gas, GridFuel::Uranium }) {
+			for (uint eff : { 0u, 250u, 300u, 330u, 520u }) {
+				Fix cost = GridFuelCostPerMWh(fuel, year, eff);
+				CHECK(cost > FixFromInt(1));
+				CHECK(cost < FixFromInt(500));
+			}
+		}
+	}
+	/* Nuclear fuel: 1.4 pounds per MWh of heat at index 100 (2015-2020: 80), efficiency 33 %. */
+	CHECK(FixToInt(GridFuelCostPerMWh(GridFuel::Uranium, 2020, 330)) == 3);
+	CHECK(GridFuelCostPerMWh(GridFuel::Uranium, 1950, 330) > GridFuelCostPerMWh(GridFuel::Uranium, 2020, 330));
 }

@@ -141,8 +141,10 @@ Fix GridFuelCostPerMWh(GridFuel fuel, int32_t year, uint efficiency_permille)
 	int64_t index = GridFuelYearValue(year, column); // percent * 1000
 	int64_t eff = efficiency_permille == 0 ? GridFuelYearValue(year, &GridFuelYear::efficiency_permille) : efficiency_permille * 1000; // permille * 1000
 	size_t f = static_cast<size_t>(fuel);
-	/* Pounds per tonne / (GJ per tonne / 3.6 GJ per MWh * efficiency). */
-	return FixFromRatio(GRID_FUEL_PRICE_PER_TONNE[f] * index * 36 * 1000, GRID_FUEL_GJ_PER_TONNE[f] * eff * 10 * 100);
+	/* Pounds per tonne / (GJ per tonne / 3.6 GJ per MWh * efficiency), with index / 100000 and eff / 1000000:
+	 * price * index * 36 / (GJ * eff). The common factor 1000 is left out so that the numerator times
+	 * FIX_ONE stays within int64 for every fuel (nuclear fuel overflowed to a negative cost). */
+	return FixFromRatio(GRID_FUEL_PRICE_PER_TONNE[f] * index * 36, GRID_FUEL_GJ_PER_TONNE[f] * eff);
 }
 
 /**

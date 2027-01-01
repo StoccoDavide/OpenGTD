@@ -41,6 +41,7 @@ enum class GridPriceItem : uint8_t {
 	ThermalVariableOM, ///< Thermal plant variable (non fuel) O&M, per MWh generated.
 	Tariff, ///< Standard (100 %) electricity tariff, per MWh sold.
 	Penalty, ///< Compensation per MWh a supplied town does not get.
+	InterconnectorMW, ///< Interconnector to a neighbouring grid, per MW of transfer capacity.
 	End, ///< End marker.
 };
 
@@ -58,6 +59,8 @@ struct GridPriceSpec {
  * - Substation: 66/11 kV primary substation, 2 x 30 MVA.
  * - Wind 1.4M per MW, solar 0.7M per MW, battery 300k per MWh (4 hours).
  * - PhaseShifter: 66 kV phase-shifting transformer with its bay.
+ * - InterconnectorMW: AC tie to a neighbouring grid (transformers, bays and reinforcement of the
+ *   border circuit), 128k per MW; far below subsea HVDC links (about 1M per MW).
  */
 static constexpr GridPriceSpec _grid_price_table[] = {
 	{ GridPriceItem::LineTile,          250'000 * GRID_TILE_LENGTH_M / 1000, 15 },
@@ -69,8 +72,9 @@ static constexpr GridPriceSpec _grid_price_table[] = {
 	{ GridPriceItem::PhaseShifter,    4'000'000,                             20 },
 	{ GridPriceItem::ThermalFixedOM,     30'000,                              0 },
 	{ GridPriceItem::ThermalVariableOM,       3,                              0 },
-	{ GridPriceItem::Tariff,                120,                              0 },
+	{ GridPriceItem::Tariff,                150,                              0 },
 	{ GridPriceItem::Penalty,               400,                              0 },
+	{ GridPriceItem::InterconnectorMW,  128'000,                             20 },
 };
 static_assert(std::size(_grid_price_table) == static_cast<size_t>(GridPriceItem::End));
 

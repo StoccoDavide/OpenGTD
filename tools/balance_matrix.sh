@@ -3,11 +3,13 @@
 # with two seeds each, plus comparison runs (reliability neglected, coal against gas under the
 # carbon price, a battery in 2020). Runs in parallel; prints the yearly lines of each run and a
 # summary table (markdown).
-# Usage: tools/balance_matrix.sh [years, default 10]
+# Usage: tools/balance_matrix.sh [years, default 10] [output directory, default run/tests/balance]
+# With BALANCE_SUMMARY_ONLY=1 only the summary of an earlier run is printed.
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 Y="${1:-10}"
-OUT=run/tests/balance
+OUT="${2:-run/tests/balance}"
+if [ "${BALANCE_SUMMARY_ONLY:-0}" = 0 ]; then
 rm -rf "$OUT"
 mkdir -p "$OUT"
 job() { # name year seed args...
@@ -34,7 +36,10 @@ wait
 job "battery_2020" 2020 $S "$Y" ccgt 850 2 2 1 &
 job "wind_1990" 1990 $S "$Y" ccgt 850 2 0 0 &
 job "nuclear_1975" 1975 $S "$Y" nuclear &
+job "coal_2000_15y" 2000 $S 15 coal &
+job "ccgt_2000_15y" 2000 $S 15 ccgt &
 wait
+fi
 for f in "$OUT"/*.txt; do
 	echo "== $(basename "$f" .txt)"
 	awk '
@@ -59,7 +64,7 @@ for f in "$OUT"/*.txt; do
 		if (n == 1 || v["money"] + 0 < low) low = v["money"] + 0
 		net = v["money"] - v["loan"]
 		if (n > 1 && payback == "" && net >= 0) payback = v["year"] - 1
-		last = sprintf("%d | %d | %d | %d | %d | %d | %d | %d.%d%% | %d | %d / %d", v["total"], v["sales"], v["fuel"], v["carbon"], v["penalties"], v["regulator"], v["reliability"] / 10, v["reliability"] % 10, v["population"], v["peak_mw"], v["firm_mw"])
+		last = sprintf("%d | %d | %d | %d | %d | %d | %d.%d%% | %d | %d / %d", v["total"], v["sales"], v["fuel"], v["carbon"], v["penalties"], v["regulator"], v["reliability"] / 10, v["reliability"] % 10, v["population"], v["peak_mw"], v["firm_mw"])
 	}
-	END { printf "| %s | %s | %d | %d | %d | %s | %s |\n", name, plant, spent, net, low, payback == "" ? "never" : payback, last }' "$f"
+	END { printf "| %s | %s | %d | %d | %d | %s | %s |\n", name, plant, spent, net, low, (payback == "" ? "never" : payback), last }' "$f"
 done

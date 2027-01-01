@@ -77,14 +77,14 @@ struct GridCarbonPriceNode {
 
 /** Carbon price over the years; none before the first node. */
 static const GridCarbonPriceNode _grid_carbon_price[] = {
-	{ 2005, 250 },
-	{ 2007, 50 },
-	{ 2012, 100 },
-	{ 2018, 250 },
-	{ 2022, 700 },
-	{ 2030, 1000 },
-	{ 2040, 1300 },
-	{ 2050, 1600 },
+	{ 2005, 200 },
+	{ 2007, 40 },
+	{ 2012, 80 },
+	{ 2018, 200 },
+	{ 2022, 560 },
+	{ 2030, 800 },
+	{ 2040, 1040 },
+	{ 2050, 1280 },
 };
 
 /**
@@ -115,6 +115,22 @@ uint GridCarbonPricePermille(int32_t year, uint month)
 Fix GridCarbonPrice()
 {
 	return FixMul(GridReferencePrice(), FixFromRatio(GridCarbonPricePermille(TimerGameCalendar::year.base(), TimerGameCalendar::month), 1000));
+}
+
+/**
+ * Marginal cost of a plant per MWh in the merit order: its fuel (#GridPlantFuelCost) plus the
+ * carbon price of its direct CO2 (decision 68), so that from 2005 gas moves ahead of coal as the
+ * carbon price rises.
+ * @param p Plant.
+ * @return Money per MWh (fixed point).
+ */
+Fix GridPlantMarginalCost(const GridPlant *p)
+{
+	Fix cost = GridPlantFuelCost(p);
+	if (GridPlantIsStorage(p)) return cost;
+	Fix intensity = GridPlantCO2Intensity(p);
+	if (intensity <= 0) return cost;
+	return cost + FixMul(intensity, GridCarbonPrice());
 }
 
 /** CO2 intensity targets announced over the years. */

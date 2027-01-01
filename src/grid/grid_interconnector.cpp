@@ -49,14 +49,13 @@ Fix GridInterconnectorCapacity(uint8_t level)
  * @param from_level Current level.
  * @param to_level Target level (higher than from_level).
  * @return Cost.
- * @note Base price multipliers like the other grid prices; to be unified with the economics price table at merge time.
+ * The price table row #GridPriceItem::InterconnectorMW, per MW of added transfer capacity.
  */
 Money GridInterconnectorBuildCost(uint8_t from_level, uint8_t to_level)
 {
-	static const uint16_t step[] = { 0, 8000, 10000, 16000 };
-	Money cost = 0;
-	for (uint l = from_level + 1; l <= std::min<uint>(to_level, GRID_INTERCONNECTOR_MAX_LEVEL); l++) cost += GetPrice(Price::BuildObject, step[l], nullptr);
-	return cost;
+	to_level = std::min<uint8_t>(to_level, GRID_INTERCONNECTOR_MAX_LEVEL);
+	if (to_level <= from_level) return 0;
+	return GridCapitalPrice(GridPriceItem::InterconnectorMW, FixToInt(GridInterconnectorCapacity(to_level) - GridInterconnectorCapacity(from_level)));
 }
 
 /**
@@ -157,7 +156,7 @@ Fix GridInterconnectorsMaintenance(Owner owner)
 {
 	Fix cost = 0;
 	for (const auto &[tile, ic] : _grid_interconnectors) {
-		if (ic.owner == owner) cost += GridMoneyUnit() * 500 * ic.level;
+		if (ic.owner == owner) cost += GridMonthlyOM(GridPriceItem::InterconnectorMW, FixToInt(GridInterconnectorCapacity(ic.level)));
 	}
 	return cost;
 }

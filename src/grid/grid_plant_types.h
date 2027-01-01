@@ -55,6 +55,7 @@ GridPriceItem GridPlantPriceItem(GridPlantType type);
 bool GridPlantYearRulesApply();
 bool GridIsPlantTypeAvailable(GridPlantType type);
 Money GridPlantBuildCost(GridPlantType type);
+uint GridPlantLearningFactor(GridPlantType type, int32_t year);
 Fix GridPlantMonthlyMaintenance(ObjectType object);
 Fix GridPlantEnergyCapacity(GridPlantType type);
 uint GridPlantStructureOpposition(ObjectType object);
