@@ -11,10 +11,10 @@ All runs used `tools/headless_run.sh` or `tools/balance.sh`, and their logs are 
 
 | Run | What | Key numbers |
 |---|---|---|
-| `a_econ` | New 1950 game with industries; `gtd_econtest` takes over the map power station nearest the largest town; passive for 6 years | Build cost £133,589 with a £2M loan taken. Profit £24k (1952) to £67k (1955), mostly eaten by £40k/yr interest on idle loan. Town 559 to 855 pop in 6 years. **Opposition 65-69 % from year 1** (refuses construction) at 100 % reliability. Swing simulation ran in 15,554 of 53,328 hours, worst nadir -3 mHz. |
-| `passive50` | `BALANCE_PLAY=0 tools/balance.sh passive50 1950 4242 30 auto` | Reliability 100 % to 37 %. **Money -£33.2M in 1979, company never goes bankrupt**. Population still grows 2,629 to 5,343. |
-| `long50` | `tools/balance.sh long50 1950 4242 80 auto`, the first single game from 1950 into the carbon era | Fine to 1965. From 1966 the grid outgrows its lines: 92 trips in 1966, then about 800 trips per year (48,657 by 2026). Reliability 27 %. **Money -£1.41 billion in 2026**, still playing. One unit stranded in 1965 (`result=not connected`). |
-| `long90` | `tools/balance.sh long90 1990 4242 40 auto` | Reliability 100 % to 60 % with **0 trips** and firm capacity above peak. Diagnosed with `a_probe90` (below): 4 CCGT units (160 MW, about £3M) stranded on an unconnected substation for 30 years. |
+| `a_econ` | New 1950 game with industries; `gtd_econtest` takes over the map power station nearest the largest town; passive for 6 years | Build cost £133,589 with a £2M loan taken. Profit £24k (1952) to £67k (1955), mostly eaten by £40k/yr interest on idle loan. Town 559 to 855 pop in 6 years. Opposition 2.4-6.9 % (logged as permille 24-69), reliability 100 %. Swing simulation ran in 15,554 of 53,328 hours; last event nadir -3 mHz (damping 7-8 %). |
+| `passive50` | `BALANCE_PLAY=0 tools/balance.sh passive50 1950 4242 30 auto` | Reliability 100 % to 37 %. **Money -£33.2M in 1979, company never goes bankrupt**. Population 2,629 to 5,343 in 28 years (against 3x in 10 years for `auto_1950`). Opposition settles at 56 % (562 permille, just under the 60 % refusal line), driven by blackouts. |
+| `long50` | `tools/balance.sh long50 1950 4242 80 auto`, the first single game from 1950 into the carbon era | Fine to 1965. In 1965 the harness's new substation 6010 fails to connect, and that unit plus the next 3 (sites 5755, 6011, 5756, 1966-67) attach to it: **4 coal units (120 MW) stranded**, so the reported `firm_mw=380` overstates connected capacity. At the same time the grid outgrows its lines: 92 trips in 1966, then about 800 trips per year (48,657 by 2026). Reliability 27 %, opposition 100 % (refusing) from 1966. **Money -£1.41 billion in 2026**, still playing. |
+| `long90` | `tools/balance.sh long90 1990 4242 40 auto` | Reliability 100 % to 60 % with **0 trips** and firm capacity above peak. Diagnosed with `a_probe90` (below): every expansion after 1997 sits within 5 tiles of substation 35798 (214,139), which failed to connect in 1998. That is 4 CCGT units stranded by 2005 and **8 units (320 MW, about £6M) by 2024**. Connected capacity stays at 200 MW from 1997 to 2030 while the peak rises to 470 MW. Opposition 100 % (refusing) from 2001. |
 | `a_probe90` | Same game to 2005 with `gtd_plants`, `gtd_probe all`, `gtd_hourlog 1` | `thermal_out=200000` kW flat from 06:00 to 22:00 while load is 231-305 MW. Plants 5-8 output 0. `GTD_PROBE_ALL ... islands=2`: bus 35798 is a separate island with gen 0. |
 | `a_weak` | Weak-region scenario, played passively for 6 months | **134 collapses per month** (about 4.5 per day), reliability 83-87 %, opposition 71 %. Net money loss only about £3-5k per month against £1.32M cash. |
 | `a_tutplay` | First tutorial with `gtd_tutorial_autoplay` | All 6 steps done within 2 game months (about 2 minutes at 1x). |
@@ -30,7 +30,7 @@ Screenshots (palette PNG, all under 150 KB):
 | `img/assessment_1/main_menu.png` | Main menu: OpenTTD logo, OpenTTD title game with trains and lorries, "OpenTTD \<rev\>" version line, OpenTTD survey prompt |
 | `img/assessment_1/tutorial_start.png` | First tutorial at start: Power Grid toolbar and "Unnamed Story Book" |
 | `img/assessment_1/town_window_passengers.png` | Town window: "Passengers last month", "Mail last month", *Cargo Graph* next to the Electricity lines |
-| `img/assessment_1/toolbar_overview.png` | Text-only grid toolbar; the overview as a scrolling wall of text; empty dark-red slots in the main toolbar; money overflowing the status bar (£2,305,843,009,213,5... from a test command) |
+| `img/assessment_1/toolbar_overview.png` | Text-only grid toolbar; the overview as a scrolling wall of text; empty dark-red slots in the main toolbar |
 | `img/assessment_1/wires_max_zoom.png` | A 1-pixel single black wire through buildings at the closest zoom, and a garbled pylon |
 | `img/assessment_1/weak_region_stability.png` | Stability overlay: a red square at the collapsing town, and a long line almost invisible |
 | `img/assessment_1/subsidy_news_stats.png` | Statistics window (good), with the news ticker "Offer of subsidy expired: Mail from ..." |
@@ -45,11 +45,11 @@ Screenshots (palette PNG, all under 150 KB):
 | **Fun and pacing** | **4** | The first 5 minutes are good: tutorial, pick a site, build the first line. Then the game goes quiet: the `auto_1950` player builds in 1950, 1954, 1956 and 1958 (BALANCE.md), about **one decision per 30 real minutes**. The `a_econ` grid needs no decision at all for 6 years. Nothing happens that is not caused by growth. There are no requests, no outages of plants and no events beyond storms. Dominant strategies exist: map-station takeover, max tariff, heavy lines, import-only interconnectors (see §2). The end game (30+ years) breaks down into line trips unless the player rebuilds trunks by hand, and failure has no end state. |
 | **Onboarding** | **6** | A good Story Book tutorial with scroll buttons (`tutorial_start.png`), an extensive manual (913 lines), and in-game help via "?". But the tutorial ends after 2 game months and never teaches building a plant, line loading, line types or interconnectors. The stability and economy tutorials are separate files under *Load Game* with no "Tutorial" entry on the main menu. The Power Grid toolbar is text-only with 17 buttons. |
 | **Realism of the power system** | **5** | Strong core: DC flow validated against hand cases, swing equation validated against analytic periods, merit order with ramps and must-run, a historic fuel and carbon market. What an engineer notices at once: no losses, no N-1 or reserve, no forced outages of generators, no voltage or reactive power, line ratings not tied to voltage levels, the hourly load ramp treated as a step disturbance, and proportional load sharing instead of selective shedding. Details in §2. |
-| **Economy and balance** | **5** | 10-year balance across eras is tuned (BALANCE.md). But taking over a map station costs about £134k against £1.65M for your own plant. The tariff has no demand response, so 300 % roughly triples revenue. An import-only interconnector is profitable before 2005. Efficiency is by the current year, so old plants never age. The long runs show no balance beyond about 300 MW, because the game has nothing to move players into a second grid layer. BALANCE.md's long-run conclusions are contaminated by a harness bug (stranded units, §4). |
+| **Economy and balance** | **5** | 10-year balance across eras is tuned (BALANCE.md). But taking over a map station costs about £134k against £1.65M for your own plant. The tariff has no demand response, so 300 % roughly triples revenue. An import-only interconnector is profitable before 2005. Efficiency is by the current year, so old plants never age. The long runs show no balance beyond about 300 MW, because the game has nothing to move players into a second grid layer. BALANCE.md's long-run conclusions may be contaminated by a harness bug (stranded units, §4): it happened in both long runs made here. |
 | **Visuals** | **4** | Procedural plants and wind/solar look decent (`plant_picker_2020.png`). Wires are a single 1-px black line at all zooms, drawn through buildings (`wires_max_zoom.png`). Pylons are identical for all line types (PROGRESS TODO 1). Long lines are nearly invisible on grass (`weak_region_stability.png`). The main menu is pure OpenTTD (`main_menu.png`). |
 | **UI and OpenTTD leftovers** | **4** | Town window: Passengers, Mail, Cargo Graph. Subsidy news about Mail. Company "Unnamed" (status bar and "Unnamed Story Book"). Settings still have the Vehicles, Limitations and AI pages (`settingentry_gui.cpp:723,754,873`) and no grid page. The main menu offers Highscore, Heightmap, Scenario Editor and Online Content (OpenTTD's BaNaNaS). The main toolbar shows empty dark-red slots where transport buttons were. The overview is a text dump and prices are shown "per 100 MWh". |
 | **Feedback (news, windows, overlays, sound)** | **5** | Good instruments: probe, phase-angle overlay, statistics pages, and the regulator verdict. But there is one trip news per trip (about 800 per year in `long50`), and storm news for storms anywhere on the map (`grid_weather.cpp:127-134`). The `long90` reliability collapse from a stranded plant gave **no news at all** (0 trips, 0 events). The only sound is construction (`grid_gui.cpp:644`), and no sound set is shipped. The stability overlay turns yellow on a normal morning: 7 % damping at a -3 mHz nadir in `a_econ`. |
-| **Stability and robustness** | **7** | No crash or hang in about 135 game years of headless play. Deterministic, with a big test suite. However: no bankruptcy (money -£1.41bn), test console commands hand out INT64_MAX/4 money in single player, plants silently attach to isolated substations, and the game phones home to OpenTTD's survey and server-list endpoints. |
+| **Stability and robustness** | **7** | No crash or hang in about 135 game years of headless play. Deterministic, with a big test suite. However: no bankruptcy (money -£1.41bn), test console commands hand out INT64_MAX/4 money in single player, plants silently attach to isolated substations, and the game is still wired to OpenTTD's survey, server-list and content services. |
 
 Overall: a technically impressive simulation core with thin game design on top. The
 simulation is deeper than the decisions it asks the player to make.
@@ -65,7 +65,7 @@ Effort: S = under 1 day, M = 1-3 days, L = a week or more.
 - **Evidence.**
   - `passive50`: money -£33.2M in 1979.
   - `long50`: -£1.41bn in 2026, still "playing".
-  - OpenTTD never bankrupts the local company in single player.
+  - OpenTTD never bankrupts the local company in single player (`src/economy.cpp:615-616`, "If we are in singleplayer mode, leave the company playing").
 - **Change.** After N quarters of negative net worth beyond the loan limit, the regulator revokes the licence: a game-over screen with a summary. As a softer alternative, forced administration: assets sold, the player restarts with a new company.
 - **Effort.** S-M.
 - **Files.** `src/economy.cpp` (CompanyCheckBankrupt), `src/grid/grid_regulator.cpp`, `src/lang/english.txt`.
@@ -74,8 +74,8 @@ Effort: S = under 1 day, M = 1-3 days, L = a week or more.
 - **Problem.** A plant connects to the *closest* own substation within 6 tiles, even one with no line. The player sees no warning. The balance harness reports such units as firm capacity.
 - **Evidence.**
   - `grid_sim.cpp:198-221` (closest, no connectivity check).
-  - `long90` / `a_probe90`: 160 MW stranded from 1998 to 2030; reliability 100 % to 60 % with 0 trips; `thermal_out` capped at 200 MW while load peaked at 305 MW.
-  - `long50`: the same in 1965.
+  - `long90` / `a_probe90`: 8 units (320 MW) stranded by 2024; reliability 100 % to 60 % with 0 trips; `thermal_out` capped at 200 MW while load peaked at 305 MW in 2005.
+  - `long50`: 4 coal units (120 MW) stranded in 1965-67.
   - `grid_plant_console.cpp:746` logs "not connected" but goes on building units there.
 - **Change.** Three parts:
   - Prefer a substation in an island with load.
@@ -144,11 +144,10 @@ Effort: S = under 1 day, M = 1-3 days, L = a week or more.
 - **Files.** `grid_line_types.cpp`, `grid_prices.h`, `grid_sim.cpp`, manual.
 
 ### 8. Map power station takeover is free
-- **Problem.** Taking over a map station costs only a substation and a line, so new plants are never the right first move. Pollution from that station also makes its town refuse you from year 1.
+- **Problem.** Taking over a map station costs only a substation and a line, so new plants are never the right first move.
 - **Evidence.**
   - `a_econ`: £133,589 against £1.65M for your own 30 MW coal (ECONOMICS worked example).
   - MANUAL §7: "by far the cheapest way to start".
-  - `a_econ`: opposition 65-69 %.
 - **Change.** Three parts:
   - Charge a purchase price, e.g. 50 % of a new plant of that size, or a lease per MW.
   - Give map stations an age, with retirement and lower efficiency.
@@ -157,7 +156,7 @@ Effort: S = under 1 day, M = 1-3 days, L = a week or more.
 - **Files.** `grid_sim.cpp` (GridFindPlantSubstation / ownership), `grid_economy.cpp`, `grid_cmd.cpp`.
 
 ### 9. Import-only interconnectors are a money machine before 2005
-- **Problem.** The market price averages about 1.5x coal fuel, and its peak is about 1.8 × 1.4 × 1.2 ≈ 3x coal fuel. Both are below the £150 standard tariff until the carbon era. Whatever is missing is imported rather than shed, so an edge town with a 100 MW link (£240k at Low) and no plant has 100 % reliability and a stiff frequency.
+- **Problem.** The market price averages about 1.5x coal fuel: £36-72 per MWh (2020s £) before 2005, well below the £150 standard tariff. Evening peaks in a dear year can pass the tariff (yearly and daily multipliers up to 1.15 × 1.1), but the average margin is large. Whatever is missing is imported rather than shed, so an edge town with a 100 MW link (£240k at Low) and no plant has 100 % reliability and a stiff frequency.
 - **Evidence.**
   - `grid_interconnector.cpp:86-99`.
   - MANUAL §8: "whatever is still missing is imported rather than shed".
@@ -200,7 +199,7 @@ Effort: S = under 1 day, M = 1-3 days, L = a week or more.
 - **Files.** `town_gui.cpp`, `subsidy.cpp`, `settingentry_gui.cpp`, `toolbar_gui.cpp`, `intro_gui.cpp`, `table/settings/difficulty_settings.ini`.
 
 ### 12. Title screen, identity and network endpoints
-- **Problem.** The game still presents itself as OpenTTD and phones home to OpenTTD's services.
+- **Problem.** The game still presents itself as OpenTTD. It asks, in OpenTTD's name, for consent to send a survey to OpenTTD's servers, and lists multiplayer games on OpenTTD's coordinator.
 - **Evidence.**
   - `main_menu.png`: OpenTTD logo, a transport title game, "OpenTTD \<rev\>".
   - `openttd.cpp:322` loads upstream `opntitle.dat`; `english.txt:2261` is `STR_INTRO_VERSION :OpenTTD {REV}`; `english.txt:547` is "About 'OpenTTD'".
@@ -223,9 +222,17 @@ Effort: S = under 1 day, M = 1-3 days, L = a week or more.
 - **Effort.** S.
 - **Files.** `company_cmd.cpp` or `grid_scenario.cpp`, `grid_console.cpp` (gtd_company).
 
-### 14. Opposition: pollution snapshot and saturation
-- **Problem.** Pollution is sampled from the plant output at the first hour of the month, not averaged. A single 8 MW station 2 tiles from a 500-inhabitant town saturates the 50 % pollution cap: 8 × 20 / 2 = 80, capped at 50. Add a few structures and the town refuses construction from year 1 despite perfect service.
-- **Evidence.** `grid_society.cpp:70-78`; `a_econ` town 9 opposition 65-69 % with reliability 100 %.
+### 14. Opposition: no memory, monthly snapshots, and a lock-in once it passes 60 %
+- **Problem.** Opposition is recomputed from scratch at the start of each month:
+  - Pollution uses the plant output of that single hour, not the month's energy.
+  - The blackout cause uses last month only, so a month without blackouts erases it completely.
+  - The price cause uses the tariff of that moment (see #3).
+
+  Nothing good (reliable, cheap power) lowers it. In grown grids it sits at 100 % and the town refuses all construction, the very reinforcement that would fix it.
+- **Evidence.**
+  - `grid_society.cpp:55-85`.
+  - `long90` opposition 1000 permille (100 %) from 2001, `long50` from 1966.
+  - `passive50` settles at 562 permille (56 %), just under the refusal line of 600 (`grid_society.cpp:39`).
 - **Change.** Three parts:
   - Use the monthly energy, not the current output.
   - Scale pollution by town size and the plant's emission technology.
@@ -248,7 +255,7 @@ Effort: S = under 1 day, M = 1-3 days, L = a week or more.
 - **Evidence.**
   - `grid_sim.cpp:665-690` (`load_before` from `prev_curve`).
   - DECISIONS 16.
-  - `a_econ` dyn_runs 15,554 in 53,328 hours with a worst nadir of -3 mHz.
+  - `a_econ` dyn_runs 15,554 in 53,328 hours; last event nadir -3 mHz with 7-8 % damping.
   - `a_weak` 134 collapses per month.
 - **Change.** Three parts:
   - Use unit trips (#4), line trips and storm faults as the disturbances.
@@ -349,19 +356,19 @@ Effort: S = under 1 day, M = 1-3 days, L = a week or more.
 
 1. **Plants stranded on an isolated substation, invisible to the player; balance numbers wrong.**
    - `grid_sim.cpp:198-221` attaches a plant to the closest own substation within 6 tiles regardless of connectivity.
-   - `long90`: 4 × 40 MW CCGT (about £3M) at substation 35798 in island 1 (`GTD_PROBE_BUS tile=35798 island=1 gen=0`), output 0 from 1998 to 2030. Served load is capped at 200 MW (`GTD_HOUR ... thermal_out=200000 load=304818`), reliability 60 %, **no trip, no news**.
+   - `long90`: substation 35798 (214,139) in island 1 (`GTD_PROBE_BUS tile=35798 island=1 gen=0`). 4 CCGT units there in 2005 (plants 5-8, output 0), 8 units (320 MW, about £6M at Low) by 2024. Connected capacity stays at 200 MW from 1997 to 2030; served load is capped at 200 MW (`GTD_HOUR ... thermal_out=200000 load=304818`), reliability 60 %, **no trip, no news**.
+   - `long50`: substation 6010 (122,23) failed to connect in 1965, and units at 6267, 5755, 6011 and 5756 attach to it (the next own substation is about 13 tiles away): 120 MW stranded.
    - The `gtd_balance` player keeps building there and counts it in `firm_mw`, so BALANCE.md's long-run statements ("the script never reinforces lines, so grids beyond about 240 MW trip lines"; `ccgt_2000_15y`, `ccgt_2020`) may partly be this bug. Check the `GTD_BALANCE_EXPAND ... result=not connected` lines.
-2. **No bankruptcy.** Money -£33M (`passive50`, 1979) and -£1.41bn (`long50`, 2026) with the game still running. OpenTTD single-player keeps the local company alive; OpenGTD adds no failure condition.
-3. **Money overflow in the status bar.** "£2,305,843,009,213,5..." after `gtd_showcase` and `gtd_planttest` (`toolbar_overview.png`). These are test commands, but they are available in the single-player console and hand out INT64_MAX/4.
-4. **Phoning home to OpenTTD.**
-   - Survey prompt "OpenTTD will transmit a survey" to `survey-participate.openttd.org` (`main_menu.png`, `network/core/config.cpp:63`).
+2. **No bankruptcy.** Money -£33M (`passive50`, 1979) and -£1.41bn (`long50`, 2026) with the game still running. OpenTTD single-player keeps the local company alive (`src/economy.cpp:615-616`); OpenGTD adds no failure condition.
+3. **Money overflow in the status bar.** "£2,305,843,009,213,5..." after `gtd_showcase` and `gtd_planttest` (status bar of `wires_max_zoom.png`). These are test commands, but they are available in the single-player console and hand out INT64_MAX/4.
+4. **Still wired to OpenTTD's online services.**
+   - An opt-in survey prompt, in OpenTTD's name ("OpenTTD will transmit a survey"), that sends to `survey-participate.openttd.org` (`main_menu.png`, `network/core/config.cpp:63`).
    - Public servers register with `coordinator.openttd.org` (`:23`).
    - Online Content downloads OpenTTD content that doesn't apply to a grid-only game.
 5. **The subsidy system still runs.** News ticker "Offer of subsidy expired: Mail from ..." in a game without transport (`subsidy_news_stats.png`).
-6. **First customer town refuses construction in year 1** with 100 % reliability (`a_econ`: opposition 65-69 % from 1950, pollution cap reached by one small map station, `grid_society.cpp:70-78`).
-7. **Growth without power.** In `passive50`, supplied towns keep growing at 37-60 % reliability (2,629 to 5,343 inhabitants). The penalty for bad service is only a slower growth interval (`grid_society.cpp:118-131`), so neglect is not visible on the map.
-8. **Weak-region failure costs almost nothing.** 134 collapses per month cost about £3-5k per month against £1.32M cash (`a_weak`). The regulator fines at most 5 events (`GRID_REGULATOR_EVENT_FINE_MAX`, `grid_regulator.cpp:104`).
-9. **Headless screenshot timing** (tooling). `screenshot` in a console script captures the state after the *whole* script ran: zoom and window changes later in the same script end up in earlier shots. This caused false first attempts here; use one `gtd_after_days` step per shot. Worth a note in `tools/make_manual_screenshots.sh`.
+6. **Towns never shrink.** In `passive50`, supplied towns still grow at 37-60 % reliability (2,629 to 5,343 inhabitants in 28 years, against 3x in 10 years for `auto_1950`). The penalty is visible in the growth rate, but bad service only slows growth (`grid_society.cpp:118-131`): no houses are abandoned, so neglect never shows on the map.
+7. **Weak-region failure costs almost nothing.** 134 collapses per month cost about £3-5k per month against £1.32M cash (`a_weak`). The regulator fines at most 5 events (`GRID_REGULATOR_EVENT_FINE_MAX`, `grid_regulator.cpp:104`).
+8. **Headless screenshot timing** (tooling). `screenshot` in a console script captures the state after the *whole* script ran: zoom and window changes later in the same script end up in earlier shots. This caused false first attempts here; use one `gtd_after_days` step per shot. Worth a note in `tools/make_manual_screenshots.sh`.
 
 ## Positives to keep
 
