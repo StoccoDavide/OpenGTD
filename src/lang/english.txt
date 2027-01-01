@@ -6241,7 +6241,7 @@ STR_GRID_TOOLBAR_HELP                                           :?
 STR_GRID_TOOLBAR_HELP_TOOLTIP                                   :{BLACK}Open the OpenGTD player manual
 STR_GRID_TUTORIAL_SHOW_TOWN                                     :Show {TOWN}
 STR_GRID_TUTORIAL_SHOW_INDUSTRY                                 :Show {INDUSTRY}
-STR_NEWS_GRID_TUTORIAL_STEP                                     :{BIG_FONT}{BLACK}Tutorial step {NUM} of {NUM}:{}{RAW_STRING}
+STR_NEWS_GRID_TUTORIAL_STEP                                     :{BIG_FONT}{BLACK}Tutorial step {NUM} of {NUM}:{}{STRING4}
 STR_NEWS_GRID_TUTORIAL_DONE                                     :{BIG_FONT}{BLACK}Tutorial complete!{}See the Story Book for what to try next
 STR_GRID_TUTORIAL_STEP_TITLE                                    :Step {NUM} of {NUM}: {STRING}
 

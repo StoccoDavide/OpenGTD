@@ -261,6 +261,7 @@ L=$(run regress_change_owner 2 4242 tests/headless/regress_change_owner -g); che
 L=$(run regress_init_reset 2 4242 tests/headless/regress_init_reset -g); check "test demand scale and rating divisor reset for a new game" "GTD_REGRESS init_reset PASS" "$L"
 L=$(run regress_missing_plants 2 4242 tests/headless/regress_missing_plants -g -t 2015); check "plants recreated for plant objects of saves before grid plants" "GTD_REGRESS missing_plants PASS" "$L"
 L=$(run regress_story_titles 300 4242 tests/headless/regress_story_titles -g); check "tutorial story page titles are saved as string ids, not decoded text" "GTD_REGRESS story_titles PASS" "$L"
+L=$(run regress_tutorial_news 300 4242 tests/headless/regress_tutorial_news -g); check "tutorial step news shows the goal as a string id, not decoded text" "GTD_REGRESS tutorial_news PASS" "$L"
 
 # Balance (docs/opengtd/BALANCE.md): a reasonable player who starts in 1950 (coal) or 2020 (gas, wind
 # and solar) with the default loan never has negative money (checked every month), serves its

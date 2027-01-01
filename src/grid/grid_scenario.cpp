@@ -282,6 +282,28 @@ uint GridTutorialStepCount()
 	return def == nullptr ? 0 : static_cast<uint>(def->steps.size());
 }
 
+/** Most parameters a tutorial string takes (the news of a step includes the goal through {STRING4}). */
+static constexpr size_t GRID_TUTORIAL_MAX_PARAMS = 4;
+
+/**
+ * Get the parameters of a tutorial string: the scenario objects it refers to.
+ * @param params Parameters it takes.
+ * @return The parameters.
+ */
+static std::vector<StringParameter> GridTutorialParameters(GridTutorialParams params)
+{
+	const GridGlobalState &g = _grid_state;
+	switch (params) {
+		case GridTutorialParams::Town: return {g.tutorial_town};
+		case GridTutorialParams::Industry: return {g.tutorial_station};
+		case GridTutorialParams::TownIndustry: return {g.tutorial_town, g.tutorial_station};
+		case GridTutorialParams::Town2: return {g.tutorial_town2};
+		case GridTutorialParams::TownTown2: return {g.tutorial_town, g.tutorial_town2};
+		case GridTutorialParams::Retune: return {g.tutorial_station, GRID_STABILITY_MAX_GAIN, GRID_STABILITY_MAX_DELAY / 10, GRID_STABILITY_MAX_DELAY % 10};
+		default: return {};
+	}
+}
+
 /**
  * Format a tutorial string with the scenario objects it refers to.
  * @param str String.
@@ -290,16 +312,7 @@ uint GridTutorialStepCount()
  */
 static EncodedString GridTutorialText(StringID str, GridTutorialParams params)
 {
-	const GridGlobalState &g = _grid_state;
-	switch (params) {
-		case GridTutorialParams::Town: return GetEncodedString(str, g.tutorial_town);
-		case GridTutorialParams::Industry: return GetEncodedString(str, g.tutorial_station);
-		case GridTutorialParams::TownIndustry: return GetEncodedString(str, g.tutorial_town, g.tutorial_station);
-		case GridTutorialParams::Town2: return GetEncodedString(str, g.tutorial_town2);
-		case GridTutorialParams::TownTown2: return GetEncodedString(str, g.tutorial_town, g.tutorial_town2);
-		case GridTutorialParams::Retune: return GetEncodedString(str, g.tutorial_station, GRID_STABILITY_MAX_GAIN, GRID_STABILITY_MAX_DELAY / 10, GRID_STABILITY_MAX_DELAY % 10);
-		default: return GetEncodedString(str);
-	}
+	return GetEncodedStringWithArgs(str, GridTutorialParameters(params));
 }
 
 /**
@@ -359,7 +372,6 @@ static void GridTutorialStartStep(CompanyID c, const GridTutorialDef &def)
 	}
 
 	uint count = static_cast<uint>(def.steps.size());
-	std::string plain = GridTutorialText(step.goal, step.params).GetDecodedString();
 
 	Backup<CompanyID> cur_company(_current_company, OWNER_DEITY);
 	auto [ret, goal] = Command<Commands::CreateGoal>::Do(DoCommandFlag::Execute, c, type, dest, GridTutorialText(step.goal, step.params));
@@ -368,7 +380,11 @@ static void GridTutorialStartStep(CompanyID c, const GridTutorialDef &def)
 	cur_company.Restore();
 
 	g.tutorial_since = TimerGameEconomy::date.base();
-	AddNewsItem(GetEncodedString(STR_NEWS_GRID_TUTORIAL_STEP, g.tutorial_step + 1, count, plain), NewsType::General, NewsStyle::Normal, {}, {}, {});
+	/* The goal goes into the news as a string id with its parameters, so each client shows it in its own language. */
+	std::vector<StringParameter> news_params = {g.tutorial_step + 1, count, step.goal};
+	for (StringParameter &param : GridTutorialParameters(step.params)) news_params.push_back(std::move(param));
+	news_params.resize(3 + GRID_TUTORIAL_MAX_PARAMS, StringParameter{uint64_t{0}});
+	AddNewsItem(GetEncodedStringWithArgs(STR_NEWS_GRID_TUTORIAL_STEP, news_params), NewsType::General, NewsStyle::Normal, {}, {}, {});
 }
 
 /** Hourly scenario logic. */
