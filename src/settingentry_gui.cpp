@@ -573,6 +573,10 @@ SettingsContainer &GetSettingsTree()
 	if (main == nullptr) {
 		/* Build up the dynamic settings-array only once per OpenTTD session */
 		main = new SettingsContainer();
+		/* OpenGTD: the settings of transport, vehicles, stations, subsidies and AI companies stay in
+		 * savegames and the configuration file, but the player builds no transport, so they are
+		 * collected here and never shown (DECISIONS 71). */
+		static SettingsContainer *hidden = new SettingsContainer();
 
 		SettingsPage *localisation = main->Add(new SettingsPage(STR_CONFIG_SETTING_LOCALISATION));
 		{
@@ -636,54 +640,57 @@ SettingsContainer &GetSettingsTree()
 				viewports->Add(new SettingEntry("gui.right_mouse_btn_emulation"));
 #endif
 				viewports->Add(new SettingEntry("gui.population_in_label"));
-				viewports->Add(new SettingEntry("gui.liveries"));
-				viewports->Add(new SettingEntry("construction.train_signal_side"));
+				hidden->Add(new SettingEntry("gui.liveries"));
+				hidden->Add(new SettingEntry("construction.train_signal_side"));
 				viewports->Add(new SettingEntry("gui.measure_tooltip"));
-				viewports->Add(new SettingEntry("gui.loading_indicators"));
-				viewports->Add(new SettingEntry("gui.show_track_reservation"));
+				hidden->Add(new SettingEntry("gui.loading_indicators"));
+				hidden->Add(new SettingEntry("gui.show_track_reservation"));
 			}
 
 			SettingsPage *construction = interface->Add(new SettingsPage(STR_CONFIG_SETTING_INTERFACE_CONSTRUCTION));
 			{
 				construction->Add(new SettingEntry("gui.link_terraform_toolbar"));
 				construction->Add(new SettingEntry("gui.persistent_buildingtools"));
-				construction->Add(new SettingEntry("gui.default_rail_road_type"));
-				construction->Add(new SettingEntry("gui.semaphore_build_before"));
-				construction->Add(new SettingEntry("gui.signal_gui_mode"));
-				construction->Add(new SettingEntry("gui.cycle_signal_types"));
-				construction->Add(new SettingEntry("gui.drag_signals_fixed_distance"));
-				construction->Add(new SettingEntry("gui.auto_remove_signals"));
+				hidden->Add(new SettingEntry("gui.default_rail_road_type"));
+				hidden->Add(new SettingEntry("gui.semaphore_build_before"));
+				hidden->Add(new SettingEntry("gui.signal_gui_mode"));
+				hidden->Add(new SettingEntry("gui.cycle_signal_types"));
+				hidden->Add(new SettingEntry("gui.drag_signals_fixed_distance"));
+				hidden->Add(new SettingEntry("gui.auto_remove_signals"));
 			}
 
 			interface->Add(new SettingEntry("gui.toolbar_pos"));
 			interface->Add(new SettingEntry("gui.statusbar_pos"));
 			interface->Add(new SettingEntry("gui.prefer_teamchat"));
-			interface->Add(new SettingEntry("gui.advanced_vehicle_list"));
-			interface->Add(new SettingEntry("gui.timetable_mode"));
-			interface->Add(new SettingEntry("gui.timetable_arrival_departure"));
+			hidden->Add(new SettingEntry("gui.advanced_vehicle_list"));
+			hidden->Add(new SettingEntry("gui.timetable_mode"));
+			hidden->Add(new SettingEntry("gui.timetable_arrival_departure"));
 			interface->Add(new SettingEntry("gui.show_newgrf_name"));
-			interface->Add(new SettingEntry("gui.show_cargo_in_vehicle_lists"));
+			hidden->Add(new SettingEntry("gui.show_cargo_in_vehicle_lists"));
 		}
 
 		SettingsPage *advisors = main->Add(new SettingsPage(STR_CONFIG_SETTING_ADVISORS));
 		{
 			advisors->Add(new SettingEntry("gui.coloured_news_year"));
+			advisors->Add(new SettingEntry("news_display.grid_faults"));
+			advisors->Add(new SettingEntry("news_display.grid_weather"));
+			advisors->Add(new SettingEntry("news_display.grid_alerts"));
 			advisors->Add(new SettingEntry("news_display.general"));
-			advisors->Add(new SettingEntry("news_display.new_vehicles"));
+			hidden->Add(new SettingEntry("news_display.new_vehicles"));
 			advisors->Add(new SettingEntry("news_display.accident"));
-			advisors->Add(new SettingEntry("news_display.accident_other"));
+			hidden->Add(new SettingEntry("news_display.accident_other"));
 			advisors->Add(new SettingEntry("news_display.company_info"));
-			advisors->Add(new SettingEntry("news_display.acceptance"));
-			advisors->Add(new SettingEntry("news_display.arrival_player"));
-			advisors->Add(new SettingEntry("news_display.arrival_other"));
-			advisors->Add(new SettingEntry("news_display.advice"));
-			advisors->Add(new SettingEntry("gui.order_review_system"));
-			advisors->Add(new SettingEntry("gui.vehicle_income_warn"));
-			advisors->Add(new SettingEntry("gui.lost_vehicle_warn"));
-			advisors->Add(new SettingEntry("gui.old_vehicle_warn"));
+			hidden->Add(new SettingEntry("news_display.acceptance"));
+			hidden->Add(new SettingEntry("news_display.arrival_player"));
+			hidden->Add(new SettingEntry("news_display.arrival_other"));
+			hidden->Add(new SettingEntry("news_display.advice"));
+			hidden->Add(new SettingEntry("gui.order_review_system"));
+			hidden->Add(new SettingEntry("gui.vehicle_income_warn"));
+			hidden->Add(new SettingEntry("gui.lost_vehicle_warn"));
+			hidden->Add(new SettingEntry("gui.old_vehicle_warn"));
 			advisors->Add(new SettingEntry("gui.show_finances"));
 			advisors->Add(new SettingEntry("news_display.economy"));
-			advisors->Add(new SettingEntry("news_display.subsidies"));
+			hidden->Add(new SettingEntry("news_display.subsidies"));
 			advisors->Add(new SettingEntry("news_display.open"));
 			advisors->Add(new SettingEntry("news_display.close"));
 			advisors->Add(new SettingEntry("news_display.production_player"));
@@ -695,14 +702,14 @@ SettingsContainer &GetSettingsTree()
 		{
 			company->Add(new SettingEntry("gui.starting_colour"));
 			company->Add(new SettingEntry("gui.starting_colour_secondary"));
-			company->Add(new SettingEntry("company.engine_renew"));
-			company->Add(new SettingEntry("company.engine_renew_months"));
-			company->Add(new SettingEntry("company.engine_renew_money"));
-			company->Add(new SettingEntry("vehicle.servint_ispercent"));
-			company->Add(new SettingEntry("vehicle.servint_trains"));
-			company->Add(new SettingEntry("vehicle.servint_roadveh"));
-			company->Add(new SettingEntry("vehicle.servint_ships"));
-			company->Add(new SettingEntry("vehicle.servint_aircraft"));
+			hidden->Add(new SettingEntry("company.engine_renew"));
+			hidden->Add(new SettingEntry("company.engine_renew_months"));
+			hidden->Add(new SettingEntry("company.engine_renew_money"));
+			hidden->Add(new SettingEntry("vehicle.servint_ispercent"));
+			hidden->Add(new SettingEntry("vehicle.servint_trains"));
+			hidden->Add(new SettingEntry("vehicle.servint_roadveh"));
+			hidden->Add(new SettingEntry("vehicle.servint_ships"));
+			hidden->Add(new SettingEntry("vehicle.servint_aircraft"));
 		}
 
 		SettingsPage *accounting = main->Add(new SettingsPage(STR_CONFIG_SETTING_ACCOUNTING));
@@ -711,16 +718,17 @@ SettingsContainer &GetSettingsTree()
 			accounting->Add(new SettingEntry("economy.inflation"));
 			accounting->Add(new SettingEntry("difficulty.initial_interest"));
 			accounting->Add(new SettingEntry("difficulty.max_loan"));
-			accounting->Add(new SettingEntry("difficulty.subsidy_multiplier"));
-			accounting->Add(new SettingEntry("difficulty.subsidy_duration"));
-			accounting->Add(new SettingEntry("economy.feeder_payment_share"));
+			hidden->Add(new SettingEntry("difficulty.subsidy_multiplier"));
+			hidden->Add(new SettingEntry("difficulty.subsidy_duration"));
+			hidden->Add(new SettingEntry("economy.feeder_payment_share"));
 			accounting->Add(new SettingEntry("economy.infrastructure_maintenance"));
-			accounting->Add(new SettingEntry("difficulty.vehicle_costs"));
+			hidden->Add(new SettingEntry("difficulty.vehicle_costs"));
 			accounting->Add(new SettingEntry("difficulty.construction_cost"));
-			accounting->Add(new SettingEntry("economy.cargo_aging_rate"));
+			accounting->Add(new SettingEntry("economy.give_money"));
+			hidden->Add(new SettingEntry("economy.cargo_aging_rate"));
 		}
 
-		SettingsPage *vehicles = main->Add(new SettingsPage(STR_CONFIG_SETTING_VEHICLES));
+		SettingsPage *vehicles = hidden->Add(new SettingsPage(STR_CONFIG_SETTING_VEHICLES));
 		{
 			SettingsPage *physics = vehicles->Add(new SettingsPage(STR_CONFIG_SETTING_VEHICLES_PHYSICS));
 			{
@@ -760,31 +768,31 @@ SettingsContainer &GetSettingsTree()
 			limitations->Add(new SettingEntry("construction.max_bridge_length"));
 			limitations->Add(new SettingEntry("construction.max_bridge_height"));
 			limitations->Add(new SettingEntry("construction.max_tunnel_length"));
-			limitations->Add(new SettingEntry("station.never_expire_airports"));
-			limitations->Add(new SettingEntry("vehicle.never_expire_vehicles"));
-			limitations->Add(new SettingEntry("vehicle.max_trains"));
-			limitations->Add(new SettingEntry("vehicle.max_roadveh"));
-			limitations->Add(new SettingEntry("vehicle.max_aircraft"));
-			limitations->Add(new SettingEntry("vehicle.max_ships"));
-			limitations->Add(new SettingEntry("vehicle.max_train_length"));
-			limitations->Add(new SettingEntry("station.station_spread"));
-			limitations->Add(new SettingEntry("station.distant_join_stations"));
-			limitations->Add(new SettingEntry("station.modified_catchment"));
-			limitations->Add(new SettingEntry("construction.road_stop_on_town_road"));
-			limitations->Add(new SettingEntry("construction.road_stop_on_competitor_road"));
-			limitations->Add(new SettingEntry("construction.crossing_with_competitor"));
-			limitations->Add(new SettingEntry("vehicle.disable_elrails"));
-			limitations->Add(new SettingEntry("order.station_length_loading_penalty"));
+			hidden->Add(new SettingEntry("station.never_expire_airports"));
+			hidden->Add(new SettingEntry("vehicle.never_expire_vehicles"));
+			hidden->Add(new SettingEntry("vehicle.max_trains"));
+			hidden->Add(new SettingEntry("vehicle.max_roadveh"));
+			hidden->Add(new SettingEntry("vehicle.max_aircraft"));
+			hidden->Add(new SettingEntry("vehicle.max_ships"));
+			hidden->Add(new SettingEntry("vehicle.max_train_length"));
+			hidden->Add(new SettingEntry("station.station_spread"));
+			hidden->Add(new SettingEntry("station.distant_join_stations"));
+			hidden->Add(new SettingEntry("station.modified_catchment"));
+			hidden->Add(new SettingEntry("construction.road_stop_on_town_road"));
+			hidden->Add(new SettingEntry("construction.road_stop_on_competitor_road"));
+			hidden->Add(new SettingEntry("construction.crossing_with_competitor"));
+			hidden->Add(new SettingEntry("vehicle.disable_elrails"));
+			hidden->Add(new SettingEntry("order.station_length_loading_penalty"));
 		}
 
 		SettingsPage *disasters = main->Add(new SettingsPage(STR_CONFIG_SETTING_ACCIDENTS));
 		{
 			disasters->Add(new SettingEntry("difficulty.disasters"));
 			disasters->Add(new SettingEntry("difficulty.economy"));
-			disasters->Add(new SettingEntry("vehicle.plane_crashes"));
-			disasters->Add(new SettingEntry("difficulty.vehicle_breakdowns"));
-			disasters->Add(new SettingEntry("order.no_servicing_if_no_breakdowns"));
-			disasters->Add(new SettingEntry("order.serviceathelipad"));
+			hidden->Add(new SettingEntry("vehicle.plane_crashes"));
+			hidden->Add(new SettingEntry("difficulty.vehicle_breakdowns"));
+			hidden->Add(new SettingEntry("order.no_servicing_if_no_breakdowns"));
+			hidden->Add(new SettingEntry("order.serviceathelipad"));
 		}
 
 		SettingsPage *genworld = main->Add(new SettingsPage(STR_CONFIG_SETTING_GENWORLD));
@@ -816,10 +824,10 @@ SettingsContainer &GetSettingsTree()
 			{
 				authorities->Add(new SettingEntry("difficulty.town_council_tolerance"));
 				authorities->Add(new SettingEntry("economy.bribe"));
-				authorities->Add(new SettingEntry("economy.exclusive_rights"));
+				hidden->Add(new SettingEntry("economy.exclusive_rights"));
 				authorities->Add(new SettingEntry("economy.fund_roads"));
 				authorities->Add(new SettingEntry("economy.fund_buildings"));
-				authorities->Add(new SettingEntry("economy.station_noise_level"));
+				hidden->Add(new SettingEntry("economy.station_noise_level"));
 			}
 
 			SettingsPage *towns = environment->Add(new SettingsPage(STR_CONFIG_SETTING_ENVIRONMENT_TOWNS));
@@ -827,7 +835,7 @@ SettingsContainer &GetSettingsTree()
 				towns->Add(new SettingEntry("economy.town_cargo_scale"));
 				towns->Add(new SettingEntry("economy.town_growth_rate"));
 				towns->Add(new SettingEntry("economy.allow_town_roads"));
-				towns->Add(new SettingEntry("economy.allow_town_level_crossings"));
+				hidden->Add(new SettingEntry("economy.allow_town_level_crossings"));
 				towns->Add(new SettingEntry("economy.found_town"));
 				towns->Add(new SettingEntry("economy.place_houses"));
 				towns->Add(new SettingEntry("economy.town_layout"));
@@ -846,10 +854,10 @@ SettingsContainer &GetSettingsTree()
 				industries->Add(new SettingEntry("economy.multiple_industry_per_town"));
 				industries->Add(new SettingEntry("game_creation.oil_refinery_limit"));
 				industries->Add(new SettingEntry("economy.type"));
-				industries->Add(new SettingEntry("station.serve_neutral_industries"));
+				hidden->Add(new SettingEntry("station.serve_neutral_industries"));
 			}
 
-			SettingsPage *cdist = environment->Add(new SettingsPage(STR_CONFIG_SETTING_ENVIRONMENT_CARGODIST));
+			SettingsPage *cdist = hidden->Add(new SettingsPage(STR_CONFIG_SETTING_ENVIRONMENT_CARGODIST));
 			{
 				cdist->Add(new SettingEntry("linkgraph.recalc_time"));
 				cdist->Add(new SettingEntry("linkgraph.recalc_interval"));
@@ -870,7 +878,7 @@ SettingsContainer &GetSettingsTree()
 			}
 		}
 
-		SettingsPage *ai = main->Add(new SettingsPage(STR_CONFIG_SETTING_AI));
+		SettingsPage *ai = hidden->Add(new SettingsPage(STR_CONFIG_SETTING_AI));
 		{
 			SettingsPage *npc = ai->Add(new SettingsPage(STR_CONFIG_SETTING_AI_NPC));
 			{
