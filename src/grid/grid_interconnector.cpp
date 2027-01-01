@@ -6,8 +6,8 @@
  */
 
 /**
- * @file grid_interconnector.cpp Interconnectors to the neighbouring grids: market price, build command,
- * bookkeeping and information. The dispatch and the swing dynamics use them in grid_sim.cpp.
+ * @file grid_interconnector.cpp Interconnectors to the neighbouring grids.
+ * Market price, build command, bookkeeping and information. The dispatch and the swing dynamics use them in grid_sim.cpp.
  */
 
 #include "../stdafx.h"

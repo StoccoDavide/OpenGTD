@@ -398,20 +398,7 @@ public:
 		DrawString(tr, GetString(STR_TOWN_VIEW_POPULATION_HOUSES, this->town->cache.population, this->town->cache.num_houses));
 		tr.top += GetCharacterHeight(FontSize::Normal);
 
-		StringID str_last_period = TimerGameEconomy::UsingWallclockUnits() ? STR_TOWN_VIEW_CARGO_LAST_MINUTE_MAX : STR_TOWN_VIEW_CARGO_LAST_MONTH_MAX;
-
-		for (auto tpe : {TownProductionEffect::Passengers, TownProductionEffect::Mail}) {
-			for (const CargoSpec *cs : CargoSpec::town_production_cargoes[tpe]) {
-				CargoType cargo_type = cs->Index();
-				auto it = this->town->GetCargoSupplied(cargo_type);
-				if (it == std::end(this->town->supplied)) {
-					DrawString(tr, GetString(str_last_period, 1ULL << cargo_type, 0, 0));
-				} else {
-					DrawString(tr, GetString(str_last_period, 1ULL << cargo_type, it->history[LAST_MONTH].transported, it->history[LAST_MONTH].production));
-				}
-				tr.top += GetCharacterHeight(FontSize::Normal);
-			}
-		}
+		/* OpenGTD: the player transports no passengers or mail, so their supply lines are not shown. */
 
 		bool first = true;
 		for (TownAcceptanceEffect i : EnumRange(TownAcceptanceEffect::End)) {
@@ -543,7 +530,8 @@ public:
 	 */
 	uint GetDesiredInfoHeight(int width) const
 	{
-		uint aimed_height = static_cast<uint>(1 + CargoSpec::town_production_cargoes[TownProductionEffect::Passengers].size() + CargoSpec::town_production_cargoes[TownProductionEffect::Mail].size()) * GetCharacterHeight(FontSize::Normal);
+		/* Population and houses; OpenGTD shows no passenger or mail lines. */
+		uint aimed_height = GetCharacterHeight(FontSize::Normal);
 
 		bool first = true;
 		for (TownAcceptanceEffect i : EnumRange(TownAcceptanceEffect::End)) {

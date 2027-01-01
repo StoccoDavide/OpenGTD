@@ -382,7 +382,7 @@ STR_GOTO_ORDER_VIEW                                             :{BLACK}Orders
 STR_GOTO_ORDER_VIEW_TOOLTIP                                     :{BLACK}Open the order view
 
 # Tooltips for the main toolbar
-###length 31
+###length 32
 STR_TOOLBAR_TOOLTIP_PAUSE_GAME                                  :{BLACK}Pause game
 STR_TOOLBAR_TOOLTIP_FORWARD                                     :{BLACK}Fast forward the game
 STR_TOOLBAR_TOOLTIP_OPTIONS                                     :{BLACK}Options and settings
@@ -3771,8 +3771,6 @@ STR_TOWN_POPULATION                                             :{BLACK}World po
 STR_TOWN_VIEW_TOWN_CAPTION                                      :{WHITE}{TOWN}
 STR_TOWN_VIEW_CITY_CAPTION                                      :{WHITE}{TOWN} (City)
 STR_TOWN_VIEW_POPULATION_HOUSES                                 :{BLACK}Population: {ORANGE}{COMMA}{BLACK}  Houses: {ORANGE}{COMMA}
-STR_TOWN_VIEW_CARGO_LAST_MONTH_MAX                              :{BLACK}{CARGO_LIST} last month: {ORANGE}{COMMA}{BLACK}  max: {ORANGE}{COMMA}
-STR_TOWN_VIEW_CARGO_LAST_MINUTE_MAX                             :{BLACK}{CARGO_LIST} last minute: {ORANGE}{COMMA}{BLACK}  max: {ORANGE}{COMMA}
 STR_TOWN_VIEW_CARGO_FOR_TOWNGROWTH                              :{BLACK}Cargo needed for town growth:
 STR_TOWN_VIEW_CARGO_FOR_TOWNGROWTH_REQUIRED_GENERAL             :{ORANGE}{STRING}{RED} required
 STR_TOWN_VIEW_CARGO_FOR_TOWNGROWTH_REQUIRED_WINTER              :{ORANGE}{STRING}{BLACK} required in winter
@@ -6101,10 +6099,12 @@ STR_GRID_TOOLBAR_BATTERY_TOOLTIP                                :{BLACK}Build a 
 STR_GRID_TOOLBAR_PLANNER                                        :Planner
 STR_GRID_TOOLBAR_PLANNER_TOOLTIP                                :{BLACK}Route planner: click two of your substations to compare a cheap, a balanced and an accepted route
 STR_GRID_TOOLBAR_OVERLAY_TOOLTIP                                :{BLACK}Change what the grid overlay shows: hidden, wires, line loading, stability or phase angles
+###length 4
 STR_GRID_TOOLBAR_OVERLAY_OFF                                    :Hidden
 STR_GRID_TOOLBAR_OVERLAY_WIRES                                  :Wires
 STR_GRID_TOOLBAR_OVERLAY_LOADING                                :Loading
 STR_GRID_TOOLBAR_OVERLAY_STABILITY                              :Stability
+
 STR_GRID_TOOLBAR_OVERVIEW                                       :Overview
 STR_GRID_TOOLBAR_OVERVIEW_TOOLTIP                               :{BLACK}Show the overview of your power grid
 
@@ -6239,7 +6239,7 @@ STR_GRID_TOOLBAR_HELP                                           :?
 STR_GRID_TOOLBAR_HELP_TOOLTIP                                   :{BLACK}Open the OpenGTD player manual
 STR_GRID_TUTORIAL_SHOW_TOWN                                     :Show {TOWN}
 STR_GRID_TUTORIAL_SHOW_INDUSTRY                                 :Show {INDUSTRY}
-STR_NEWS_GRID_TUTORIAL_STEP                                     :{BIG_FONT}{BLACK}Tutorial step {NUM} of {NUM}:{}{RAW_STRING}
+STR_NEWS_GRID_TUTORIAL_STEP                                     :{BIG_FONT}{BLACK}Tutorial step {NUM} of {NUM}:{}{STRING4}
 STR_NEWS_GRID_TUTORIAL_DONE                                     :{BIG_FONT}{BLACK}Tutorial complete!{}See the Story Book for what to try next
 STR_GRID_TUTORIAL_STEP_TITLE                                    :Step {NUM} of {NUM}: {STRING}
 

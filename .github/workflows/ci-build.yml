@@ -4,22 +4,19 @@ on:
   pull_request:
   push:
     branches:
-    - master
+    - main
+
+# OpenGTD: the upstream Emscripten (web) build and the annotation check (which
+# fails on any compiler warning annotation) are not part of the OpenGTD CI.
 
 env:
   CTEST_OUTPUT_ON_FAILURE: 1
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/master' }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
-  emscripten:
-    name: Emscripten
-
-    uses: ./.github/workflows/ci-emscripten.yml
-    secrets: inherit
-
   linux:
     strategy:
       fail-fast: false
@@ -90,19 +87,3 @@ jobs:
 
     with:
       arch: ${{ matrix.arch }}
-
-  check_annotations:
-    name: Check Annotations
-    needs:
-    - emscripten
-    - linux
-    - macos
-    - windows
-
-    if: always() && github.event_name == 'pull_request'
-
-    runs-on: ubuntu-latest
-
-    steps:
-    - name: Check annotations
-      uses: OpenTTD/actions/annotation-check@v8

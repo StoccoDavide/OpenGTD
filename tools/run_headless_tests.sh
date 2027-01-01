@@ -258,9 +258,11 @@ L=$(run regress_governor_load 1 4242 tests/headless/regress_governor_load -g "$R
 L=$(run regress_readonly_company 2 4242 tests/headless/regress_readonly_company -g); check "window texts of a company without grid activity create no ledger" "GTD_REGRESS readonly_company PASS" "$L"
 L=$(run regress_thermal_orphan 2 4242 tests/headless/regress_thermal_orphan -g); check "power station without a substation has no owner and costs no maintenance" "GTD_REGRESS thermal_orphan PASS" "$L"
 L=$(run regress_change_owner 2 4242 tests/headless/regress_change_owner -g); check "merged company ledger moves its pending amounts and is removed" "GTD_REGRESS change_owner PASS" "$L"
+L=$(run regress_company_name 2 4242 tests/headless/regress_company_name -g); check "companies are named when founded, with distinct names" "GTD_REGRESS company_name PASS" "$L"
 L=$(run regress_init_reset 2 4242 tests/headless/regress_init_reset -g); check "test demand scale and rating divisor reset for a new game" "GTD_REGRESS init_reset PASS" "$L"
 L=$(run regress_missing_plants 2 4242 tests/headless/regress_missing_plants -g -t 2015); check "plants recreated for plant objects of saves before grid plants" "GTD_REGRESS missing_plants PASS" "$L"
 L=$(run regress_story_titles 300 4242 tests/headless/regress_story_titles -g); check "tutorial story page titles are saved as string ids, not decoded text" "GTD_REGRESS story_titles PASS" "$L"
+L=$(run regress_tutorial_news 300 4242 tests/headless/regress_tutorial_news -g); check "tutorial step news shows the goal as a string id, not decoded text" "GTD_REGRESS tutorial_news PASS" "$L"
 
 # Balance (docs/opengtd/BALANCE.md): a reasonable player who starts in 1950 (coal) or 2020 (gas, wind
 # and solar) with the default loan never has negative money (checked every month), serves its

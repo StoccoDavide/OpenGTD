@@ -78,11 +78,12 @@ Pushing: this repo's `core.sshCommand` uses GitHub SSH on port 443 (port 22 is b
    Check at all zoom levels with headless screenshots; update manual images.
 2. **GitHub release build** `v0.1.0` (run 53190808050): fix failing platforms, rerun until the
    macOS DMG, Windows x86/x64/arm64 and Linux deb/rpm/tar.xz all build; then document downloads.
-3. **Small clean-ups:** town window still shows OpenTTD "Passengers/Mail" lines; company is named
-   "Unnamed" (name it at company start, e.g. "<Town> Power"); remove unused strings flagged by the
-   "Unused strings" workflow; turn off inherited Dependabot (`.github/dependabot.yml`) and upstream
-   workflows that target `master`; tutorial news text still saved via GetDecodedString
-   (grid_scenario.cpp ~362, language-dependent).
+3. **Small clean-ups: done** (town window without Passengers/Mail lines; companies named when
+   founded, "<largest town> Power" else "<President> & Co."; unused-strings check passes; no
+   Dependabot/CodeQL/rebase checker/Emscripten/MinGW, CI build on `main`; tutorial news saved as a
+   string id). Open: town growth in sub-arctic/sub-tropical towns still needs delivered food/water,
+   which an OpenGTD player cannot deliver (the town window keeps those lines since they explain why
+   growth stopped).
 4. **Balance follow-ups** (docs/opengtd/BALANCE.md): 2020 start pays back slowly (~10 years);
    nuclear and batteries do not fit the default loan as a first build; interconnector inertia maybe
    too strong (a 500 MW link almost removes frequency dips).

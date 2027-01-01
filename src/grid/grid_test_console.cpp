@@ -6,8 +6,8 @@
  */
 
 /**
- * @file grid_test_console.cpp Console commands for end to end headless tests of the power grid:
- * a renewable island, storms, an hourly log, timed scripts, hash logging and a grid built
+ * @file grid_test_console.cpp Console commands for end to end headless tests of the power grid.
+ * They cover a renewable island, storms, an hourly log, timed scripts, hash logging and a grid built
  * through network-safe commands.
  */
 

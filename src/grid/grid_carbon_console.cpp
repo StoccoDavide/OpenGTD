@@ -6,8 +6,8 @@
  */
 
 /**
- * @file grid_carbon_console.cpp Console commands and report lines of the demand by era, industry demand,
- * CO2, the regulator and the sandbox scores (used by the headless tests).
+ * @file grid_carbon_console.cpp Console commands and report lines for demand, CO2 and scores.
+ * They cover the demand by era, industry demand, CO2, the regulator and the sandbox scores (used by the headless tests).
  */
 
 #include "../stdafx.h"

@@ -3765,8 +3765,6 @@ STR_TOWN_POPULATION                                             :{BLACK}Taupori 
 STR_TOWN_VIEW_TOWN_CAPTION                                      :{WHITE}{TOWN}
 STR_TOWN_VIEW_CITY_CAPTION                                      :{WHITE}{TOWN} (Tāone nui)
 STR_TOWN_VIEW_POPULATION_HOUSES                                 :{BLACK}Taupori: {ORANGE}{COMMA}{BLACK}  Whare: {ORANGE}{COMMA}
-STR_TOWN_VIEW_CARGO_LAST_MONTH_MAX                              :{BLACK}{CARGO_LIST} i tērā marama: {ORANGE}{COMMA}{BLACK}  mōrahi: {ORANGE}{COMMA}
-STR_TOWN_VIEW_CARGO_LAST_MINUTE_MAX                             :{BLACK}{CARGO_LIST} i tērā meneti: {ORANGE}{COMMA}{BLACK}  mōrahi: {ORANGE}{COMMA}
 STR_TOWN_VIEW_CARGO_FOR_TOWNGROWTH                              :{BLACK}Utanga e pīrangitia ana kia tupu ai te tāone:
 STR_TOWN_VIEW_CARGO_FOR_TOWNGROWTH_REQUIRED_GENERAL             :{RED}Kei te pīrangitia te {ORANGE}{STRING}
 STR_TOWN_VIEW_CARGO_FOR_TOWNGROWTH_REQUIRED_WINTER              :{BLACK}Ka pīrangitia te {ORANGE}{STRING}{BLACK} i te takurua

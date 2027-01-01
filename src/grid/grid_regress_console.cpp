@@ -16,9 +16,13 @@
 #include "../core/backup_type.hpp"
 #include "../object_base.h"
 #include "../story_base.h"
+#include "../news_gui.h"
+#include "../news_type.h"
 #include "../misc/endian_buffer.hpp"
 #include "../core/utf8.hpp"
 #include "../table/control_codes.h"
+#include "../strings_func.h"
+#include "../table/strings.h"
 #include "../object_map.h"
 #include "../object_cmd.h"
 #include "../landscape_cmd.h"
@@ -327,6 +331,26 @@ static std::string GridRegressChangeOwner()
 }
 
 /**
+ * Companies have a name from their founding, not "Unnamed" until their first station, and no
+ * two companies share a name.
+ * @return Empty string on success, else the failure reason.
+ */
+static std::string GridRegressCompanyName()
+{
+	const Company *first = Company::GetIfValid(_current_company);
+	if (first == nullptr) return "no company";
+	if (first->name_1 == STR_SV_UNNAMED) return "the company is unnamed";
+	const Company *other = DoStartupNewCompany(false, CompanyID::Invalid());
+	if (other == nullptr) return "could not create a second company";
+	if (other->name_1 == STR_SV_UNNAMED) return "the new company is unnamed";
+	std::string first_name = GetString(STR_COMPANY_NAME, first->index);
+	std::string other_name = GetString(STR_COMPANY_NAME, other->index);
+	GridConsoleReport(fmt::format("GTD_REGRESS company_name first='{}' new='{}'", first_name, other_name));
+	if (first_name == other_name) return "two companies share a name";
+	return {};
+}
+
+/**
  * Starting a new game or loading one resets the test-only demand scale and rating divisor.
  * @return Empty string on success, else the failure reason.
  */
@@ -396,6 +420,43 @@ static std::string GridRegressStoryTitles()
 	return {};
 }
 
+/**
+ * The news of a tutorial step shows the goal as a string id with parameters, never as text
+ * decoded in the language of the server.
+ * @return Empty string on success, else the failure reason.
+ */
+static std::string GridRegressTutorialNews()
+{
+	auto [marker, marker_len] = EncodeUtf8(SCC_ENCODED_STRING);
+	std::string_view raw_param(marker, marker_len);
+	EncodedString prefix_string = GetEncodedString(STR_NEWS_GRID_TUTORIAL_STEP);
+	std::vector<uint8_t> prefix_bytes;
+	EndianBufferWriter<> prefix_writer(prefix_bytes);
+	prefix_writer << prefix_string;
+	/* Drop the terminator and expect the separator of the first parameter, so only this string id matches. */
+	prefix_bytes.pop_back();
+	auto [separator, separator_len] = EncodeUtf8(SCC_RECORD_SEPARATOR);
+	prefix_bytes.insert(prefix_bytes.end(), separator, separator + separator_len);
+	std::string_view prefix(reinterpret_cast<const char *>(prefix_bytes.data()), prefix_bytes.size());
+	uint items = 0;
+	for (const NewsItem &ni : GetNews()) {
+		std::vector<uint8_t> bytes;
+		EndianBufferWriter<> writer(bytes);
+		writer << ni.headline;
+		std::string_view headline(reinterpret_cast<const char *>(bytes.data()), bytes.size());
+		if (!headline.starts_with(prefix)) continue;
+		if (headline.find(raw_param) != std::string_view::npos) return fmt::format("tutorial news contains decoded text: {}", ni.headline.GetDecodedString());
+		/* The goal of the first step names the tutorial town: its parameters must reach the goal string. */
+		if (items == 0 && ni.headline.GetDecodedString().find(GetString(STR_TOWN_NAME, _grid_state.tutorial_town)) == std::string::npos) {
+			return fmt::format("tutorial news does not name the town: {}", ni.headline.GetDecodedString());
+		}
+		items++;
+	}
+	GridConsoleReport(fmt::format("GTD_REGRESS tutorial_news items={}", items));
+	if (items < 1) return "no tutorial step news";
+	return {};
+}
+
 /** A regression test case. */
 struct GridRegressCase {
 	std::string_view name; ///< Name on the console.
@@ -410,9 +471,11 @@ static const GridRegressCase _grid_regress_cases[] = {
 	{ "readonly_company", GridRegressReadOnlyCompany },
 	{ "thermal_orphan", GridRegressThermalOrphan },
 	{ "change_owner", GridRegressChangeOwner },
+	{ "company_name", GridRegressCompanyName },
 	{ "init_reset", GridRegressInitReset },
 	{ "missing_plants", GridRegressMissingPlants },
 	{ "story_titles", GridRegressStoryTitles },
+	{ "tutorial_news", GridRegressTutorialNews },
 };
 
 /** @copydoc IConsoleCmdProc */
