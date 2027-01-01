@@ -1,0 +1,5 @@
+gtd_company
+gtd_buildtest
+gtd_build_plants wind 6
+gtd_report
+schedule on-next-calendar-month scripts/monthly.scr

@@ -25,7 +25,7 @@ TEST_CASE("GridObjectConvert - object types", "[grid]")
 	/* NewGRF object types move past the grid types. */
 	CHECK(ConvertPreGridObjectType(5) == NEW_OBJECT_OFFSET);
 	CHECK(ConvertPreGridObjectType(6) == NEW_OBJECT_OFFSET + 1);
-	CHECK(ConvertPreGridObjectType(1000) == 1005);
+	CHECK(ConvertPreGridObjectType(1000) == 1000 + (NEW_OBJECT_OFFSET - OLD_NEW_OBJECT_OFFSET));
 	CHECK(ConvertPreGridObjectType(NUM_OBJECTS - 1 - (NEW_OBJECT_OFFSET - OLD_NEW_OBJECT_OFFSET)) == NUM_OBJECTS - 1);
 	/* Converted NewGRF types never land on a grid type. */
 	for (ObjectType t = OLD_NEW_OBJECT_OFFSET; t < 100; t++) CHECK(ConvertPreGridObjectType(t) >= NEW_OBJECT_OFFSET);
@@ -61,5 +61,49 @@ TEST_CASE("GridObjectConvert - NewGRF id mappings", "[grid]")
 	/* An object of a GRF added after loading gets a new slot that does not collide. */
 	CHECK(mngr.AddEntityID(3, grf_a, 0) == NEW_OBJECT_OFFSET + 3);
 	/* Loading the GRF again resolves to the same types. */
+	CHECK(mngr.AddEntityID(7, grf_a, 0) == NEW_OBJECT_OFFSET + 1);
+}
+
+TEST_CASE("GridObjectConvert - object types from GridBase to GridPlayerPlants", "[grid]")
+{
+	/* Original and grid object types (0-9) keep their numbers. */
+	for (ObjectType t = 0; t < GRID_BASE_NEW_OBJECT_OFFSET; t++) CHECK(ConvertPrePlantsObjectType(t) == t);
+	/* NewGRF object types move past the plant types and the reserved ones. */
+	CHECK(ConvertPrePlantsObjectType(GRID_BASE_NEW_OBJECT_OFFSET) == NEW_OBJECT_OFFSET);
+	CHECK(ConvertPrePlantsObjectType(GRID_BASE_NEW_OBJECT_OFFSET + 1) == NEW_OBJECT_OFFSET + 1);
+	CHECK(ConvertPrePlantsObjectType(1000) == 1000 + (NEW_OBJECT_OFFSET - GRID_BASE_NEW_OBJECT_OFFSET));
+	for (ObjectType t = GRID_BASE_NEW_OBJECT_OFFSET; t < 100; t++) CHECK(ConvertPrePlantsObjectType(t) >= NEW_OBJECT_OFFSET);
+	CHECK(ConvertPrePlantsObjectType(INVALID_OBJECT_TYPE) == INVALID_OBJECT_TYPE);
+	/* The general form matches both named conversions. */
+	CHECK(ConvertSavegameObjectType(7, OLD_NEW_OBJECT_OFFSET) == ConvertPreGridObjectType(7));
+	CHECK(ConvertSavegameObjectType(12, GRID_BASE_NEW_OBJECT_OFFSET) == ConvertPrePlantsObjectType(12));
+}
+
+TEST_CASE("GridObjectConvert - NewGRF id mappings from GridBase to GridPlayerPlants", "[grid]")
+{
+	/* The mapping of a GridBase savegame: NewGRF objects at 10, 11 and 12. */
+	OverrideManagerBase mngr(NEW_OBJECT_OFFSET, NUM_OBJECTS, INVALID_OBJECT_TYPE);
+	mngr.ResetMapping();
+	REQUIRE(mngr.mappings.size() == NUM_OBJECTS);
+	const GrfID grf_a{"ABCD"};
+	const GrfID grf_b{"WXYZ"};
+	mngr.mappings[10] = {grf_a, 0, 0};
+	mngr.mappings[11] = {grf_a, 7, 0};
+	mngr.mappings[12] = {grf_b, 0, 0};
+	mngr.mappings[NUM_OBJECTS - 1] = {grf_b, 9, 0}; // would move past the end: dropped
+
+	ShiftPrePlantsObjectMappings(mngr.mappings);
+
+	CHECK(mngr.mappings.size() == NUM_OBJECTS);
+	/* The slots of the plant types, the reserved types and the old NewGRF slots are free. */
+	for (ObjectType t = 0; t < NEW_OBJECT_OFFSET; t++) {
+		CHECK(mngr.mappings[t].grfid.Empty());
+		CHECK(mngr.mappings[t].entity_id == 0);
+	}
+	CHECK(mngr.GetID(0, grf_a) == ConvertPrePlantsObjectType(10));
+	CHECK(mngr.GetID(7, grf_a) == ConvertPrePlantsObjectType(11));
+	CHECK(mngr.GetID(0, grf_b) == ConvertPrePlantsObjectType(12));
+	CHECK(mngr.GetID(9, grf_b) == INVALID_OBJECT_TYPE);
+	CHECK(mngr.AddEntityID(3, grf_a, 0) == NEW_OBJECT_OFFSET + 3);
 	CHECK(mngr.AddEntityID(7, grf_a, 0) == NEW_OBJECT_OFFSET + 1);
 }

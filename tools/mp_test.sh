@@ -3,6 +3,7 @@
 # new company and builds a grid with network commands (substations, plants, a pylon, a planner
 # route, a line, tariff, governor and phase shifter). Both print the grid hash every 2 game days;
 # the hashes of the same dates must be equal and neither side may report a desync.
+# The game starts in 2015 so the client can build wind, solar and batteries (unlock years, DECISIONS 54).
 # Usage: tools/mp_test.sh [days]   (uses build/opengtd, or $OPENGTD_BIN). Exit code 0 on success.
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 BIN="${OPENGTD_BIN:-$ROOT/build/opengtd}"
@@ -29,7 +30,7 @@ printf 'gtd_report\nquit\n' > "$DIR/client/scripts/quit.scr"
 
 LIMIT=$((DAYS * 3 + 90))
 cd "$DIR/server"
-perl -e 'alarm shift; exec @ARGV' "$LIMIT" "$BIN" -c openttd.cfg -D "127.0.0.1:$PORT" -G 4242 -d grid=4 -d net=3 > "$DIR/server.log" 2>&1 &
+perl -e 'alarm shift; exec @ARGV' "$LIMIT" "$BIN" -c openttd.cfg -D "127.0.0.1:$PORT" -G 4242 -t 2015 -d grid=4 -d net=3 > "$DIR/server.log" 2>&1 &
 SERVER=$!
 # Wait until the server listens.
 i=0

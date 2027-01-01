@@ -68,13 +68,17 @@ batteries, and keep the reliability at 98% or more.
 | **Substation** (2) | Builds a substation: the node where towns, industries, power stations and plants connect. At most 8 spans. |
 | **Line** (3) | Click a pylon or substation, then further pylons/substations. A click on empty land builds a pylon and connects it. A white rubber band shows the next span; red means it is longer than 10 tiles. |
 | **Cut** (4) | Removes one span: click both ends. |
+| **Line type** (dropdown) | Selects the line type built by the line tool, the planner and *Rebuild*: light (wooden poles, cheap, low capacity), standard, heavy double circuit (tall pylons, high capacity, more opposition) or underground cable (expensive, invisible, immune to storms, short runs only). |
+| **Rebuild** (9) | Rebuilds a span as the selected line type: click both ends. You pay the difference of the build costs. |
 | **Wind** (5), **Solar** (6), **Battery** (7) | Build a wind turbine (6 MW), a solar farm (5 MW) or a battery (20 MW, 80 MWh). They connect to your closest substation within 6 tiles. |
+| **Plant** (P) | Opens the list of power station technologies (section 8a): capacity, build cost, fuel and CO2 of those available this year; the others are greyed with their unlock year. Pick one, then click the site. |
 | **Planner** (8) | Click two of your substations: the planner proposes three routes (section 11). |
+| **Interconnector** (0) | Click one of your substations near the map edge to build an interconnector to the neighbouring grid or raise its capacity (100, 250, 500 MW); Ctrl+click lowers it. It imports when the market price is below the cost of your most expensive running plant or when you are short of power, and exports surplus when the market pays more than your fuel. Imports are booked as fuel, exports as sales. |
 | **Dynamite** (D) | Demolishes structures (their spans are removed with them). |
-| **Overlay** (O) | Cycles what the map overlay shows: *Hidden*, *Wires*, *Loading*, *Stability* (section 4). |
+| **Overlay** (O) | Cycles what the map overlay shows: *Hidden*, *Wires*, *Loading*, *Stability*, *Phase angle* (section 4). |
 | **Overview** (Shift+G, also a global hotkey) | Opens the grid overview window. |
 | **?** | Opens this manual. |
-| **Probe** | Inspects phase angles and line flows at a point (see section 4; added in a later version, details may differ). |
+| **Probe** (I) | Click a substation, pylon, power plant or line to open a live window with phase angles, line flows, heating and frequency there (section 4). While the probe is active, hovering a line shows its flow and angle difference. |
 
 Clicking any of your grid structures on the map opens its **structure window**.
 
@@ -155,17 +159,54 @@ The *Overlay* button cycles through:
 
 ![Stability overlay in the stability tutorial after a collapse: the red square at the town substation](img/stability.png)
 
-### Phase angle overlay and the Probe tool (placeholder)
-
-*This feature is added by a parallel change; the integrator completes this section.*
+### Phase angle overlay and the Probe tool
 
 Every node of an AC grid has a **voltage phase angle**. Power flows from nodes with a
-higher angle to nodes with a lower angle, and the flow on a line is roughly proportional to
-the angle difference across it divided by the line's reactance (longer line = more
-reactance). A large angle difference across a line or a region therefore means that it is
-heavily stressed: it is close to its rating and, after a disturbance, closer to losing
-synchronism. The phase angle overlay colours the map by angle; the Probe tool shows the
-angle and the flows of the lines at the point you click.
+higher angle to nodes with a lower angle. The flow on a line is its susceptance (which
+falls with the length of the line) times the angle difference across it. A large angle
+difference across a line or a region therefore means that the line is heavily stressed: it
+is close to its rating and, after a disturbance, closer to losing synchronism. A long line
+needs a larger angle difference than a short one to carry the same power.
+
+Angles are measured from the **reference bus** of each island (its largest generator),
+which is at 0°.
+
+**Phase angle overlay** (*Overlay* until it reads *Phase angle*):
+- Every substation and junction gets a square coloured by its angle. Green is within 2° of
+  the reference. Yellow, orange and red are higher (ahead of the reference, typically near
+  generation). Light blue, blue and dark blue are lower (behind it, typically at the far
+  end of long lines to big towns).
+- At normal zoom or closer, the angle is written next to the square. The reference bus is
+  labelled "0° ref".
+- A white arrow in the middle of every line points in the direction of the flow.
+
+**Probe tool** (*Probe*, hotkey I): click any of these:
+- a substation or junction pylon: that bus
+- a power station or your wind, solar or battery: the bus it feeds
+- a pass-through pylon or a line: the line between two buses
+
+The window updates every game hour. For a bus it shows:
+- the island, its number of buses and its reference bus
+- the phase angle
+- demand, served load and generation at the bus and in the whole island
+- whether the island is in a **blackout**, short of generation (load is shed to keep 50 Hz)
+  or balanced at 50 Hz
+- the last frequency disturbance at this bus (the lowest frequency deviation, the angle
+  swing and the damping)
+- every connected line: the far end, the length, the **angle difference** (angle here
+  minus angle there), the flow in MW (*out* or *in*), its share of the 200 MW limit, the
+  conductor **heating** (100% is the steady heating at the limit; the line trips at 115%)
+  and any phase shifter
+
+For a line it shows both ends, the susceptance and the angles. A short explanation at the
+bottom of the window says how to read it.
+
+![Probe window at a town bus, with the phase angle overlay label next to the bus](img/probe.png)
+
+![Phase angle overlay: arrows show the direction of flow on every line](img/phase_angle.png)
+
+Console: `gtd_probe <tile>` prints the same data, and `gtd_probe all` prints every bus,
+line and island.
 
 ## 5. How the grid works
 
@@ -194,20 +235,35 @@ angle and the flows of the lines at the point you click.
 
 ## 6. Economy
 
-All grid money is booked as "Other" in the company finances and, in detail, in the grid
-overview ledger. Exact amounts are in [ECONOMICS.md](ECONOMICS.md).
+Prices are **historic**: the game starts in 1950 and every price is a 2020s figure
+scaled back to 1950 pounds. From then on, the game's inflation applies. Exact amounts are in
+[ECONOMICS.md](ECONOMICS.md).
+
+Grid money appears in the normal company finances:
+- *Electricity Sales* (revenue)
+- *Fuel*
+- *Blackout Penalties*
+- *Infrastructure* (maintenance)
+- *Construction*
+
+The grid overview ledger shows the same amounts in detail.
 
 - **Sales**: every MWh served earns the standard price times your tariff. Booked daily.
 - **Tariff**: 50% to 300% in steps of 10% (*Overview*). Higher tariffs earn more per MWh but
   slow town growth (section 7) and add price opposition; below 100% towns grow faster.
 - **Fuel**: power stations burn coal or oil. Fuel already delivered to the power station is
-  used first; the rest is bought on the market automatically (ledger: *Fuel purchases*).
-  You never transport fuel yourself.
-- **Maintenance**: monthly, for every pylon, substation, wind turbine, solar farm and
-  battery, per tile of line, and per power station you run.
-- **Blackout penalties**: for every MWh a town you supply does not receive, you pay twice
-  the standard price of that MWh. An unconnected substation near a town makes you its
-  supplier with nothing to deliver, so you pay penalties for the whole demand.
+  used first; the rest is bought on the market automatically. You never transport fuel
+  yourself. Market prices follow history (for example the oil shocks of the 1970s), and
+  power stations become more efficient over the years. A power station with a coal mine or
+  oil well within 24 tiles pays only 60% of the market price for that fuel.
+- **Maintenance**: every month, a yearly share of the build price for every pylon,
+  substation, wind turbine, solar farm, battery, phase shifter and tile of line (1.5 to 3%
+  a year). Power stations you run also cost a fixed amount per MW of capacity, plus a
+  little per MWh generated.
+- **Blackout penalties**: for every MWh a town you supply does not receive, you pay a
+  compensation of about 3 times the standard price. Compensation is owed once the town's
+  substation is connected to generation, or if the town already had power earlier in the
+  month. A substation built before its line therefore costs nothing until it is connected.
 - **Construction** costs more near towns with public opposition (section 7).
   Demolishing a structure or cutting a line costs a tenth of its construction price.
 
@@ -255,6 +311,34 @@ blackouts.
 - **Storms** arrive on average every two months, last 6-15 hours and cover a radius of
   12-31 tiles. Every hour each line in the storm has a 1 in 40 chance of a fault; faulted
   lines reclose after 8 hours. The news warns you.
+
+## 8a. Building power stations
+
+You build and own your generation. The map's power station industries still work (a
+substation within 6 tiles takes one over), but a game needs none of them.
+
+| Technology | MW | From | Fuel, efficiency | CO2 kg/MWh | Site |
+|---|---|---|---|---|---|
+| Coal | 30 | always | coal, 36% | 950 | water within 4 tiles (cooling) |
+| Oil | 20 | always | oil, 33% | 800 | water within 4 tiles |
+| Gas turbine (open cycle) | 25 | 1955 | gas, 30% | 650 | anywhere (air cooled) |
+| Combined cycle gas | 80 | 1990 | gas, 52% | 380 | water within 4 tiles |
+| Hydro (reservoir) | 20 | always | none | 0 | river within 2 tiles and 2 height levels within 3 tiles |
+| Nuclear | 150 | 1960 | uranium, 33% | 0 | water within 3 tiles; never near a town (see below) |
+| Pumped hydro storage | 40 (320 MWh) | 1930 | stores energy, 75% round trip | 0 | water within 3 tiles and 3 height levels within 4 tiles |
+| Wind, solar, battery | 6, 5, 20 | 1980, 2000, 2010 | none | 0 | anywhere |
+
+The unlock years apply in free play; the tutorials and the weak region have everything.
+Nuclear plants face strong opposition: inside a town's concern radius they are always refused,
+up to twice that distance they are refused when the town already opposes you by 25% or more.
+Fuel burning plants pollute nearby towns like the map's power stations.
+
+**Dispatch.** Every hour each island runs: the must-run part first (nuclear never below 70%,
+hydro minimum flow 20%), then wind and solar, then the plants with the cheapest fuel per MWh
+(nuclear, coal, combined cycle, gas turbine, oil); in the evening peak (17:00-21:00) hydro and
+storage come before fuel. Plants ramp up at a limited rate per hour (nuclear 10%, coal 50%, gas
+turbine 100%), so start them before the peak. Hydro has water for 12 full-power hours per day.
+Pumped hydro and batteries charge from surplus and at night from spare capacity.
 
 ## 9. Frequency and governors
 

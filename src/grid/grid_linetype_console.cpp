@@ -27,6 +27,7 @@
 #include "grid_cmd.h"
 #include "grid_console.h"
 #include "grid_interconnector.h"
+#include "grid_prices.h"
 #include "grid_line_types.h"
 #include "grid_sim.h"
 #include "grid_planner.h"
@@ -460,14 +461,21 @@ static std::string GridInterconnectorTestInner()
 	r = GridConsoleConnect(s_station, edge, GridLineType::Heavy);
 	if (!r.empty()) return "connect station: " + r;
 	std::vector<GridSpan *> station_link = GridTestNewSpans(before);
+	/* The merit order compares the market with the fuel cost of this power station (market fuel, local discount near a mine or well). */
+	const GridPlant *station_plant = nullptr;
+	for (const GridPlant *p : GridPlant::Iterate()) {
+		if (p->industry == station->index) station_plant = p;
+	}
+	if (station_plant == nullptr) return "power station not taken over";
+	auto fuel_cost = [&]() { return GridPlantFuelCost(station_plant); };
 	const uint peak_hour = 18;
 	Fix sales_before = cs.pending[to_underlying(GridLedger::Sales)];
 	GridRunHour(peak_hour);
 	Fix sales_delta = cs.pending[to_underlying(GridLedger::Sales)] - sales_before;
 	Fix export_flow = _grid_interconnectors.at(edge).flow;
 	Fix export_price = _grid_interconnectors.at(edge).price;
-	GridConsoleReport(fmt::format("GTD_ICEXPORT flow={} price={} fuel={} revenue={}", FixToInt(export_flow), FixToInt(export_price * 100), FixToInt(GridThermalMarginalCost() * 100), FixToInt(-sales_delta)));
-	if (export_price <= GridThermalMarginalCost()) return "peak market price not above the fuel cost";
+	GridConsoleReport(fmt::format("GTD_ICEXPORT flow={} price={} fuel={} revenue={}", FixToInt(export_flow), FixToInt(export_price * 100), FixToInt(fuel_cost() * 100), FixToInt(-sales_delta)));
+	if (export_price <= fuel_cost()) return "peak market price not above the fuel cost";
 	if (export_flow >= 0) return "no export of the surplus";
 	if (sales_delta >= 0) return "export revenue not booked";
 
@@ -487,10 +495,10 @@ static std::string GridInterconnectorTestInner()
 				if (p->kind == GridPlantKind::Thermal) spare += p->GetCapacity() - p->output;
 			}
 		}
-		GridConsoleReport(fmt::format("GTD_ICDISPATCH hour={} price={} fuel={} flow={} spare_thermal={}", h, FixToInt(price * 100), FixToInt(GridThermalMarginalCost() * 100), FixToInt(flow), FixToInt(spare)));
+		GridConsoleReport(fmt::format("GTD_ICDISPATCH hour={} price={} fuel={} flow={} spare_thermal={}", h, FixToInt(price * 100), FixToInt(fuel_cost() * 100), FixToInt(flow), FixToInt(spare)));
 		/* Cheaper than fuel: import; dearer: thermal runs first and only a shortage is imported. */
-		if (price < GridThermalMarginalCost() && flow <= 0) return fmt::format("no import at hour {} although the market is cheaper than fuel", h);
-		if (price > GridThermalMarginalCost() && flow > 0 && spare > FIX_ONE) return fmt::format("import at hour {} although own fuel is cheaper and spare", h);
+		if (price < fuel_cost() && flow <= 0) return fmt::format("no import at hour {} although the market is cheaper than fuel", h);
+		if (price > fuel_cost() && flow > 0 && spare > FIX_ONE) return fmt::format("import at hour {} although own fuel is cheaper and spare", h);
 	}
 
 	/* The morning demand ramp (hour 5 to 6) starts a swing simulation: compare the frequency nadir with and without interconnector. */

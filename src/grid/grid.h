@@ -18,6 +18,8 @@
 #include "grid_base.h"
 
 Money GridGetStructureBuildCost(ObjectType type);
+enum class GridPriceItem : uint8_t;
+GridPriceItem GridGetStructurePriceItem(ObjectType type);
 Money GridGetStructureClearCost(ObjectType type);
 Money GridGetLineBuildCost(uint length, GridLineType type = GridLineType::Standard);
 CommandCost GridCheckStructureBuild(TileIndex tile, ObjectType type);

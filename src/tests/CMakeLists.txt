@@ -3,6 +3,7 @@ add_test_files(
     bitmath_func.cpp
     enum_over_optimisation.cpp
     flatset_type.cpp
+    grid_demand.cpp
     grid_dynamics.cpp
     grid_flow.cpp
     grid_object_convert.cpp

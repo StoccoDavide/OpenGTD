@@ -55,6 +55,8 @@
 #include "timer/timer_game_tick.h"
 
 #include "table/strings.h"
+#include "grid/grid_demand.h"
+
 #include "table/industry_land.h"
 #include "table/build_industry.h"
 
@@ -1155,7 +1157,8 @@ static void ProduceIndustryGoodsHelper(Industry *i, bool scale)
 	for (auto &p : i->produced) {
 		if (!IsValidCargoType(p.cargo)) continue;
 
-		uint16_t amount = p.rate;
+		/* OpenGTD: the power supply raises or lowers the production. */
+		uint16_t amount = static_cast<uint16_t>(GridIndustryScaleProduction(i, p.rate));
 		if (scale) amount = ScaleByCargoScale(amount, false);
 
 		p.waiting = ClampTo<uint16_t>(p.waiting + amount);
@@ -2930,7 +2933,8 @@ static void ChangeIndustryProduction(Industry *i, bool monthly)
 		if (original_economy) {
 			if (only_decrease || Chance16(1, 3)) {
 				/* If more than 60% transported, 66% chance of increase, else 33% chance of increase */
-				if (!only_decrease && (i->GetProduced(0).history[LAST_MONTH].PctTransported() > PERCENT_TRANSPORTED_60) != Chance16(1, 3)) {
+				/* OpenGTD: a reliably powered industry counts like a well served one. */
+				if (!only_decrease && (GridIndustryServiceShare(i, i->GetProduced(0).history[LAST_MONTH].PctTransported()) > PERCENT_TRANSPORTED_60) != Chance16(1, 3)) {
 					mul = 1; // Increase production
 				} else {
 					div = 1; // Decrease production
@@ -2949,9 +2953,9 @@ static void ChangeIndustryProduction(Industry *i, bool monthly)
 					int prod_change_direction;
 					if (only_decrease) {
 						prod_change_direction = -1;
-					} else if (p.history[LAST_MONTH].PctTransported() <= PERCENT_TRANSPORTED_60) {
+					} else if (GridIndustryServiceShare(i, p.history[LAST_MONTH].PctTransported()) <= PERCENT_TRANSPORTED_60) {
 						prod_change_direction = Chance16I(1, 3, r) ? 1 : -1;
-					} else if (p.history[LAST_MONTH].PctTransported() <= PERCENT_TRANSPORTED_80) {
+					} else if (GridIndustryServiceShare(i, p.history[LAST_MONTH].PctTransported()) <= PERCENT_TRANSPORTED_80) {
 						prod_change_direction = Chance16I(2, 3, r) ? 1 : -1;
 					} else {
 						prod_change_direction = Chance16I(5, 6, r) ? 1 : -1;

@@ -14,6 +14,7 @@
 #include "grid.h"
 #include "grid_base.h"
 #include "grid_line_types.h"
+#include "grid_prices.h"
 #include "grid_sim.h"
 
 #include "../table/strings.h"
@@ -22,7 +23,7 @@
 
 /**
  * The line types. The standard line keeps exactly the values every line had before line types existed.
- * Costs and maintenance are to be unified with the economics price table (grid_prices.h) at merge time.
+ * Cost and maintenance are factors relative to the standard line, whose price comes from the historic price table (grid_prices.h).
  */
 static const GridLineTypeSpec _grid_line_types[] = {
 	/*  name                        MW   react  cost  maint  opp  storm span height width circuits colour */
@@ -62,7 +63,19 @@ const GridLineTypeSpec &GetGridLineTypeSpec(GridLineType type)
  */
 Money GridGetLineTypeBuildCost(GridLineType type, uint length)
 {
-	return GetPrice(Price::BuildObject, GetGridLineTypeSpec(type).cost, nullptr) * length;
+	/* The historic price table (grid_prices.h) prices the standard line; other types scale it by their cost factor. */
+	return GridCapitalPrice(GridPriceItem::LineTile, length) * GetGridLineTypeSpec(type).cost / GetGridLineTypeSpec(GridLineType::Standard).cost;
+}
+
+/**
+ * Monthly maintenance of a span of a line type.
+ * @param type Line type.
+ * @param length Length in tiles.
+ * @return Maintenance per month.
+ */
+Fix GridLineTypeMonthlyOM(GridLineType type, uint length)
+{
+	return GridMonthlyOM(GridPriceItem::LineTile, length) * GetGridLineTypeSpec(type).maintenance / GetGridLineTypeSpec(GridLineType::Standard).maintenance;
 }
 
 Fix GridLineTypeRating(GridLineType type)
