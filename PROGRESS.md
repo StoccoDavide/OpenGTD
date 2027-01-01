@@ -193,3 +193,5 @@ Resume: for each branch `git merge wip/<name>` (installers first), build, `cd bu
 - main fd59277: render-stats merged (GridStatistics = 376), ctest 119/119, headless 31/31.
 - Agents (worktrees in .claude/worktrees): phase-economics (resumed), e2e-tests (resumed), NEW player-built plants (GridPlayerPlants), NEW line types + interconnectors (GridLineTypes), NEW demand by era + industry demand + CO2 + regulator (GridDemandCarbon).
 - Integrator merges in this order: e2e-tests, phase-economics (price table), plants, line types, demand/carbon; renumbers SaveLoadVersions after 376 in merge order; unifies price tables; full suite after each merge.
+- main cf0dcbe: line types + interconnectors and e2e tests (solar/battery/wind/storm, multiplayer hash check, old-save conversion unit test) merged; 121/121, 63 headless checks (agent run).
+- Integration branch `integrate` (worktree .claude/worktrees/integrate): + Probe/phase + 1950 prices (done, 119/119, 43/43), plants and demand/carbon merges in progress by the integration agent, then merges main. When it reports: fast-forward main to integrate, full suite, push.
