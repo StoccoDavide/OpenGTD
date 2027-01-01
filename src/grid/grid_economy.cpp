@@ -14,6 +14,7 @@
 
 #include "../stdafx.h"
 #include "../industry.h"
+#include "../town.h"
 #include "../company_base.h"
 #include "../company_func.h"
 #include "../economy_func.h"
@@ -171,6 +172,12 @@ void GridOnMonthEconomy()
 		/* Close the month of the statistics. */
 		cs.cur_stats.income = -cs.month_money[to_underlying(GridLedger::Sales)];
 		cs.cur_stats.costs = cs.month_money[to_underlying(GridLedger::Fuel)] + cs.month_money[to_underlying(GridLedger::Maintenance)] + cs.month_money[to_underlying(GridLedger::Penalties)];
+		for (const auto &[tid, ts] : _grid_towns) {
+			const Town *t = Town::GetIfValid(tid);
+			if (t == nullptr || ts.supplier != it->first) continue;
+			cs.cur_stats.population += t->cache.population;
+			cs.cur_stats.houses += t->cache.num_houses;
+		}
 		std::move_backward(cs.old_stats.begin(), cs.old_stats.end() - 1, cs.old_stats.end());
 		cs.old_stats[0] = cs.cur_stats;
 		cs.cur_stats = {};

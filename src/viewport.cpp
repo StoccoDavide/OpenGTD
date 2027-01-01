@@ -1912,6 +1912,7 @@ void ViewportDoDraw(const Viewport &vp, int left, int top, int right, int bottom
 	AutoRestoreBackup dpi_backup(_cur_dpi, &_vd.dpi);
 
 	ViewportAddLandscape();
+	ViewportAddGridWires(&_vd.dpi); // OpenGTD: power line wires, depth sorted with the other sprites.
 	ViewportAddVehicles(&_vd.dpi);
 
 	ViewportAddKdtreeSigns(&_vd.dpi);
@@ -1961,6 +1962,7 @@ void ViewportDoDraw(const Viewport &vp, int left, int top, int right, int bottom
 	_vd.parent_sprites_to_draw.clear();
 	_vd.parent_sprites_to_sort.clear();
 	_vd.child_screen_sprites_to_draw.clear();
+	_vd.procedural_sprites.clear();
 }
 
 static inline void ViewportDraw(const Viewport &vp, int left, int top, int right, int bottom)

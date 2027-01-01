@@ -367,6 +367,8 @@ uint64_t GridStateHash()
 			HashMix(h, static_cast<uint64_t>(st.nadir));
 			HashMix(h, static_cast<uint64_t>(st.income));
 			HashMix(h, static_cast<uint64_t>(st.costs));
+			HashMix(h, st.population);
+			HashMix(h, st.houses);
 		}
 	}
 	for (const Object *o : Object::Iterate()) {

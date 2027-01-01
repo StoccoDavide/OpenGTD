@@ -193,6 +193,8 @@ public:
 		SaveLoad::Variable<VarFileType::I64>("nadir", SLE_OBJECT_ADDRESS(GridMonthStats, nadir), SaveLoadVersion::GridStatistics),
 		SaveLoad::Variable<VarFileType::I64>("income", SLE_OBJECT_ADDRESS(GridMonthStats, income), SaveLoadVersion::GridStatistics),
 		SaveLoad::Variable<VarFileType::I64>("costs", SLE_OBJECT_ADDRESS(GridMonthStats, costs), SaveLoadVersion::GridStatistics),
+		SaveLoad::Variable<VarFileType::U32>("population", SLE_OBJECT_ADDRESS(GridMonthStats, population), SaveLoadVersion::GridStatistics),
+		SaveLoad::Variable<VarFileType::U32>("houses", SLE_OBJECT_ADDRESS(GridMonthStats, houses), SaveLoadVersion::GridStatistics),
 	};
 	static inline const SaveLoadCompatTable compat_description = {};
 

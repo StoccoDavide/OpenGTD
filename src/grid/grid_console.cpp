@@ -633,11 +633,11 @@ static bool ConGridStats(std::span<std::string_view> argv)
 		GridConsoleReport(fmt::format("GTD_STATS company={} months={}", cid.base(), cs.num_old_stats));
 		for (uint i = 0; i < cs.num_old_stats; i++) {
 			const GridMonthStats &st = cs.old_stats[i];
-			GridConsoleReport(fmt::format("GTD_STATS_MONTH company={} ago={} demand={} served={} thermal={} wind={} solar={} battery={} nadir_mhz={} income={} costs={}",
+			GridConsoleReport(fmt::format("GTD_STATS_MONTH company={} ago={} demand={} served={} thermal={} wind={} solar={} battery={} nadir_mhz={} income={} costs={} population={} houses={}",
 				cid.base(), i + 1, FixToInt(st.demand), FixToInt(st.served),
 				FixToInt(st.generation[to_underlying(GridPlantKind::Thermal)]), FixToInt(st.generation[to_underlying(GridPlantKind::Wind)]),
 				FixToInt(st.generation[to_underlying(GridPlantKind::Solar)]), FixToInt(st.generation[to_underlying(GridPlantKind::Battery)]),
-				FixToInt(st.nadir * 1000), st.income, st.costs));
+				FixToInt(st.nadir * 1000), st.income, st.costs, st.population, st.houses));
 		}
 	}
 	return true;
@@ -647,7 +647,7 @@ static bool ConGridStats(std::span<std::string_view> argv)
 static bool ConGridStatsWindow(std::span<std::string_view> argv)
 {
 	if (argv.empty() || argv.size() > 3) {
-		IConsolePrint(CC_HELP, "Open the grid statistics graph. Usage: 'gtd_stats_window [<page 0-3> [<company number> | all]]'.");
+		IConsolePrint(CC_HELP, "Open the grid statistics graph. Usage: 'gtd_stats_window [<page 0-4> [<company number> | all]]'.");
 		return true;
 	}
 	uint8_t page = 0;

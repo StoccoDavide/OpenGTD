@@ -27,7 +27,9 @@
 #include "../sound_func.h"
 #include "../error.h"
 #include "../hotkeys.h"
+#include "../timer/timer.h"
 #include "../timer/timer_game_tick.h"
+#include "../transparency.h"
 #include "../widgets/grid_widget.h"
 #include "grid.h"
 #include "grid_cmd.h"
@@ -118,7 +120,7 @@ static bool GridIsVisible(Point a, Point b, const DrawPixelInfo *dpi, int margin
 static PixelColour GridSpanColour(const GridSpan *s)
 {
 	if (!s->IsInService()) return GetColourGradient(Colours::Red, Shade::Normal);
-	if (_grid_overlay_mode != GridOverlayMode::Loading) return GetColourGradient(Colours::Grey, Shade::Darkest);
+	if (_grid_overlay_mode != GridOverlayMode::Loading) return PC_BLACK;
 
 	int percent = GridGetSpanLoadingPercent(s);
 	if (percent < 50) return GetColourGradient(Colours::Green, Shade::Light);
@@ -128,91 +130,300 @@ static PixelColour GridSpanColour(const GridSpan *s)
 }
 
 /**
- * Draw a wind turbine procedurally (no sprite exists in the base set).
- * @param vp Viewport.
- * @param tile Tile of the turbine.
+ * Helper to draw a procedural grid structure in world coordinates relative to its tile.
  */
-static void DrawGridWindTurbine(const Viewport &vp, TileIndex tile)
-{
-	Point base = GridProject(vp, tile, 0);
-	Point hub = GridProject(vp, tile, 48);
-	PixelColour white = GetColourGradient(Colours::White, Shade::Normal);
-	PixelColour grey = GetColourGradient(Colours::Grey, Shade::Light);
-	GfxDrawLine(base.x, base.y, hub.x, hub.y, grey, GridScreenLen(vp, 2));
+struct GridStructurePainter {
+	Coord3D<int32_t> origin; ///< World coordinates of the north corner of the tile at its highest height.
+	ZoomLevel zoom; ///< Zoom level.
 
-	/* Rotating blades: three blades, 120 degrees apart. */
+	/**
+	 * Drawing position of a point of the tile.
+	 * @param x X offset in the tile (world pixels).
+	 * @param y Y offset in the tile (world pixels).
+	 * @param z Height above the tile (world pixels).
+	 * @return Drawing position.
+	 */
+	Point P(int x, int y, int z) const { return ViewportProceduralPoint(this->origin.x + x, this->origin.y + y, this->origin.z + z, this->zoom); }
+
+	/**
+	 * Length in world pixels as drawing pixels, at least one.
+	 * @param len Length in world pixels.
+	 * @return Length in drawing pixels.
+	 */
+	int L(int len) const { return std::max(1, UnScaleByZoom(len * static_cast<int>(ZOOM_BASE), this->zoom)); }
+
+	/**
+	 * Fill a box of the tile with shaded faces (top, south-west and south-east face).
+	 * @param x X offset of the box.
+	 * @param y Y offset of the box.
+	 * @param z Z offset of the box.
+	 * @param dx Size in X.
+	 * @param dy Size in Y.
+	 * @param dz Height.
+	 * @param colour Colour gradient of the box.
+	 */
+	void Box(int x, int y, int z, int dx, int dy, int dz, Colours colour) const
+	{
+		GfxFillPolygon(std::array<Point, 4>{ this->P(x, y + dy, z), this->P(x + dx, y + dy, z), this->P(x + dx, y + dy, z + dz), this->P(x, y + dy, z + dz) }, GetColourGradient(colour, Shade::Dark));
+		GfxFillPolygon(std::array<Point, 4>{ this->P(x + dx, y, z), this->P(x + dx, y + dy, z), this->P(x + dx, y + dy, z + dz), this->P(x + dx, y, z + dz) }, GetColourGradient(colour, Shade::Normal));
+		GfxFillPolygon(std::array<Point, 4>{ this->P(x, y, z + dz), this->P(x + dx, y, z + dz), this->P(x + dx, y + dy, z + dz), this->P(x, y + dy, z + dz) }, GetColourGradient(colour, Shade::Lighter));
+	}
+};
+
+/**
+ * Draw a wind turbine: tapered white tower with a band in company colour, nacelle and three rotating blades.
+ * @param p Painter of the tile.
+ * @param company_colour Colour of the owner.
+ * @param phase Rotor position, 0..11.
+ */
+static void DrawGridWindTurbine(const GridStructurePainter &p, Colours company_colour, uint phase)
+{
+	/* Concrete foundation and the tower. */
+	p.Box(5, 5, 0, 6, 6, 1, Colours::Grey);
+	Point base = p.P(8, 8, 1);
+	Point top = p.P(8, 8, 54);
+	int wb = p.L(2), wt = std::max(1, p.L(1) / 2);
+	GfxFillPolygon(std::array<Point, 4>{ Point{base.x - wb, base.y}, Point{base.x, base.y}, Point{top.x, top.y}, Point{top.x - wt, top.y} }, GetColourGradient(Colours::White, Shade::Lighter));
+	GfxFillPolygon(std::array<Point, 4>{ Point{base.x, base.y}, Point{base.x + wb, base.y}, Point{top.x + wt, top.y}, Point{top.x, top.y} }, GetColourGradient(Colours::Grey, Shade::Lightest));
+	/* Band in company colour near the foot of the tower. */
+	Point band_lo = p.P(8, 8, 4), band_hi = p.P(8, 8, 8);
+	GfxFillRect(band_lo.x - wb + 1, band_hi.y, band_lo.x + wb - 1, band_lo.y, GetColourGradient(company_colour, Shade::Normal));
+
+	/* Nacelle, pointing north-west. */
+	p.Box(6, 7, 53, 5, 2, 3, Colours::White);
+	Point hub = p.P(11, 8, 55);
+
+	/* Three blades, 120 degrees apart, as thin triangles in the rotor plane. */
 	static const int8_t blade_dx[12] = { 0, 9, 16, 18, 16, 9, 0, -9, -16, -18, -16, -9 };
 	static const int8_t blade_dy[12] = { -18, -16, -9, 0, 9, 16, 18, 16, 9, 0, -9, -16 };
-	uint phase = (TimerGameTick::counter / 4 + tile.base()) % 12;
+	int len = p.L(20);
+	PixelColour blade = GetColourGradient(Colours::White, Shade::Lightest);
+	PixelColour edge = GetColourGradient(Colours::Grey, Shade::Light);
 	for (uint i = 0; i < 3; i++) {
 		uint k = (phase + i * 4) % 12;
-		int dx = blade_dx[k] * GridScreenLen(vp, 16) / 16;
-		int dy = blade_dy[k] * GridScreenLen(vp, 16) / 16;
-		GfxDrawLine(hub.x, hub.y, hub.x + dx, hub.y + dy, white, std::max(1, GridScreenLen(vp, 1)));
+		int dx = blade_dx[k] * len / 18;
+		int dy = blade_dy[k] * len / 18;
+		/* Perpendicular offset for the blade root width; the rotor is seen slightly from the side. */
+		int px = -dy * p.L(2) / std::max(1, len * 2), py = dx * p.L(2) / std::max(1, len * 2);
+		GfxFillPolygon(std::array<Point, 3>{ Point{hub.x + px, hub.y + py}, Point{hub.x - px, hub.y - py}, Point{hub.x + dx * 2 / 3, hub.y + dy}, }, blade);
+		GfxDrawLine(hub.x, hub.y, hub.x + dx * 2 / 3, hub.y + dy, edge);
 	}
+	GfxFillRect(hub.x - p.L(1) / 2, hub.y - p.L(1) / 2, hub.x + p.L(1) / 2, hub.y + p.L(1) / 2, GetColourGradient(Colours::Grey, Shade::Normal));
 }
 
 /**
- * Draw a solar farm procedurally: rows of dark blue panels.
- * @param vp Viewport.
- * @param tile Tile of the farm.
+ * Draw a solar farm: three rows of tilted dark blue panels on posts, and an inverter in company colour.
+ * @param p Painter of the tile.
+ * @param company_colour Colour of the owner.
  */
-static void DrawGridSolarFarm(const Viewport &vp, TileIndex tile)
+static void DrawGridSolarFarm(const GridStructurePainter &p, Colours company_colour)
 {
 	PixelColour panel = GetColourGradient(Colours::DarkBlue, Shade::Dark);
+	PixelColour shine = GetColourGradient(Colours::LightBlue, Shade::Normal);
 	PixelColour frame = GetColourGradient(Colours::Grey, Shade::Lighter);
-	int x0 = TileX(tile) * TILE_SIZE, y0 = TileY(tile) * TILE_SIZE;
-	int z = GetTileMaxPixelZ(tile);
+	PixelColour post = GetColourGradient(Colours::Grey, Shade::Darker);
 	for (int row = 0; row < 3; row++) {
-		int y = y0 + 3 + row * 5;
-		Point a = RemapCoords(x0 + 2, y, z + 3);
-		Point b = RemapCoords(x0 + 14, y, z + 3);
-		Point c = RemapCoords(x0 + 14, y + 3, z + 1);
-		Point d = RemapCoords(x0 + 2, y + 3, z + 1);
-		std::vector<Point> poly;
-		for (Point p : { a, b, c, d }) {
-			p.x = UnScaleByZoom(p.x - vp.virtual_left, vp.zoom) + vp.left;
-			p.y = UnScaleByZoom(p.y - vp.virtual_top, vp.zoom) + vp.top;
-			poly.push_back(p);
+		int y = 2 + row * 5;
+		for (int x : { 3, 12 }) {
+			Point a = p.P(x, y + 2, 0), b = p.P(x, y + 2, 2);
+			GfxDrawLine(a.x, a.y, b.x, b.y, post);
 		}
-		GfxFillPolygon(poly, panel);
-		GfxDrawLine(poly[0].x, poly[0].y, poly[1].x, poly[1].y, frame);
+		/* Panel tilted towards the south-west (higher at the north-east edge). */
+		Point c0 = p.P(1, y, 4), c1 = p.P(14, y, 4), c2 = p.P(14, y + 4, 1), c3 = p.P(1, y + 4, 1);
+		GfxFillPolygon(std::array<Point, 4>{ c0, c1, c2, c3 }, panel);
+		GfxDrawLine(c0.x, c0.y, c1.x, c1.y, frame);
+		GfxDrawLine(c3.x, c3.y, c2.x, c2.y, frame);
+		Point m0 = p.P(1, y + 2, 2), m1 = p.P(14, y + 2, 2);
+		GfxDrawLine(m0.x, m0.y, m1.x, m1.y, shine);
+	}
+	p.Box(13, 13, 0, 2, 2, 3, company_colour);
+}
+
+/**
+ * Draw a battery storage: two containers with a stripe in company colour and a transformer.
+ * @param p Painter of the tile.
+ * @param company_colour Colour of the owner.
+ */
+static void DrawGridBattery(const GridStructurePainter &p, Colours company_colour)
+{
+	p.Box(1, 1, 0, 14, 14, 1, Colours::Grey);
+	for (int row = 0; row < 2; row++) {
+		int y = 2 + row * 6;
+		p.Box(2, y, 1, 10, 4, 6, Colours::White);
+		Point s0 = p.P(2, y + 4, 5), s1 = p.P(12, y + 4, 5);
+		GfxDrawLine(s0.x, s0.y, s1.x, s1.y, GetColourGradient(company_colour, Shade::Normal), p.L(1));
+	}
+	p.Box(12, 12, 1, 3, 3, 4, Colours::Grey);
+}
+
+/**
+ * Draw procedure of a procedural grid structure.
+ * @param ps The structure: a is the north corner of the tile, param the object type (bits 0-7) and company colour (bits 8-15).
+ * @param zoom Zoom level.
+ */
+static void DrawGridStructurePiece(const ViewportProceduralSprite &ps, ZoomLevel zoom)
+{
+	GridStructurePainter p{ ps.a, zoom };
+	Colours colour = static_cast<Colours>(GB(ps.param, 8, 8));
+	switch (GB(ps.param, 0, 8)) {
+		case OBJECT_WIND_TURBINE: DrawGridWindTurbine(p, colour, (TimerGameTick::counter / 4 + ps.b.x) % 12); break;
+		case OBJECT_SOLAR_FARM: DrawGridSolarFarm(p, colour); break;
+		case OBJECT_BATTERY: DrawGridBattery(p, colour); break;
+		default: break;
 	}
 }
 
 /**
- * Draw a battery container procedurally.
- * @param vp Viewport.
- * @param tile Tile of the battery.
+ * Add the procedurally drawn structure of a wind turbine, solar farm or battery tile (no base set sprite exists),
+ * depth sorted like a sprite. Called from the tile drawing of objects.
+ * @param ti Tile being drawn.
+ * @param type Object type.
  */
-static void DrawGridBattery(const Viewport &vp, TileIndex tile)
+void DrawGridStructureTile(const TileInfo *ti, ObjectType type)
 {
-	PixelColour body = GetColourGradient(Colours::White, Shade::Dark);
-	PixelColour top = GetColourGradient(Colours::White, Shade::Lightest);
-	PixelColour mark = GetColourGradient(Colours::Green, Shade::Normal);
-	int x0 = TileX(tile) * TILE_SIZE, y0 = TileY(tile) * TILE_SIZE;
-	int z = GetTileMaxPixelZ(tile);
-	auto proj = [&](int x, int y, int h) {
-		Point p = RemapCoords(x0 + x, y0 + y, z + h);
-		p.x = UnScaleByZoom(p.x - vp.virtual_left, vp.zoom) + vp.left;
-		p.y = UnScaleByZoom(p.y - vp.virtual_top, vp.zoom) + vp.top;
-		return p;
-	};
-	for (int row = 0; row < 2; row++) {
-		int y = 2 + row * 7;
-		/* Front (south-west) face and top of a box 12 x 5 x 7. */
-		GfxFillPolygon(std::array<Point, 4>{ proj(2, y + 5, 0), proj(14, y + 5, 0), proj(14, y + 5, 7), proj(2, y + 5, 7) }, body);
-		GfxFillPolygon(std::array<Point, 4>{ proj(14, y, 0), proj(14, y + 5, 0), proj(14, y + 5, 7), proj(14, y, 7) }, body);
-		GfxFillPolygon(std::array<Point, 4>{ proj(2, y, 7), proj(14, y, 7), proj(14, y + 5, 7), proj(2, y + 5, 7) }, top);
-		Point m1 = proj(6, y + 5, 4), m2 = proj(10, y + 5, 4);
-		GfxDrawLine(m1.x, m1.y, m2.x, m2.y, mark);
+	if (type != OBJECT_WIND_TURBINE && type != OBJECT_SOLAR_FARM && type != OBJECT_BATTERY) return;
+
+	Owner owner = GetTileOwner(ti->tile);
+	Colours colour = Company::IsValidID(owner) ? Company::Get(owner)->colour : Colours::Grey;
+	Coord3D<int32_t> origin{ static_cast<int32_t>(ti->x), static_cast<int32_t>(ti->y), GetTileMaxPixelZ(ti->tile) };
+
+	Coord3D<int32_t> bb_min, bb_max;
+	int height;
+	switch (type) {
+		case OBJECT_WIND_TURBINE: bb_min = { 6, 6, 0 }; bb_max = { 9, 9, 60 }; height = 76; break;
+		case OBJECT_SOLAR_FARM: bb_min = { 1, 1, 0 }; bb_max = { 14, 14, 4 }; height = 6; break;
+		default: bb_min = { 1, 1, 0 }; bb_max = { 14, 14, 7 }; height = 8; break;
+	}
+	bb_min = { origin.x + bb_min.x, origin.y + bb_min.y, origin.z + bb_min.z };
+	bb_max = { origin.x + bb_max.x, origin.y + bb_max.y, origin.z + bb_max.z };
+
+	/* The whole tile and everything above it up to the structure's height (blades reach beyond the tile). */
+	int margin = static_cast<int>(ZOOM_BASE) * 20;
+	Rect screen{
+		RemapCoords(origin.x + TILE_SIZE, origin.y, origin.z).x - margin,
+		RemapCoords(origin.x, origin.y, origin.z + height).y - margin,
+		RemapCoords(origin.x, origin.y + TILE_SIZE, origin.z).x + margin,
+		RemapCoords(origin.x + TILE_SIZE, origin.y + TILE_SIZE, origin.z).y + margin};
+	AddSortableProceduralToDraw({ &DrawGridStructurePiece, origin, { static_cast<int32_t>(ti->tile.base() % 12), 0, 0 }, static_cast<uint32_t>(type) | to_underlying(colour) << 8 }, bb_min, bb_max, screen);
+}
+
+/** Redraw wind turbines regularly so that their blades turn (client side only). */
+static const IntervalTimer<TimerGameTick> _grid_turbine_animation({TimerGameTick::Priority::None, 4}, [](auto) {
+	if (_game_mode != GameMode::Normal || IsInvisibilitySet(TransparencyOption::Structures)) return;
+	for (const Object *o : Object::Iterate()) {
+		if (o->type == OBJECT_WIND_TURBINE) MarkTileDirtyByTile(o->location.tile);
+	}
+});
+
+/**
+ * World coordinates where the wires of a span attach to a structure.
+ * @param tile Structure tile.
+ * @return World coordinates.
+ */
+static Coord3D<int32_t> GridWireAttachPoint(TileIndex tile)
+{
+	return { static_cast<int32_t>(TileX(tile) * TILE_SIZE + TILE_SIZE / 2), static_cast<int32_t>(TileY(tile) * TILE_SIZE + TILE_SIZE / 2), GetTileMaxPixelZ(tile) + GridWireHeight(tile) };
+}
+
+static constexpr int GRID_WIRE_SUBPIXELS = 16; ///< Wire piece ends are stored in 1/16 world pixels, so that the wire has no steps when zoomed in.
+
+/**
+ * Drawing position of a wire piece end.
+ * @param p World coordinates in 1/#GRID_WIRE_SUBPIXELS world pixels.
+ * @param zoom Zoom level.
+ * @return Drawing position.
+ */
+static Point GridWirePoint(const Coord3D<int32_t> &p, ZoomLevel zoom)
+{
+	Point pt = RemapCoords(p.x, p.y, p.z);
+	return { UnScaleByZoom(pt.x / GRID_WIRE_SUBPIXELS, zoom), UnScaleByZoom(pt.y / GRID_WIRE_SUBPIXELS, zoom) };
+}
+
+/**
+ * Draw procedure of a piece of wire.
+ * @param ps The piece: ends a and b (in 1/#GRID_WIRE_SUBPIXELS world pixels), colour in bits 0-7 and dash length in bits 8-15 of param.
+ * @param zoom Zoom level.
+ */
+static void DrawGridWirePiece(const ViewportProceduralSprite &ps, ZoomLevel zoom)
+{
+	Point a = GridWirePoint(ps.a, zoom);
+	Point b = GridWirePoint(ps.b, zoom);
+	int width = std::max(1, UnScaleByZoom(ZOOM_BASE / 2, zoom));
+	GfxDrawLine(a.x, a.y, b.x, b.y, PixelColour{static_cast<uint8_t>(GB(ps.param, 0, 8))}, width, GB(ps.param, 8, 8));
+}
+
+/**
+ * Add the wires of all power line spans to the viewport being drawn, cut into pieces per tile,
+ * so they are depth sorted with buildings, vehicles and structures like any sprite.
+ * Called from ViewportDoDraw after the landscape has been added.
+ * @param dpi Area being drawn, in viewport coordinates.
+ */
+void ViewportAddGridWires(const DrawPixelInfo *dpi)
+{
+	if (_grid_overlay_mode == GridOverlayMode::Off) return;
+
+	const int margin = static_cast<int>(ZOOM_BASE) * 4;
+	for (const GridSpan *s : GridSpan::Iterate()) {
+		Coord3D<int32_t> a = GridWireAttachPoint(s->tile_a);
+		Coord3D<int32_t> b = GridWireAttachPoint(s->tile_b);
+		/* Sag in the middle of the span, in world pixels. */
+		int sag = 3 + static_cast<int>(s->GetLength());
+
+		/* Skip spans outside the drawing area. */
+		Point pa = RemapCoords(a.x, a.y, a.z);
+		Point pb = RemapCoords(b.x, b.y, b.z);
+		if (std::max(pa.x, pb.x) + margin < dpi->left || std::min(pa.x, pb.x) - margin >= dpi->left + dpi->width) continue;
+		if (std::max(pa.y, pb.y) + (sag + 4) * static_cast<int>(ZOOM_BASE) < dpi->top || std::min(pa.y, pb.y) - margin >= dpi->top + dpi->height) continue;
+
+		/* Cut at every tile border, and once more inside every tile to follow the sag. */
+		std::vector<double> cuts = { 0.0, 1.0 };
+		auto add_borders = [&cuts](int from, int to) {
+			if (from == to) return;
+			int lo = std::min(from, to), hi = std::max(from, to);
+			for (int c = (lo / static_cast<int>(TILE_SIZE) + 1) * static_cast<int>(TILE_SIZE); c < hi; c += TILE_SIZE) {
+				cuts.push_back(static_cast<double>(c - from) / (to - from));
+			}
+		};
+		add_borders(a.x, b.x);
+		add_borders(a.y, b.y);
+		std::sort(cuts.begin(), cuts.end());
+		size_t borders = cuts.size();
+		for (size_t i = 0; i + 1 < borders; i++) cuts.push_back((cuts[i] + cuts[i + 1]) / 2);
+		std::sort(cuts.begin(), cuts.end());
+
+		/* Point of the wire, in 1/GRID_WIRE_SUBPIXELS world pixels. */
+		auto point = [&](double t) {
+			return Coord3D<int32_t>{
+				static_cast<int32_t>(std::lround((a.x + (b.x - a.x) * t) * GRID_WIRE_SUBPIXELS)),
+				static_cast<int32_t>(std::lround((a.y + (b.y - a.y) * t) * GRID_WIRE_SUBPIXELS)),
+				static_cast<int32_t>(std::lround((a.z + (b.z - a.z) * t - 4 * sag * t * (1 - t)) * GRID_WIRE_SUBPIXELS))};
+		};
+
+		PixelColour colour = GridSpanColour(s);
+		uint32_t param = colour.p | (s->IsInService() ? 0 : 3) << 8;
+		for (size_t i = 0; i + 1 < cuts.size(); i++) {
+			if (cuts[i + 1] - cuts[i] < 1e-6) continue;
+			Coord3D<int32_t> p = point(cuts[i]);
+			Coord3D<int32_t> q = point(cuts[i + 1]);
+			/* The bounding box (in world pixels) of the piece stays within its tile. */
+			Coord3D<int32_t> mid = point((cuts[i] + cuts[i + 1]) / 2);
+			const int32_t ts = static_cast<int32_t>(TILE_SIZE);
+			int32_t tx = (mid.x / GRID_WIRE_SUBPIXELS) & ~(ts - 1), ty = (mid.y / GRID_WIRE_SUBPIXELS) & ~(ts - 1);
+			auto world = [](int32_t v) { return v / GRID_WIRE_SUBPIXELS; };
+			Coord3D<int32_t> bb_min{ Clamp(world(std::min(p.x, q.x)), tx, tx + ts - 1), Clamp(world(std::min(p.y, q.y)), ty, ty + ts - 1), world(std::min(p.z, q.z)) - 1 };
+			Coord3D<int32_t> bb_max{ Clamp(world(std::max(p.x, q.x)), tx, tx + ts - 1), Clamp(world(std::max(p.y, q.y)), ty, ty + ts - 1), world(std::max(p.z, q.z)) + 1 };
+			Point sp = RemapCoords(world(p.x), world(p.y), world(p.z));
+			Point sq = RemapCoords(world(q.x), world(q.y), world(q.z));
+			Rect screen{ std::min(sp.x, sq.x) - margin, std::min(sp.y, sq.y) - margin, std::max(sp.x, sq.x) + margin, std::max(sp.y, sq.y) + margin };
+			AddSortableProceduralToDraw({ &DrawGridWirePiece, p, q, param }, bb_min, bb_max, screen);
+		}
 	}
 }
 
 static void DrawGridPlannerPreview(const Viewport &vp, const DrawPixelInfo *dpi);
 
 /**
- * Draw the power grid overlay (wires and procedural structures) into a viewport.
+ * Draw the power grid overlay (stability markers, planner preview and the line tool) into a viewport.
  * Called from ViewportDoDraw after all sprites have been drawn.
  * @param vp Viewport being drawn.
  * @param dpi Drawing area in window coordinates.
@@ -222,32 +433,7 @@ void DrawGridViewportOverlay(const Viewport &vp, const DrawPixelInfo *dpi)
 	if (_grid_overlay_mode == GridOverlayMode::Off) return;
 
 	int margin = GridScreenLen(vp, 64);
-
-	/* Procedural structures. */
-	for (const Object *o : Object::Iterate()) {
-		if (o->type != OBJECT_WIND_TURBINE && o->type != OBJECT_SOLAR_FARM && o->type != OBJECT_BATTERY) continue;
-		Point p = GridProject(vp, o->location.tile, 0);
-		if (!GridIsVisible(p, p, dpi, margin)) continue;
-		switch (o->type) {
-			case OBJECT_WIND_TURBINE: DrawGridWindTurbine(vp, o->location.tile); break;
-			case OBJECT_SOLAR_FARM: DrawGridSolarFarm(vp, o->location.tile); break;
-			case OBJECT_BATTERY: DrawGridBattery(vp, o->location.tile); break;
-			default: break;
-		}
-	}
-
-	/* Wires with a little sag in the middle. */
 	int width = std::max(1, GridScreenLen(vp, 1));
-	for (const GridSpan *s : GridSpan::Iterate()) {
-		Point a = GridProject(vp, s->tile_a, GridWireHeight(s->tile_a));
-		Point b = GridProject(vp, s->tile_b, GridWireHeight(s->tile_b));
-		if (!GridIsVisible(a, b, dpi, margin)) continue;
-		Point mid = { (a.x + b.x) / 2, (a.y + b.y) / 2 + GridScreenLen(vp, 2 + static_cast<int>(s->GetLength()) / 2) };
-		PixelColour colour = GridSpanColour(s);
-		int dash = s->IsInService() ? 0 : 3;
-		GfxDrawLine(a.x, a.y, mid.x, mid.y, colour, width, dash);
-		GfxDrawLine(mid.x, mid.y, b.x, b.y, colour, width, dash);
-	}
 
 	/* Stability overlay: a square at every bus of the last dynamic events. */
 	if (_grid_overlay_mode == GridOverlayMode::Stability) {

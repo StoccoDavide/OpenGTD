@@ -142,6 +142,8 @@ struct GridMonthStats {
 	Fix nadir = 0; ///< Lowest frequency deviation of the month's dynamic events (Hz, 0 = no event).
 	Money income = 0; ///< Electricity sales.
 	Money costs = 0; ///< Fuel, maintenance and penalties.
+	uint32_t population = 0; ///< Population of the towns supplied at the end of the month.
+	uint32_t houses = 0; ///< Houses of the towns supplied at the end of the month.
 };
 
 struct GridCompanyState {

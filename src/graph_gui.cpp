@@ -2173,6 +2173,8 @@ struct GridStatisticsGraphWindow : BaseGraphWindow {
 	static OverflowSafeInt64 Income(const GridMonthStats &st) { return st.income; }
 	static OverflowSafeInt64 Costs(const GridMonthStats &st) { return st.costs; }
 	static OverflowSafeInt64 Profit(const GridMonthStats &st) { return st.income - st.costs; }
+	static OverflowSafeInt64 Population(const GridMonthStats &st) { return st.population; }
+	static OverflowSafeInt64 Houses(const GridMonthStats &st) { return st.houses; }
 
 	static constexpr Series ENERGY_SERIES[] = {
 		{STR_GRID_STATS_SERIES_DEMAND, Colours::Red, &Demand},
@@ -2193,11 +2195,16 @@ struct GridStatisticsGraphWindow : BaseGraphWindow {
 		{STR_GRID_STATS_SERIES_COSTS, Colours::Red, &Costs},
 		{STR_GRID_STATS_SERIES_PROFIT, Colours::White, &Profit},
 	};
+	static constexpr Series TOWN_SERIES[] = {
+		{STR_GRID_STATS_SERIES_POPULATION, Colours::Blue, &Population},
+		{STR_GRID_STATS_SERIES_HOUSES, Colours::Orange, &Houses},
+	};
 	static constexpr Page PAGES[] = {
 		{STR_GRID_STATS_PAGE_ENERGY, STR_GRID_STATS_Y_MWH, ENERGY_SERIES},
 		{STR_GRID_STATS_PAGE_RELIABILITY, STR_GRID_STATS_Y_PERCENT, RELIABILITY_SERIES},
 		{STR_GRID_STATS_PAGE_FREQUENCY, STR_GRID_STATS_Y_MHZ, FREQUENCY_SERIES},
 		{STR_GRID_STATS_PAGE_MONEY, STR_JUST_CURRENCY_SHORT, MONEY_SERIES},
+		{STR_GRID_STATS_PAGE_TOWNS, STR_JUST_COMMA, TOWN_SERIES},
 	};
 
 	CompanyID company = CompanyID::Invalid(); ///< Company shown, or invalid for the whole map.
@@ -2410,6 +2417,8 @@ struct GridStatisticsGraphWindow : BaseGraphWindow {
 			st.nadir = std::min(st.nadir, m.nadir);
 			st.income += m.income;
 			st.costs += m.costs;
+			st.population += m.population;
+			st.houses += m.houses;
 			valid = true;
 		}
 		return valid;
@@ -2499,7 +2508,7 @@ void ShowGridStatisticsGraph()
 
 /**
  * Open the grid statistics graph with a given selection.
- * @param page Statistics page (0 = energy, 1 = reliability, 2 = frequency, 3 = money).
+ * @param page Statistics page (0 = energy, 1 = reliability, 2 = frequency, 3 = money, 4 = supplied towns).
  * @param company Company, or invalid for the whole map.
  */
 void ShowGridStatisticsGraph(uint8_t page, CompanyID company)

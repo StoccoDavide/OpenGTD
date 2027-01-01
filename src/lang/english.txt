@@ -6228,3 +6228,6 @@ STR_GRID_STATS_SERIES_PROFIT                                    :Profit
 STR_GRID_STATS_Y_MWH                                            :{COMMA} MWh
 STR_GRID_STATS_Y_PERCENT                                        :{COMMA}%
 STR_GRID_STATS_Y_MHZ                                            :{COMMA} mHz
+STR_GRID_STATS_PAGE_TOWNS                                       :Supplied towns
+STR_GRID_STATS_SERIES_POPULATION                                :Population
+STR_GRID_STATS_SERIES_HOUSES                                    :Houses
