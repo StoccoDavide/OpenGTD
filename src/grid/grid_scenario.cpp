@@ -28,6 +28,7 @@
 #include "../object_base.h"
 #include "../tile_map.h"
 #include "../news_func.h"
+#include "../viewport_func.h"
 #include "../strings_func.h"
 #include "../timer/timer_game_economy.h"
 #include "grid.h"
@@ -386,6 +387,9 @@ void GridScenarioHour()
 			Backup<CompanyID> cur_company(_current_company, OWNER_DEITY);
 			GridTutorialStoryPage(c->index, GridTutorialText(def->intro_title, GridTutorialParams::None), GridTutorialText(def->intro_text, def->intro_params), def->intro_params, GoalID::Invalid());
 			cur_company.Restore();
+			/* Client side only: show the player where the scenario takes place. */
+			const Town *town = Town::GetIfValid(g.tutorial_town);
+			if (town != nullptr && c->index == _local_company) ScrollMainWindowToTile(town->xy, true);
 		}
 		if (g.tutorial_step < def->steps.size()) {
 			GridTutorialStartStep(c->index, *def);

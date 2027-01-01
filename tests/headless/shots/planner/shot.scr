@@ -1,0 +1,5 @@
+gtd_show closeall
+gtd_show scenario
+zoomto 4
+gtd_show planner station town
+screenshot viewport no_con planner

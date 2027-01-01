@@ -1,0 +1,7 @@
+gtd_show closeall
+gtd_show scenario
+gtd_overlay wires
+gtd_show toolbar
+gtd_show substation town
+gtd_show overview
+screenshot viewport no_con toolbar
