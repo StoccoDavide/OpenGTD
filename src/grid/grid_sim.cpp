@@ -186,6 +186,39 @@ static uint DistanceToIndustry(const Industry *ind, TileIndex tile)
 	return DistanceMax(tile, TileXY(x, y));
 }
 
+/**
+ * Substation a plant is connected to. Only uses the saved game state (not the cached topology),
+ * so commands can use it: substations are visited in object pool order, like the buses of the topology.
+ * A power station industry connects to the closest substation of any company, but stays with its
+ * owner as long as that owner has a substation in range; other plants connect to the closest
+ * substation of their owner.
+ * @param p Plant; a power station industry plant must have a valid industry.
+ * @return The substation tile or INVALID_TILE.
+ */
+TileIndex GridFindPlantSubstation(const GridPlant *p)
+{
+	const Industry *ind = p->IsIndustryPlant() ? Industry::Get(p->industry) : nullptr;
+	TileIndex sub = INVALID_TILE;
+	uint best = UINT_MAX;
+	for (const Object *o : Object::Iterate()) {
+		if (o->type != OBJECT_SUBSTATION) continue;
+		TileIndex s = o->location.tile;
+		if (ind == nullptr && p->owner != INVALID_OWNER && GetTileOwner(s) != p->owner) continue;
+		uint d = ind != nullptr ? DistanceToIndustry(ind, s) : DistanceMax(p->tile, s);
+		if (d <= GRID_PLANT_CONNECT_RADIUS && (d < best || (d == best && s < sub))) {
+			best = d;
+			sub = s;
+		}
+	}
+	if (ind != nullptr && sub != INVALID_TILE && p->owner != INVALID_OWNER && p->owner != GetTileOwner(sub)) {
+		for (const Object *o : Object::Iterate()) {
+			TileIndex s = o->location.tile;
+			if (o->type == OBJECT_SUBSTATION && GetTileOwner(s) == p->owner && DistanceToIndustry(ind, s) <= GRID_PLANT_CONNECT_RADIUS) return s;
+		}
+	}
+	return sub;
+}
+
 /** Rebuild the electrical topology, plant ownership and load attachments. */
 static void GridRebuildTopology()
 {
@@ -278,31 +311,8 @@ static void GridRebuildTopology()
 	}
 
 	for (GridPlant *p : GridPlant::Iterate()) {
-		TileIndex sub = INVALID_TILE;
-		if (p->IsIndustryPlant()) {
-			const Industry *ind = Industry::Get(p->industry);
-			uint best = UINT_MAX;
-			for (TileIndex s : t.bus_tiles) {
-				if (GetGridStructureType(s) != OBJECT_SUBSTATION) continue;
-				uint d = DistanceToIndustry(ind, s);
-				if (d <= GRID_PLANT_CONNECT_RADIUS && (d < best || (d == best && s < sub))) {
-					best = d;
-					sub = s;
-				}
-			}
-			/* A plant stays with its owner as long as that owner has a substation in range. */
-			if (sub != INVALID_TILE && p->owner != INVALID_OWNER && p->owner != GetTileOwner(sub)) {
-				for (TileIndex s : t.bus_tiles) {
-					if (GetGridStructureType(s) == OBJECT_SUBSTATION && GetTileOwner(s) == p->owner && DistanceToIndustry(ind, s) <= GRID_PLANT_CONNECT_RADIUS) {
-						sub = s;
-						break;
-					}
-				}
-			}
-			p->owner = sub != INVALID_TILE ? GetTileOwner(sub) : p->owner;
-		} else {
-			sub = FindClosestSubstation(p->tile, GRID_PLANT_CONNECT_RADIUS, p->owner);
-		}
+		TileIndex sub = GridFindPlantSubstation(p);
+		if (p->IsIndustryPlant()) p->owner = sub != INVALID_TILE ? GetTileOwner(sub) : p->owner;
 		if (sub != INVALID_TILE) t.bus_plants[t.bus_of_tile[sub]].push_back(p->index);
 	}
 

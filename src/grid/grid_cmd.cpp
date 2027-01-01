@@ -16,6 +16,7 @@
 #include "../viewport_func.h"
 #include "../window_func.h"
 #include "../economy_func.h"
+#include "../industry.h"
 #include "grid.h"
 #include "grid_cmd.h"
 #include "grid_sim.h"
@@ -245,10 +246,18 @@ CommandCost CmdSetGovernor(DoCommandFlags flags, TileIndex substation, uint16_t 
 	if (!IsValidTile(substation) || GetGridStructureType(substation) != OBJECT_SUBSTATION) return CMD_ERROR;
 	CommandCost ret = CheckTileOwnership(substation);
 	if (ret.Failed()) return ret;
+	/* Find the plants from the saved state only: the cached topology is not saved and may be
+	 * empty (just loaded or joined) or outdated until the next grid hour. */
 	bool any = false;
-	for (GridPlantID id : GridGetBusPlants(substation)) {
-		GridPlant *p = GridPlant::Get(id);
-		if (p->kind != GridPlantKind::Thermal || p->owner != _current_company) continue;
+	for (GridPlant *p : GridPlant::Iterate()) {
+		if (p->kind != GridPlantKind::Thermal) continue;
+		if (p->IsIndustryPlant()) {
+			/* The topology rebuild removes these plants and gives the others to the company of their substation. */
+			if (!Industry::IsValidID(p->industry) || !GridIsPowerStation(Industry::Get(p->industry))) continue;
+		} else if (p->owner != _current_company) {
+			continue;
+		}
+		if (GridFindPlantSubstation(p) != substation) continue;
 		any = true;
 		if (flags.Test(DoCommandFlag::Execute)) {
 			p->gov_gain = FixFromInt(gain);

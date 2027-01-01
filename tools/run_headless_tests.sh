@@ -248,6 +248,9 @@ check "sandbox scores and league tables" "GTD_SCORES company=0 value=[1-9][0-9]*
 # Regression tests of fixed grid bugs.
 L=$(run regress_stale_plant 5 4242 tests/headless/regress_stale_plant -g -t 2015); check "demolished plant leaves the topology at once" "GTD_REGRESS stale_plant PASS" "$L"
 L=$(run regress_thermal_reuse 5 4242 tests/headless/regress_thermal_reuse -g); check "plant of a reused non power station industry id is removed" "GTD_REGRESS thermal_reuse PASS" "$L"
+# Governor command right after loading (unsaved topology still empty) tunes the same plants as after one grid hour.
+L=$(run regress_governor_save 300 4242 tests/headless/regress_governor_save -g); check "governor regression save written" "GTD_STRESSBUILD routes=[1-9]" "$L"
+L=$(run regress_governor_load 1 4242 tests/headless/regress_governor_load -g "$ROOT/run/tests/regress_governor_save/save/regress_gov.sav"); check "governor command after loading equals after one hour" "GTD_REGRESS governor_load PASS" "$L"
 
 # Multiplayer: dedicated server and client, grid built with network commands, no desync.
 if tools/mp_test.sh 24 > run/tests/mp.log 2>&1; then sed 's/^PASS /PASS multiplayer: /' run/tests/mp.log | grep "^PASS"; else echo "FAIL multiplayer"; cat run/tests/mp.log; FAIL=1; fi

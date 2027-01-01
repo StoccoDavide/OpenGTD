@@ -120,6 +120,7 @@ bool GridIsPowerStation(const Industry *ind);
 bool GridGetBusHour(TileIndex tile, Fix &load, Fix &served, Fix &gen);
 std::vector<GridPlantID> GridGetBusPlants(TileIndex tile);
 void GridSimForgetPlant(GridPlantID id);
+TileIndex GridFindPlantSubstation(const GridPlant *p);
 std::vector<TownID> GridGetBusTowns(TileIndex tile);
 void GridBuildStructureLines(TileIndex tile, std::vector<std::string> &lines);
 

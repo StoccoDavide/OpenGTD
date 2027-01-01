@@ -171,6 +171,58 @@ static std::string GridRegressThermalReuse()
 	return {};
 }
 
+/**
+ * Tune the governors at every substation of the current company, with a different gain per substation.
+ * @param delay Governor delay.
+ * @return For every substation whose command succeeded: the substation tile and the tuned plants.
+ */
+static std::string GridRegressTuneAll(uint8_t delay)
+{
+	std::vector<std::pair<TileIndex, uint16_t>> tuned;
+	uint16_t gain = 100;
+	for (const Object *o : Object::Iterate()) {
+		if (o->type != OBJECT_SUBSTATION || GetTileOwner(o->location.tile) != _current_company) continue;
+		gain++;
+		if (Command<Commands::SetGovernor>::Do(DoCommandFlag::Execute, o->location.tile, gain, delay).Succeeded()) tuned.emplace_back(o->location.tile, gain);
+	}
+	std::string result;
+	for (const auto &[tile, g] : tuned) {
+		result += fmt::format(" {}:", tile.base());
+		for (const GridPlant *p : GridPlant::Iterate()) {
+			if (p->gov_gain == FixFromInt(g) && p->gov_delay == delay) result += fmt::format("{},", p->index.base());
+		}
+	}
+	return result;
+}
+
+/**
+ * Right after loading a game (before the first grid hour rebuilt the unsaved topology) the governor
+ * command must tune the same plants as after one grid hour.
+ * @return Empty string on success, else the failure reason.
+ */
+static std::string GridRegressGovernorLoad()
+{
+	std::string loaded = GridRegressTuneAll(9);
+	GridRunHour(_grid_state.last_hour < GRID_HOURS_PER_DAY ? _grid_state.last_hour : 0);
+	std::string after_hour = GridRegressTuneAll(8);
+	GridConsoleReport(fmt::format("GTD_REGRESS governor_load loaded=[{}] after_hour=[{}]", loaded, after_hour));
+	if (after_hour.empty()) return "no governor tuned after one hour";
+	if (loaded != after_hour) return "governor command after loading differs from the command after one hour";
+	/* The tuned plants are the thermal plants the topology attaches to the substation. */
+	std::string topo;
+	for (const Object *o : Object::Iterate()) {
+		if (o->type != OBJECT_SUBSTATION || GetTileOwner(o->location.tile) != _current_company) continue;
+		std::string plants;
+		for (GridPlantID id : GridGetBusPlants(o->location.tile)) {
+			const GridPlant *p = GridPlant::Get(id);
+			if (p->kind == GridPlantKind::Thermal && p->owner == _current_company) plants += fmt::format("{},", id.base());
+		}
+		if (!plants.empty()) topo += fmt::format(" {}:{}", o->location.tile.base(), plants);
+	}
+	if (topo != after_hour) return fmt::format("tuned plants differ from the topology: [{}]", topo);
+	return {};
+}
+
 /** A regression test case. */
 struct GridRegressCase {
 	std::string_view name; ///< Name on the console.
@@ -181,6 +233,7 @@ static const GridRegressCase _grid_regress_cases[] = {
 	{ "route_opposition", GridRegressRouteOpposition },
 	{ "stale_plant", GridRegressStalePlant },
 	{ "thermal_reuse", GridRegressThermalReuse },
+	{ "governor_load", GridRegressGovernorLoad },
 };
 
 /** @copydoc IConsoleCmdProc */
