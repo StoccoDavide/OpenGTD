@@ -26,6 +26,7 @@
 #include "../timer/timer_game_calendar.h"
 #include "../viewport_func.h"
 #include "../misc_cmd.h"
+#include "../signs_cmd.h"
 #include "../window_gui.h"
 #include "../widgets/grid_widget.h"
 #include "grid_gui.h"
@@ -882,6 +883,47 @@ static bool ConGridPlantWindows(std::span<std::string_view> argv)
 	return false;
 }
 
+/**
+ * Place the signs that steer the main menu view over the title game (see intro_gui.cpp): the
+ * largest town, the first thermal plant and the first wind turbine of the local company. The
+ * view pans from one to the next; each sign is offset so that its subject shows beside the
+ * main menu window instead of behind it. Used by tools/make_title_save.sh.
+ * @copydoc IConsoleCmdProc
+ */
+static bool ConGridTitleSigns(std::span<std::string_view> argv)
+{
+	if (argv.empty()) {
+		IConsolePrint(CC_HELP, "Place the main menu view signs (T1, T2, ...) on the largest town and the local company's plants, for the title game. Usage: 'gtd_title_signs'.");
+		return true;
+	}
+	const Town *town = nullptr;
+	for (const Town *t : Town::Iterate()) {
+		if (town == nullptr || t->cache.population > town->cache.population) town = t;
+	}
+	std::vector<std::pair<TileIndex, int>> stops; // Subject and horizontal offset in tiles (positive: the subject shows left of the centre).
+	if (town != nullptr) stops.emplace_back(town->xy, 7);
+	for (GridPlantKind kind : {GridPlantKind::Thermal, GridPlantKind::Wind}) {
+		for (const GridPlant *p : GridPlant::Iterate()) {
+			if (p->owner != _local_company || p->kind != kind) continue;
+			stops.emplace_back(p->tile, stops.size() % 2 == 0 ? 7 : -7);
+			break;
+		}
+	}
+	uint placed = 0;
+	Backup<CompanyID> cur_company(_current_company, OWNER_DEITY);
+	for (const auto &[tile, offset] : stops) {
+		TileIndex t = TileAddWrap(tile, -offset, offset);
+		if (t == INVALID_TILE) t = tile;
+		if (auto result = Command<Commands::PlaceSign>::Do(DoCommandFlag::Execute, t, fmt::format("T{} P 12", placed + 1));
+			std::get<CommandCost>(result).Succeeded()) {
+			placed++;
+		}
+	}
+	cur_company.Restore();
+	GridConsoleReport(fmt::format("GTD_TITLE_SIGNS {}", placed));
+	return true;
+}
+
 /** Register the console commands of the player-built plants. */
 void GridPlantRegisterConsoleCommands()
 {
@@ -891,4 +933,5 @@ void GridPlantRegisterConsoleCommands()
 	IConsole::CmdRegister("gtd_balance_report", ConGridBalanceReport, ConHookGridNoNetwork);
 	IConsole::CmdRegister("gtd_plants", ConGridPlants);
 	IConsole::CmdRegister("gtd_plantwindow", ConGridPlantWindows);
+	IConsole::CmdRegister("gtd_title_signs", ConGridTitleSigns, ConHookGridNoNetwork);
 }

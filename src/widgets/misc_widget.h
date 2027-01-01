@@ -24,8 +24,9 @@ enum ToolTipsWidgets : WidgetID {
 /** Widgets of the #AboutWindow class. */
 enum AboutWidgets : WidgetID {
 	WID_A_SCROLLING_TEXT, ///< The actually scrolling text.
-	WID_A_WEBSITE,        ///< URL of OpenTTD website.
+	WID_A_WEBSITE,        ///< URL of the OpenGTD website.
 	WID_A_COPYRIGHT,      ///< Copyright string
+	WID_A_LOGO,           ///< OpenGTD logo.
 };
 
 /** Widgets of the #QueryStringWindow class. */

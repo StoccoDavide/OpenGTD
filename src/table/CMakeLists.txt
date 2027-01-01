@@ -21,6 +21,7 @@ add_files(
     landscape_sprite.h
     newgrf_debug_data.h
     object_land.h
+    opengtd_logo_data.h
     palette_convert.h
     palettes.h
     pricebase.h

@@ -355,6 +355,8 @@ add_files(
     object_gui.cpp
     object_map.h
     object_type.h
+    opengtd_logo.cpp
+    opengtd_logo.h
     openttd.cpp
     openttd.h
     order_backup.cpp

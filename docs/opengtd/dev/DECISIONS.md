@@ -568,3 +568,42 @@ docs/opengtd/BALANCE.md. Changes (tables and two small functions):
 - **ECONOMICS.md** states that the interconnector market follows coal fuel plus its carbon price.
 - The balance matrix (BALANCE.md) was rerun after the interconnector change and the merge of main:
   identical results.
+
+## 71. Branding: OpenGTD everywhere the player looks, OpenTTD where it is OpenTTD
+
+- **Title logo**: the OpenTTD letters (`SPR_OTTD_*` from the base set) are replaced by the OpenGTD
+  logo (`media/opengtd/opengtd_logo.png` on a light plate, readable over any landscape). There is no
+  grfcodec here and `openttd.grf` is a prebuilt binary, so the logo is not a GRF sprite:
+  `media/opengtd/make_title_logo.py` (ImageMagick) renders it at five sizes into
+  `src/table/opengtd_logo_data.h` (row runs over a 98 colour table) and `src/opengtd_logo.cpp`
+  draws the largest size that fits above the main menu window (and in the About window) with
+  `GfxFillRect`, mapping the table to the nearest palette colours (no animated colours). It works
+  with every blitter and base set and is never scaled.
+- **Title game**: `media/baseset/opntitle.dat` keeps its file name (so loading, installing and
+  packaging are unchanged) but is now an OpenGTD save made by `tools/make_title_save.sh`: a
+  128x128 map in 2020 with a combined cycle plant, wind and solar farms supplying two towns
+  (`gtd_balance auto`), a substation, lines, a battery and more renewables around the largest town
+  (`gtd_showcase`) and no vehicles; 29 KB instead of 156 KB. `gtd_title_signs` places the
+  intro view signs (T1..T3) so the view pans between the town, the plant and a wind turbine,
+  showing them beside the menu window.
+- **Texts**: window titles, the version line, quit/exit questions, tooltips, error messages, the
+  console banner and help, the crash dialogs, the dedicated server title and the Windows
+  resources say OpenGTD. OpenTTD stays where the text is about OpenTTD: the credits and
+  copyright (About window, `CREDITS.md`, `COPYING.md`), "based on OpenTTD", NewGRF version
+  requirements (NewGRFs check OpenTTD's version) and OpenTTD's online services.
+- **Bug reports** (Help window, crash dialogs) go to the OpenGTD GitHub issues, never to OpenTTD.
+  The Help window's website button opens the OpenGTD repository; the wiki and community buttons
+  are labelled as OpenTTD's.
+- **Survey**: disabled (`NetworkSurveyHandler::IsSurveyPossible()` is false): no first-run
+  question, no upload on exit or crash, and the survey frame is hidden in Game Options. OpenTTD's
+  survey server must not receive data of an unofficial fork.
+- **Online content (BaNaNaS)**: kept, because it downloads OpenGFX when no graphics set is
+  installed; the window title, the main menu tooltip and the missing graphics question say that
+  it is OpenTTD's content service.
+- **Multiplayer**: servers are not advertised by default (`server_game_type` stays "local");
+  LAN and direct connections work as before. "Search internet" (only on request) and the
+  "Public" visibility use OpenTTD's game coordinator, and their tooltips say so; only servers
+  of the same OpenGTD version can be joined. The HTTP user agent is unchanged.
+- The null video driver gets `endscript=<file>` (runs `scripts/<file>` after the last tick),
+  because the main menu has no calendar for `schedule`; it is used for the main menu screenshots
+  (`tests/headless/shots/menu`), and `gtd_show about` opens the About window for screenshots.

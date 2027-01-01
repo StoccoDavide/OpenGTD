@@ -13,6 +13,7 @@
 #include "../saveload/saveload_func.h"
 #include "../window_func.h"
 #include "../openttd.h"
+#include "../console_func.h"
 #include "null_v.h"
 #include <thread>
 #include <chrono>
@@ -37,6 +38,9 @@ std::optional<std::string_view> VideoDriver_Null::Start(const StringList &parm)
 	/* OpenGTD test option: sleep this many milliseconds per loop, so that a network client
 	 * keeps pace with the server instead of spinning through its ticks. */
 	this->sleep_ms = GetDriverParamInt(parm, "sleep", 0);
+	/* OpenGTD test option: execute scripts/<name> after the last tick; the main menu has no
+	 * game calendar, so 'schedule' cannot be used there for screenshots. */
+	if (auto script = GetDriverParam(parm, "endscript"); script.has_value()) this->end_script = *script;
 	_screen.width  = _screen.pitch = _cur_resolution.width;
 	_screen.height = _cur_resolution.height;
 	_screen.dst_ptr = nullptr;
@@ -83,6 +87,12 @@ void VideoDriver_Null::MainLoop()
 		::InputLoop();
 		::UpdateWindows();
 		/* Execute queued main thread work, such as console screenshots (OpenGTD headless tests). */
+		this->DrainCommandQueue();
+	}
+
+	if (!this->end_script.empty()) {
+		IConsoleCmdExec(fmt::format("exec scripts/{}", this->end_script));
+		::UpdateWindows();
 		this->DrainCommandQueue();
 	}
 

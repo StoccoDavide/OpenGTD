@@ -76,7 +76,7 @@ bool BaseSet<T>::FillSetDetails(const IniFile &ini, const std::string &path, con
 {
 	const IniGroup *metadata = ini.GetGroup("metadata");
 	if (metadata == nullptr) {
-		this->LogError(full_filename, "Is the file readable for the user running OpenTTD?");
+		this->LogError(full_filename, "Is the file readable for the user running OpenGTD?");
 		return false;
 	}
 	const IniItem *item;

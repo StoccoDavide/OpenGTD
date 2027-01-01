@@ -29,9 +29,9 @@ static const std::string LICENSE_FILENAME = "COPYING.md";
 static const std::string FONTS_FILENAME = "fonts.md";
 static const std::string OPENGTD_MANUAL_FILENAME = "opengtd/MANUAL.md"; ///< OpenGTD player manual, in the docs directory.
 
-static const std::string WEBSITE_LINK = "https://www.openttd.org/";
+static const std::string WEBSITE_LINK = "https://github.com/StoccoDavide/OpenGTD"; ///< OpenGTD; the wiki and community links below are OpenTTD's.
 static const std::string WIKI_LINK = "https://wiki.openttd.org/";
-static const std::string BUGTRACKER_LINK = "https://bugs.openttd.org/";
+static const std::string BUGTRACKER_LINK = "https://github.com/StoccoDavide/OpenGTD/issues"; ///< OpenGTD bugs must not go to OpenTTD.
 static const std::string COMMUNITY_LINK = "https://community.openttd.org/";
 
 /** Only show the first 20 changelog versions in the textfile viewer. */

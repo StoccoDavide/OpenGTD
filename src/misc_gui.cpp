@@ -38,6 +38,7 @@
 #include "pathfinder/water_regions.h"
 
 #include "widgets/misc_widget.h"
+#include "opengtd_logo.h"
 
 #include "table/strings.h"
 
@@ -323,6 +324,7 @@ static constexpr std::initializer_list<NWidgetPart> _nested_about_widgets = {
 		NWidget(WWT_CAPTION, Colours::Grey), SetStringTip(STR_ABOUT_OPENTTD, STR_TOOLTIP_WINDOW_TITLE_DRAG_THIS),
 	EndContainer(),
 	NWidget(WWT_PANEL, Colours::Grey), SetPIP(4, 2, 4),
+		NWidget(WWT_EMPTY, Colours::Invalid, WID_A_LOGO), SetFill(1, 0),
 		NWidget(WWT_LABEL, Colours::Invalid), SetStringTip(STR_ABOUT_ORIGINAL_COPYRIGHT),
 		NWidget(WWT_LABEL, Colours::Invalid), SetStringTip(STR_ABOUT_VERSION),
 		NWidget(WWT_FRAME, Colours::Grey), SetPadding(0, 5, 1, 5),
@@ -342,6 +344,11 @@ static WindowDesc _about_desc(
 );
 
 static const std::initializer_list<const std::string_view> _credits = {
+	"OpenGTD - power grid tycoon",
+	"An unofficial fork of OpenTTD 16.0, not endorsed by the OpenTTD team.",
+	"The power grid game (src/grid/) and the OpenGTD artwork: the OpenGTD contributors.",
+	"Everything else is OpenTTD, by the people below.",
+	"",
 	"Original design by Chris Sawyer",
 	"Original graphics by Simon Foster",
 	"",
@@ -414,6 +421,7 @@ struct AboutWindow : public Window {
 	int text_position = 0; ///< The top of the scrolling text
 	int line_height = 0; ///< The height of a single line
 	static const int num_visible_lines = 19; ///< The number of lines visible simultaneously
+	static const int ABOUT_LOGO_HEIGHT = 80; ///< Maximum height of the OpenGTD logo (unscaled).
 
 	AboutWindow() : Window(_about_desc)
 	{
@@ -424,13 +432,17 @@ struct AboutWindow : public Window {
 
 	std::string GetWidgetString(WidgetID widget, StringID stringid) const override
 	{
-		if (widget == WID_A_WEBSITE) return "Website: https://www.openttd.org";
+		if (widget == WID_A_WEBSITE) return "Website: https://github.com/StoccoDavide/OpenGTD - based on https://www.openttd.org";
 		if (widget == WID_A_COPYRIGHT) return GetString(STR_ABOUT_COPYRIGHT_OPENTTD, _openttd_revision_year);
 		return this->Window::GetWidgetString(widget, stringid);
 	}
 
 	void UpdateWidgetSize(WidgetID widget, Dimension &size, [[maybe_unused]] const Dimension &padding, [[maybe_unused]] Dimension &fill, [[maybe_unused]] Dimension &resize) override
 	{
+		if (widget == WID_A_LOGO) {
+			size = maxdim(size, GetOpenGTDLogoSize(ScaleGUITrad(ABOUT_LOGO_HEIGHT)));
+			return;
+		}
 		if (widget != WID_A_SCROLLING_TEXT) return;
 
 		this->line_height = GetCharacterHeight(FontSize::Normal);
@@ -447,6 +459,11 @@ struct AboutWindow : public Window {
 
 	void DrawWidget(const Rect &r, WidgetID widget) const override
 	{
+		if (widget == WID_A_LOGO) {
+			Dimension logo = GetOpenGTDLogoSize(ScaleGUITrad(ABOUT_LOGO_HEIGHT));
+			DrawOpenGTDLogo(CentreBounds(r.left, r.right, logo.width), r.top, ScaleGUITrad(ABOUT_LOGO_HEIGHT));
+			return;
+		}
 		if (widget != WID_A_SCROLLING_TEXT) return;
 
 		int y = this->text_position;

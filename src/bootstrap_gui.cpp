@@ -262,7 +262,7 @@ public:
 	void OnConnect(bool success) override
 	{
 		if (!success) {
-			UserError("Failed to connect to content server. Please acquire a graphics set for OpenTTD. See section 1.4 of README.md.");
+			UserError("Failed to connect to content server. Please acquire a graphics set for OpenGTD (e.g. OpenGFX). See section 1.4 of README.md.");
 			/* _exit_game is used to break out of the outer video driver's MainLoop. */
 			_exit_game = true;
 			this->Close();
@@ -417,6 +417,6 @@ bool HandleBootstrap()
 
 	/* Failure to get enough working to get a graphics set. */
 failure:
-	UserError("Failed to find a graphics set. Please acquire a graphics set for OpenTTD. See section 1.4 of README.md.");
+	UserError("Failed to find a graphics set. Please acquire a graphics set for OpenGTD (e.g. OpenGFX). See section 1.4 of README.md.");
 	return false;
 }
