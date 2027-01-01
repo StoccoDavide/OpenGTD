@@ -58,3 +58,13 @@ Resume notes for another session. Newest entries at the bottom.
 - 5e843aa: shipped identity renamed to opengtd (binary/package/bundle). ctest 119/119.
 - Parallel worktree agents: (A) installers + release CI, (B) manual, in-game help, tutorials, (C) end-to-end tests for unverified gaps (vehicle fuel, solar/battery, wind/storms, NewGRF old save, multiplayer), (D) depth-sorted wires, sprite polish, grid statistics window.
 - After each merge: full ctest on main.
+
+### Checkpoint (round 2 paused by user request)
+main (this branch) is unchanged by round-2 agents: builds, ctest 119/119 at 5e843aa.
+Agent work is saved on branches (worktrees in .claude/worktrees/ still hold the files and their build dirs):
+- `wip/installers` — 06f6a7e, committed by the agent as a finished step: OpenGFX/scenarios/docs in packages, DMG ad-hoc signing, NSIS/deb/rpm identity, .github/workflows/opengtd-release.yml, tools/package.sh, INSTALL.md. Agent was doing a final check of the DMG. Next: merge, run ctest, run tools/package.sh, test the installed .app from outside the tree.
+- `wip/docs-tutorials` — WIP, unverified: docs/opengtd/MANUAL.md, help_gui "OpenGTD manual" button, new tutorial scenario work (grid_scenario.cpp, grid_sl.cpp/saveload.h new version), headless checks. Next: build, fix, run suite, finish tutorials 2 ("Stability and governors") and 3 ("Economy and public opinion"), README section.
+- `wip/e2e-tests` — WIP, unverified: grid_test_console.cpp, tests/headless/fuel and renew (vehicle fuel delivery, solar/battery), object_sl_grid.h + src/tests/grid_object_convert.cpp (NewGRF old-save conversion unit test). Next: build, finish tests, multiplayer dedicated-server+client desync test.
+- `wip/render-stats` — WIP, unverified: depth-sorted wires (viewport.cpp), grid statistics graph window (graph_gui), new saved history (grid_sl.cpp/saveload.h), gtd_centre console cmd. Next: build, fix, screenshots before/after, save/load round trip.
+Conflicts expected on merge: src/lang/english.txt (separate marked blocks), src/saveload/saveload.h (docs-tutorials and render-stats both add a SaveLoadVersion after GridScenarios=374: give them consecutive numbers), grid_sl.cpp, grid_console.cpp, grid_sim.cpp.
+Resume: for each branch `git merge wip/<name>` (installers first), build, `cd build && ctest -j8`, fix, commit; then update REPORT.md.
