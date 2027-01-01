@@ -2323,6 +2323,12 @@ struct GridStatisticsGraphWindow : BaseGraphWindow {
 				break;
 			}
 
+			case WID_GRAPH_GRAPH:
+				BaseGraphWindow::UpdateWidgetSize(widget, size, padding, fill, resize);
+				/* Two years of month labels make the graph wider than small screens; keep the legend and the resize box on the screen. */
+				size.width = std::min<uint>(size.width, std::max<int>(ScaleGUITrad(495), _screen.width - ScaleGUITrad(170)));
+				break;
+
 			default:
 				BaseGraphWindow::UpdateWidgetSize(widget, size, padding, fill, resize);
 				break;

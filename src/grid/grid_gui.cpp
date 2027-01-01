@@ -38,6 +38,7 @@
 #include "grid_planner.h"
 #include "grid_planner_cmd.h"
 #include "../core/backup_type.hpp"
+#include "../core/geometry_func.hpp"
 #include "grid_sim.h"
 #include "../newgrf_object.h"
 #include "../help_gui.h"
@@ -777,6 +778,32 @@ struct GridToolbarWindow : Window {
 			}
 		}
 		return list;
+	}
+
+	void UpdateWidgetSize(WidgetID widget, Dimension &size, const Dimension &padding, [[maybe_unused]] Dimension &fill, [[maybe_unused]] Dimension &resize) override
+	{
+		/* These buttons change their text; size them for the longest one so the toolbar never clips it. */
+		Dimension d{};
+		switch (widget) {
+			case WID_GRT_OVERLAY:
+				for (uint i = 0; i < to_underlying(GridOverlayMode::End); i++) {
+					d = maxdim(d, GetStringBoundingBox(static_cast<GridOverlayMode>(i) == GridOverlayMode::PhaseAngle ? STR_GRID_TOOLBAR_OVERLAY_PHASE : STR_GRID_TOOLBAR_OVERLAY_OFF + i));
+				}
+				break;
+
+			case WID_GRT_LINE_TYPE:
+				for (GridLineType t = GridLineType::Light; t < GridLineType::End; t = static_cast<GridLineType>(to_underlying(t) + 1)) {
+					d = maxdim(d, GetStringBoundingBox(GetGridLineTypeSpec(t).name));
+				}
+				d.width += NWidgetLeaf::dropdown_dimension.width;
+				break;
+
+			default:
+				return;
+		}
+		d.width += padding.width;
+		d.height += padding.height;
+		size = maxdim(size, d);
 	}
 
 	std::string GetWidgetString(WidgetID widget, StringID stringid) const override
