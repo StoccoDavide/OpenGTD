@@ -84,7 +84,8 @@ Results of the last run (all on macOS, Apple clang 21):
   day, pumped storage). Toolbar "Plant" picker, structure window details, `gtd_buildplant`.
   Headless tests: siting over the whole map, unlocks in 1950/1965/2020, dispatch and pumped hydro
   on a map without industries, save/load, determinism. Drawing checked on a headless screenshot
-  (`tests/headless/shots/plants`); the Plant picker dropdown itself was not clicked in a GUI session.
+  (`tests/headless/shots/plants`: plants, nuclear and pumped hydro structure windows, the Plant
+  picker with locked entries in 1965, opened by console); not clicked by hand in a GUI session.
 
 ## What does not work / not verified
 - **Windows never clicked by a human**: map rendering was checked on headless screenshots,

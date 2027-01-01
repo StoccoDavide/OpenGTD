@@ -97,10 +97,15 @@ L=$(run plants_1950 5 4242 tests/headless/plants_year -g -t 1950); check "plants
 L=$(run plants_1965 5 4242 tests/headless/plants_year -g -t 1965); check "plants: unlocks in 1965" "GTD_PLANTTEST_YEAR year=1965 coal=ok oil=ok ocgt=ok ccgt=locked hydro=ok nuclear=ok pumped=ok wind=locked solar=locked battery=locked$" "$L"
 L=$(run plants_2020 5 4242 tests/headless/plants_year -g -t 2020); check "plants: all available in 2020" "GTD_PLANTTEST_YEAR year=2020 coal=ok oil=ok ocgt=ok ccgt=ok hydro=ok nuclear=ok pumped=ok wind=ok solar=ok battery=ok$" "$L"
 export OPENGTD_EXTRA_CFG='[difficulty]\nindustry_density = 0'
-L=$(run plants 7000 4242 tests/headless/plants -g -t 2020); check "plants: cheap first, pumped hydro charges at night and generates at the peak" "GTD_PLANTTEST dispatch PASS" "$L"
-if grep -q "type=industry" "$L"; then echo "FAIL plants: map without power station industries"; FAIL=1; else check "plants: town supplied without power station industries" "GTD_TOWN [0-9]* supplier=0 .*served=[1-9][0-9]* reliability=1000 " "$L"; fi
+# A new company in 1950 builds a coal plant, substations and the line with its own money (maximum loan).
+L=$(run plants_starter 5000 4242 tests/headless/plants_starter -g -t 1950); check "plants: starter coal grid affordable with the maximum loan" "GTD_PLANTTEST starter PASS" "$L"
+LAST=$(grep "GTD_TOWN " "$L" | tail -1)
+case "$LAST" in *supplier=0\ *served=[1-9]*reliability=1000\ *) echo "PASS plants: starter grid supplies the town reliably";; *) echo "FAIL plants: starter grid supplies the town reliably: $LAST"; FAIL=1;; esac
+L=$(run plants 12000 4242 tests/headless/plants -g -t 2020); check "plants: cheap first, pumped hydro charges at night and generates at the peak" "GTD_PLANTTEST dispatch PASS" "$L"
+LAST=$(grep "GTD_TOWN " "$L" | tail -1)
+if grep -q "type=industry" "$L"; then echo "FAIL plants: map without power station industries"; FAIL=1; else case "$LAST" in *supplier=0\ *served=[1-9]*reliability=1000\ *) echo "PASS plants: town supplied without power station industries";; *) echo "FAIL plants: town supplied without power station industries: $LAST"; FAIL=1;; esac; fi
 grep GTD_HASH "$L" | sed 's/.*GTD_HASH/GTD_HASH/' > run/tests/plants1.hashes
-L2=$(run plants_again 7000 4242 tests/headless/plants -g -t 2020)
+L2=$(run plants_again 12000 4242 tests/headless/plants -g -t 2020)
 unset OPENGTD_EXTRA_CFG
 grep GTD_HASH "$L2" | sed 's/.*GTD_HASH/GTD_HASH/' > run/tests/plants2.hashes
 if [ "$(wc -l < run/tests/plants1.hashes)" -ge 3 ] && cmp -s run/tests/plants1.hashes run/tests/plants2.hashes; then echo "PASS plants: deterministic"; else echo "FAIL plants: deterministic"; FAIL=1; fi
@@ -108,6 +113,19 @@ HP=$(grep GTD_HASH "$L" | head -1 | sed 's/.*GTD_HASH //' | cut -d' ' -f1)
 printf 'gtd_hash\ngtd_plants\n' > "$S/plants_rt.scr"
 L=$(run plants_rt 1 1 "$S/plants_rt.scr" -g "$ROOT/run/tests/plants/save/plants.sav"); check "plants: save/load round trip" "GTD_HASH $HP" "$L"
 check "plants: technologies restored after load" "GTD_PLANTINFO .* type=pumped " "$L"
+# Resume from a mid-game save: ramps, hydro water and storage continue exactly.
+SAVE="$ROOT/$(ls run/tests/plants/save/gtd_*.sav 2>/dev/null | sort | sed -n 2p)"
+L=$(run plants_resume 12000 4242 tests/headless/resume -g "$SAVE")
+grep GTD_HASH "$L" | sed 's/.*GTD_HASH/GTD_HASH/' > run/tests/plants3.hashes
+MATCHED=0; DIFF=0
+while read -r line; do
+	d=$(echo "$line" | sed 's/.*date=//')
+	if grep -q "date=$d\$" run/tests/plants1.hashes; then
+		MATCHED=$((MATCHED + 1))
+		grep -qx "$line" run/tests/plants1.hashes || DIFF=1
+	fi
+done < run/tests/plants3.hashes
+if [ $DIFF -eq 0 ] && [ $MATCHED -ge 2 ]; then echo "PASS plants: resume from save matches ($MATCHED dates)"; else echo "FAIL plants: resume from save (matched=$MATCHED differs=$DIFF)"; FAIL=1; fi
 
 # Determinism and resume.
 if tools/test_determinism.sh 4242 12000 > run/tests/determinism.log 2>&1; then echo "PASS determinism and resume"; else echo "FAIL determinism and resume"; cat run/tests/determinism.log; FAIL=1; fi

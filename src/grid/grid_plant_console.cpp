@@ -25,6 +25,10 @@
 #include "../strings_func.h"
 #include "../timer/timer_game_calendar.h"
 #include "../viewport_func.h"
+#include "../misc_cmd.h"
+#include "../window_gui.h"
+#include "../widgets/grid_widget.h"
+#include "grid_gui.h"
 #include "grid.h"
 #include "grid_console.h"
 #include "grid_sim.h"
@@ -363,6 +367,77 @@ static std::string GridPlantDispatchTest()
 }
 
 /**
+ * Build a substation on the first possible tile around a centre (costs counted).
+ * @param centre Centre.
+ * @param from First ring.
+ * @param radius Last ring.
+ * @param spent Money spent, increased by the cost.
+ * @return The tile or INVALID_TILE.
+ */
+static TileIndex GridTestBuildSubstation(TileIndex centre, uint from, uint radius, Money &spent)
+{
+	for (uint r = from; r <= radius; r++) {
+		for (int dy = -static_cast<int>(r); dy <= static_cast<int>(r); dy++) {
+			for (int dx = -static_cast<int>(r); dx <= static_cast<int>(r); dx++) {
+				if (std::max(std::abs(dx), std::abs(dy)) != static_cast<int>(r)) continue;
+				TileIndex t = TileAddWrap(centre, dx, dy);
+				if (t == INVALID_TILE) continue;
+				CommandCost res = Command<Commands::BuildObject>::Do({DoCommandFlag::Execute, DoCommandFlag::Auto}, t, OBJECT_SUBSTATION, 0);
+				if (res.Failed()) continue;
+				spent += res.GetCost();
+				return t;
+			}
+		}
+	}
+	return INVALID_TILE;
+}
+
+/**
+ * A new company on a map without any power station industry starts its grid with its own money:
+ * maximum loan, a coal plant at the coal site closest to the largest town, substations and the
+ * line to the town. Everything must fit in the money available, and it is paid for.
+ * @return Empty string on success, else the failure reason.
+ */
+static std::string GridPlantStarterTest()
+{
+	Company *c = Company::Get(_local_company);
+	Command<Commands::IncreaseLoan>::Do(DoCommandFlag::Execute, LoanCommand::Max, 0);
+	Money budget = c->money;
+	const Town *town = nullptr;
+	for (const Town *t : Town::Iterate()) {
+		if (town == nullptr || t->cache.population > town->cache.population) town = t;
+	}
+	if (town == nullptr) return "no town";
+
+	TileIndex plant = GridTestFindSite(GridPlantType::Coal, town->xy, 40, {});
+	if (plant == INVALID_TILE) return "no coal site near the town";
+	CommandCost res = Command<Commands::BuildObject>::Do({DoCommandFlag::Execute, DoCommandFlag::Auto}, plant, OBJECT_COAL_PLANT, 0);
+	if (res.Failed()) return "coal plant refused";
+	Money spent = res.GetCost();
+	Money plant_cost = spent;
+	TileIndex sub = GridTestBuildSubstation(plant, 1, 3, spent);
+	if (sub == INVALID_TILE) return "no substation site at the plant";
+	if (DistanceMax(sub, town->xy) > GRID_TOWN_CONNECT_RADIUS) {
+		TileIndex town_sub = GridTestBuildSubstation(town->xy, 0, 8, spent);
+		if (town_sub == INVALID_TILE) return "no substation site in the town";
+		/* The line: pylons and spans built by the connection helper. */
+		size_t objects_before = Object::GetNumItems();
+		std::set<GridSpanID> spans_before;
+		for (const GridSpan *sp : GridSpan::Iterate()) spans_before.insert(sp->index);
+		std::string r = GridConsoleConnect(sub, town_sub);
+		if (!r.empty()) return "line: " + r;
+		spent += GridGetStructureBuildCost(OBJECT_PYLON) * static_cast<int64_t>(Object::GetNumItems() - objects_before);
+		for (const GridSpan *sp : GridSpan::Iterate()) {
+			if (!spans_before.contains(sp->index)) spent += GridGetLineBuildCost(sp->GetLength());
+		}
+	}
+	GridConsoleReport(fmt::format("GTD_PLANTTEST_STARTER year={} budget={} plant={} total={} town={}", TimerGameCalendar::year.base(), budget, plant_cost, spent, town->index.base()));
+	if (spent > budget) return "the starter grid costs more than the money with the maximum loan";
+	SubtractMoneyFromCompany(_local_company, CommandCost(ExpensesType::Construction, spent));
+	return {};
+}
+
+/**
  * Build one plant of every technology near the first pumped hydro site and centre the view on it
  * (for screenshots).
  * @return Empty string on success, else the failure reason.
@@ -386,13 +461,20 @@ static std::string GridPlantShowcase()
 static bool ConGridPlantTest(std::span<std::string_view> argv)
 {
 	if (argv.size() != 2) {
-		IConsolePrint(CC_HELP, "Test player-built power plants (headless tests). Usage: 'gtd_planttest <siting|year|dispatch|showcase>'.");
+		IConsolePrint(CC_HELP, "Test player-built power plants (headless tests). Usage: 'gtd_planttest <siting|year|dispatch|showcase|starter>'.");
 		return true;
 	}
 	if (!Company::IsValidID(_local_company)) return false;
 	Backup<CompanyID> cur_company(_current_company, _local_company);
-	Company::Get(_local_company)->money = INT64_MAX / 4;
 	std::string result;
+	if (argv[1] == "starter") {
+		/* Real money: no override. */
+		result = GridPlantStarterTest();
+		cur_company.Restore();
+		GridConsoleReport(fmt::format("GTD_PLANTTEST {} {}", argv[1], result.empty() ? "PASS" : "FAIL " + result));
+		return true;
+	}
+	Company::Get(_local_company)->money = INT64_MAX / 4;
 	if (argv[1] == "siting") {
 		result = GridPlantSitingTest();
 	} else if (argv[1] == "year") {
@@ -424,10 +506,34 @@ static bool ConGridPlants(std::span<std::string_view> argv)
 	return true;
 }
 
+/** @copydoc IConsoleCmdProc */
+static bool ConGridPlantWindows(std::span<std::string_view> argv)
+{
+	if (argv.size() < 2) {
+		IConsolePrint(CC_HELP, "Open plant windows (for screenshots). Usage: 'gtd_plantwindow picker' or 'gtd_plantwindow <coal|oil|ocgt|ccgt|hydro|nuclear|pumped|wind|solar|battery>' (structure window of the first such plant).");
+		return true;
+	}
+	if (argv[1] == "picker") {
+		Window *w = ShowGridToolbar();
+		if (w == nullptr) return false;
+		w->OnClick({}, WID_GRT_PLANT, 1);
+		return true;
+	}
+	GridPlantType type = GridPlantTypeFromName(argv[1]);
+	if (type == GridPlantType::End) return false;
+	for (const GridPlant *p : GridPlant::Iterate()) {
+		if (p->type != type) continue;
+		ShowGridStructureWindow(p->tile);
+		return true;
+	}
+	return false;
+}
+
 /** Register the console commands of the player-built plants. */
 void GridPlantRegisterConsoleCommands()
 {
 	IConsole::CmdRegister("gtd_buildplant", ConGridBuildPlant, ConHookGridNoNetwork);
 	IConsole::CmdRegister("gtd_planttest", ConGridPlantTest, ConHookGridNoNetwork);
 	IConsole::CmdRegister("gtd_plants", ConGridPlants);
+	IConsole::CmdRegister("gtd_plantwindow", ConGridPlantWindows);
 }

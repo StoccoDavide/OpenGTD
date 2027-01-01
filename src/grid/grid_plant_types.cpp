@@ -35,7 +35,8 @@ static constexpr int32_t GRID_YEAR_NEVER_ENDS = 5000000; ///< Last year of techn
  * larger), keeping their order. Money is in pounds of the game's base year (OpenTTD inflation
  * applies); the standard tariff is 1.5 pounds per MWh, so one pound is roughly 50-75 real US
  * dollars of today. Capex and O&M per MW are calibrated for play (a first coal plant must be
- * affordable with the starting loan); their order between technologies follows generic public
+ * affordable with the maximum starting loan of 300,000 together with two substations and a short
+ * line, checked by the headless test "plants_starter"); their order between technologies follows generic public
  * figures (IEA/NEA "Projected Costs of Generating Electricity", US EIA capital cost reports,
  * IPCC AR5 annex III for direct CO2 per MWh): nuclear > hydro > pumped hydro > coal > CCGT > oil
  * > OCGT per MW. Efficiencies are typical net values of the technology (coal steam 36 %, oil
@@ -45,8 +46,8 @@ static constexpr int32_t GRID_YEAR_NEVER_ENDS = 5000000; ///< Last year of techn
  * around 1960, modern wind turbines in the 1980s, combined cycle gas in the 1990s, utility solar
  * in the 2000s and grid batteries in the 2010s.
  *
- * Wind, solar and battery costs equal the values the game used before this table (their build
- * cost and maintenance are still computed in grid.cpp and grid_economy.cpp).
+ * Wind, solar and battery costs, maintenance and opposition equal the values the game used before
+ * this table; build cost, maintenance and lasting opposition of every plant object come from here.
  *
  * @note The economics work (historic 1950-based price table, grid_prices.h) will be unified with
  *       this table at merge: prices there, technology data here.
@@ -57,13 +58,13 @@ static const GridPlantTypeInfo _grid_plant_types[] = {
 	{ GridPlantType::Wind,       GridPlantKind::Wind,    OBJECT_WIND_TURBINE,  STR_GRID_PLANT_NAME_WIND,     "wind",      6,  0,   0, GridFuel::None,      0,   0, 20000,  1200, 0, 1980, GRID_YEAR_NEVER_ENDS, 0, 0, 0, 0,   0,  60, false },
 	{ GridPlantType::Solar,      GridPlantKind::Solar,   OBJECT_SOLAR_FARM,    STR_GRID_PLANT_NAME_SOLAR,    "solar",     5,  0,   0, GridFuel::None,      0,   0, 20000,   960, 0, 2000, GRID_YEAR_NEVER_ENDS, 0, 0, 0, 0,   0,   0, false },
 	{ GridPlantType::Battery,    GridPlantKind::Battery, OBJECT_BATTERY,       STR_GRID_PLANT_NAME_BATTERY,  "battery",  20,  0,   0, GridFuel::None,    900,   0,  8000,   480, 4, 2010, GRID_YEAR_NEVER_ENDS, 0, 0, 0, 0,   0,  10, false },
-	{ GridPlantType::Coal,       GridPlantKind::Thermal, OBJECT_COAL_PLANT,    STR_GRID_PLANT_NAME_COAL,     "coal",     30, 40,  50, GridFuel::Coal,    360, 950,  8000,  1200, 0, GRID_YEAR_ALWAYS, GRID_YEAR_NEVER_ENDS, 4, 0, 0, 0,   0,  40, false },
-	{ GridPlantType::Oil,        GridPlantKind::Thermal, OBJECT_OIL_PLANT,     STR_GRID_PLANT_NAME_OIL,      "oil",      20, 30,  80, GridFuel::Oil,     330, 800,  6000,   900, 0, GRID_YEAR_ALWAYS, GRID_YEAR_NEVER_ENDS, 4, 0, 0, 0,   0,  40, false },
-	{ GridPlantType::GasOCGT,    GridPlantKind::Thermal, OBJECT_GAS_OCGT,      STR_GRID_PLANT_NAME_GAS_OCGT, "ocgt",     25,  0, 100, GridFuel::Gas,     300, 650,  5000,   600, 0, 1955, GRID_YEAR_NEVER_ENDS, 0, 0, 0, 0,   0,  30, false },
-	{ GridPlantType::GasCCGT,    GridPlantKind::Thermal, OBJECT_GAS_CCGT,      STR_GRID_PLANT_NAME_GAS_CCGT, "ccgt",     80, 40,  70, GridFuel::Gas,     520, 380,  7000,   900, 0, 1990, GRID_YEAR_NEVER_ENDS, 4, 0, 0, 0,   0,  30, false },
-	{ GridPlantType::Hydro,      GridPlantKind::Thermal, OBJECT_HYDRO_PLANT,   STR_GRID_PLANT_NAME_HYDRO,    "hydro",    20, 20, 100, GridFuel::None,      0,   0, 12000,   800, 12, GRID_YEAR_ALWAYS, GRID_YEAR_NEVER_ENDS, 0, 2, 2, 3,   0,  20, false },
-	{ GridPlantType::Nuclear,    GridPlantKind::Thermal, OBJECT_NUCLEAR_PLANT, STR_GRID_PLANT_NAME_NUCLEAR,  "nuclear", 150, 70,  10, GridFuel::Uranium, 330,   0, 20000,  2400, 0, 1960, GRID_YEAR_NEVER_ENDS, 3, 0, 0, 0, 700, 300, true },
-	{ GridPlantType::PumpedHydro, GridPlantKind::Battery, OBJECT_PUMPED_HYDRO, STR_GRID_PLANT_NAME_PUMPED_HYDRO, "pumped", 40,  0,   0, GridFuel::None,    750,   0, 10000,   600, 8, 1930, GRID_YEAR_NEVER_ENDS, 3, 0, 3, 4,   0,  20, false },
+	{ GridPlantType::Coal,       GridPlantKind::Thermal, OBJECT_COAL_PLANT,    STR_GRID_PLANT_NAME_COAL,     "coal",     30, 40,  50, GridFuel::Coal,    360, 950,  3500,  1200, 0, GRID_YEAR_ALWAYS, GRID_YEAR_NEVER_ENDS, 4, 0, 0, 0,   0,  40, false },
+	{ GridPlantType::Oil,        GridPlantKind::Thermal, OBJECT_OIL_PLANT,     STR_GRID_PLANT_NAME_OIL,      "oil",      20, 30,  80, GridFuel::Oil,     330, 800,  3000,   900, 0, GRID_YEAR_ALWAYS, GRID_YEAR_NEVER_ENDS, 4, 0, 0, 0,   0,  40, false },
+	{ GridPlantType::GasOCGT,    GridPlantKind::Thermal, OBJECT_GAS_OCGT,      STR_GRID_PLANT_NAME_GAS_OCGT, "ocgt",     25,  0, 100, GridFuel::Gas,     300, 650,  2500,   600, 0, 1955, GRID_YEAR_NEVER_ENDS, 0, 0, 0, 0,   0,  30, false },
+	{ GridPlantType::GasCCGT,    GridPlantKind::Thermal, OBJECT_GAS_CCGT,      STR_GRID_PLANT_NAME_GAS_CCGT, "ccgt",     80, 40,  70, GridFuel::Gas,     520, 380,  3200,   900, 0, 1990, GRID_YEAR_NEVER_ENDS, 4, 0, 0, 0,   0,  30, false },
+	{ GridPlantType::Hydro,      GridPlantKind::Thermal, OBJECT_HYDRO_PLANT,   STR_GRID_PLANT_NAME_HYDRO,    "hydro",    20, 20, 100, GridFuel::None,      0,   0,  6000,   800, 12, GRID_YEAR_ALWAYS, GRID_YEAR_NEVER_ENDS, 0, 2, 2, 3,   0,  20, false },
+	{ GridPlantType::Nuclear,    GridPlantKind::Thermal, OBJECT_NUCLEAR_PLANT, STR_GRID_PLANT_NAME_NUCLEAR,  "nuclear", 150, 70,  10, GridFuel::Uranium, 330,   0, 12000,  2400, 0, 1960, GRID_YEAR_NEVER_ENDS, 3, 0, 0, 0, 700,   0, true },
+	{ GridPlantType::PumpedHydro, GridPlantKind::Battery, OBJECT_PUMPED_HYDRO, STR_GRID_PLANT_NAME_PUMPED_HYDRO, "pumped", 40,  0,   0, GridFuel::None,    750,   0,  5000,   600, 8, 1930, GRID_YEAR_NEVER_ENDS, 3, 0, 3, 4,   0,  20, false },
 };
 static_assert(lengthof(_grid_plant_types) == to_underlying(GridPlantType::End));
 

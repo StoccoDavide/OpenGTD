@@ -61,11 +61,8 @@ Money GridGetStructureBuildCost(ObjectType type)
 	switch (type) {
 		case OBJECT_PYLON:        return GetPrice(Price::BuildObject, 100, nullptr);
 		case OBJECT_SUBSTATION:   return GetPrice(Price::BuildObject, 2000, nullptr);
-		case OBJECT_WIND_TURBINE: return GetPrice(Price::BuildObject, 3000, nullptr);
-		case OBJECT_SOLAR_FARM:   return GetPrice(Price::BuildObject, 2500, nullptr);
-		case OBJECT_BATTERY:      return GetPrice(Price::BuildObject, 4000, nullptr);
 		default: {
-			/* Player-built power plants: from the plant table. */
+			/* Power plants (wind, solar, battery and the player-built power stations): from the plant table. */
 			GridPlantType plant = GridPlantTypeForObject(type);
 			if (plant == GridPlantType::End) NOT_REACHED();
 			return GridPlantBuildCost(plant);

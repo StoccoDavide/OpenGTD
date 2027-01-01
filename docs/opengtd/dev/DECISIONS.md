@@ -169,12 +169,16 @@ industry is playable with player-built plants (headless test `plants`).
 ## 42. One table for all plant technologies; gameplay scale
 `src/grid/grid_plant_types.cpp` holds capacity, minimum stable output, ramp, fuel, efficiency,
 direct CO2 per MWh, capex and O&M per MW, storage hours, availability years, siting rules and
-opposition of every technology. Units are scaled to the game (10 kW per inhabitant, 200 MW line
+opposition of every technology, including wind, solar and batteries (their build cost,
+maintenance and opposition are read from it; values unchanged). Units are scaled to the game (10 kW per inhabitant, 200 MW line
 rating): coal 30 MW, oil 20, gas turbine 25, combined cycle 80, hydro 20, nuclear 150, pumped hydro
 40 MW. Costs are in pounds of the base year with inflation (same unit as the existing structures);
 their order follows generic public figures (IEA/NEA projected costs, EIA capital costs, IPCC AR5
-emission factors), their level is calibrated so a first coal plant is affordable with the starting
-loan. The economics work (1950-based historic price table) is to be unified with this table at
+emission factors), their level is calibrated so a first coal grid is affordable: per MW nuclear
+12000, hydro 6000, pumped hydro 5000, coal 3500, combined cycle 3200, oil 3000, gas turbine 2500 pounds.
+Headless test `plants_starter`: a new company in 1950 on a map without industries takes the maximum
+loan (300,000) and pays a coal plant, two substations and the line to the largest town (about
+211,000), and the town is then supplied reliably. The economics work (1950-based historic price table) is to be unified with this table at
 merge: prices there, technology data here. Fuel of player-built plants is bought on the market each
 hour at a price per MWh of heat (coal matches the existing 150 pounds per tonne at 36 %); cheaper
 fuel near mines and wells is left to the fuel market work.
@@ -193,9 +197,10 @@ tiles for cooling, nuclear within 3; the open cycle gas turbine needs none (air 
 a river within 2 tiles and a height difference of 2 levels within 3 tiles; pumped hydro needs
 water within 3 tiles and 3 levels within 4 tiles. Nuclear adds 70 % opposition inside a town's
 concern radius (always refused) and 35 % up to twice that distance (refused when the town's
-opposition reaches 60 %, else a permit surcharge); every plant adds lasting opposition to the
-"structures" cause of nearby towns (nuclear 30 %), and fuel burning plants pollute as the map power
-stations do (nuclear and hydro do not).
+opposition reaches 60 %, else a permit surcharge). Plants inside a town's concern radius add lasting
+opposition to its "structures" cause (coal and oil 4 %, gas 3 %, hydro and pumped hydro 2 %, wind 6 %,
+batteries 1 %; nuclear can never be there), and fuel burning plants pollute as the map power stations
+do (nuclear and hydro do not).
 
 ## 45. Merit order dispatch with ramps, must-run, hydro water and pumped storage
 Per island and hour: must-run output first (nuclear at least 70 % and at most 10 %/h down; hydro
@@ -203,7 +208,10 @@ minimum flow 20 %), then wind and solar, then in the evening peak (17-21 h) hydr
 fuel burning plants by fuel cost per MWh (fuel price / efficiency; plants of equal cost share in
 proportion to availability, which reproduces the previous dispatch exactly for map power stations),
 then outside the peak hydro and storage. Plants ramp up by their ramp rate per hour from the previous
-hour's output (map power stations are unlimited, as before). Hydro has 12 full-power hours of water
+hour's output and down by at most the same rate (map power stations are unlimited, as before). In
+the peak, ramp-limited cheapest plants stay on before storage, so pumped hydro shaves the peak above
+them instead of shutting a coal plant down for a few hours. Only the cheapest plants charge storage at
+night. Hydro has 12 full-power hours of water
 per day (refilled at midnight, saved in the plant's `soc`). Surplus must-run and renewable output
-and, at night (0-5 h), spare fuel-burning capacity (cheapest first) charge batteries and pumped hydro
+and, at night (0-5 h), spare capacity of the cheapest fuel-burning plants charge batteries and pumped hydro
 (round trip 90 % and 75 %); what cannot be used is curtailed.

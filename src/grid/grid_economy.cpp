@@ -122,10 +122,7 @@ static Fix GridMonthlyMaintenance(ObjectType type)
 	switch (type) {
 		case OBJECT_PYLON: return GridMoneyUnit() * 40;
 		case OBJECT_SUBSTATION: return GridMoneyUnit() * 800;
-		case OBJECT_WIND_TURBINE: return GridMoneyUnit() * 600;
-		case OBJECT_SOLAR_FARM: return GridMoneyUnit() * 400;
-		case OBJECT_BATTERY: return GridMoneyUnit() * 800;
-		default: return GridPlantMonthlyMaintenance(type); // player-built power plants, 0 for others
+		default: return GridPlantMonthlyMaintenance(type); // power plants from the plant table, 0 for others
 	}
 }
 
