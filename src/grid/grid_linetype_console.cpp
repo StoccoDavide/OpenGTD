@@ -352,7 +352,7 @@ static bool ConGridLineTest(std::span<std::string_view> argv)
 	std::string result = "no local company";
 	if (Company::IsValidID(_local_company) && Town::GetNumItems() > 0) {
 		Backup<CompanyID> cur_company(_current_company, _local_company);
-		Company::Get(_local_company)->money = INT64_MAX / 4;
+		GridGiveTestMoney(_local_company);
 		result = GridLineTestBuild();
 		if (result.empty()) result = GridLineTestStorm();
 		if (result.empty()) result = GridLineTestHeavy();
@@ -444,12 +444,14 @@ static std::string GridInterconnectorTestInner()
 	GridGetBusHour(s_town, load, served_with, gen);
 	const GridInterconnector &ic = _grid_interconnectors.at(edge);
 	Fix import_cost = cs.pending[to_underlying(GridLedger::Fuel)] - fuel_before;
-	GridConsoleReport(fmt::format("GTD_ICIMPORT load={} served_without={} served_with={} flow={} price={} cost={}", FixToInt(load), FixToInt(served_without), FixToInt(served_with),
-		FixToInt(ic.flow), FixToInt(ic.price * 100), FixToInt(import_cost)));
+	GridConsoleReport(fmt::format("GTD_ICIMPORT load={} served_without={} served_with={} flow={} price={} bill_price={} cost={}", FixToInt(load), FixToInt(served_without), FixToInt(served_with),
+		FixToInt(ic.flow), FixToInt(ic.price * 100), FixToInt(ic.bill_price * 100), FixToInt(import_cost)));
 	if (ic.flow <= 0) return "no import when short";
 	if (served_with <= served_without) return "import did not serve the town";
 	if (import_cost <= 0) return "import not booked";
-	if (FixAbs(import_cost - FixMul(ic.flow, ic.price)) > FIX_ONE) return "import booked at the wrong price";
+	/* Imports are billed at the market price times the scarcity factor of the imported share (decision 76). */
+	if (ic.bill_price < ic.price) return "import billed below the market price";
+	if (FixAbs(import_cost - FixMul(ic.flow, ic.bill_price)) > FIX_ONE) return "import booked at the wrong price";
 
 	/* 2. Power station with spare capacity and (almost) no load: it exports at a market price above the fuel cost. */
 	for (GridSpan *s : town_link) {
@@ -537,7 +539,7 @@ static bool ConGridInterconnectorTest(std::span<std::string_view> argv)
 	std::string result = "no local company";
 	if (Company::IsValidID(_local_company) && Town::GetNumItems() > 0) {
 		Backup<CompanyID> cur_company(_current_company, _local_company);
-		Company::Get(_local_company)->money = INT64_MAX / 4;
+		GridGiveTestMoney(_local_company);
 		result = GridInterconnectorTestInner();
 		cur_company.Restore();
 	}

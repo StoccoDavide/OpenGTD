@@ -16,6 +16,8 @@
 #include "../grid/grid_carbon.h"
 #include "../grid/grid_plant_types.h"
 #include "../grid/grid_prices.h"
+#include "../grid/grid_sim.h"
+#include "../grid/grid_interconnector.h"
 
 #include "../safeguards.h"
 
@@ -135,7 +137,10 @@ TEST_CASE("GridRegulator - fines, bonuses and standards", "[grid]")
 	const Fix revenue = FixFromInt(10000);
 	/* Twice the allowed blackout minutes or worse: 10% of the revenue. */
 	CHECK(GridRegulatorAmount(revenue, 240, 120, 1, 2) == FixFromInt(1000));
-	CHECK(GridRegulatorAmount(revenue, 1000, 120, 1, 2) == FixFromInt(1000));
+	/* Decision 74: the blackout fine keeps growing with the minutes, 10% per multiple of the standard,
+	 * up to 40% at five times the standard (it was capped at 10% at twice the standard). */
+	CHECK(GridRegulatorAmount(revenue, 360, 120, 1, 2) == FixFromInt(2000));
+	CHECK(GridRegulatorAmount(revenue, 1000, 120, 1, 2) == FixFromInt(4000));
 	/* Half over the standard: 5%. */
 	CHECK(GridRegulatorAmount(revenue, 180, 120, 1, 2) == FixFromInt(500));
 	/* No blackouts and no frequency events: 4% + 1% bonus. */
@@ -144,6 +149,17 @@ TEST_CASE("GridRegulator - fines, bonuses and standards", "[grid]")
 	CHECK(GridRegulatorAmount(revenue, 120, 120, 4, 2) == FixFromInt(600));
 	/* No revenue, nothing to pay. */
 	CHECK(GridRegulatorAmount(0, 1000, 120, 10, 0) == 0);
+	/* Decision 74: every frequency event is fined (no longer at most 5), up to 100% of the revenue in total. */
+	CHECK(GridRegulatorAmount(revenue, 120, 120, 22, 2) > GridRegulatorAmount(revenue, 120, 120, 7, 2));
+	CHECK(GridRegulatorAmount(revenue, 120, 120, 134, 2) == revenue);
+	CHECK(GridRegulatorAmount(revenue, 1000, 120, 134, 0) == revenue);
+
+	/* Price cap: the excess over the cap is clawed back with a 20% surcharge; nothing at or below it. */
+	CHECK(GridRegulatorPriceCapAmount(revenue, 150, 200) == 0);
+	CHECK(GridRegulatorPriceCapAmount(revenue, 200, 200) == 0);
+	CHECK(GridRegulatorPriceCapAmount(revenue, 300, 200) == FixFromInt(12000));
+	CHECK(GridRegulatorPriceCap(1950) > GridRegulatorPriceCap(2020));
+	CHECK(GridRegulatorPriceCap(2020) > 100);
 
 	/* Standards tighten over the years. */
 	CHECK(GridRegulatorSaidiTarget(1950, 0) > GridRegulatorSaidiTarget(1980, 0));
@@ -167,4 +183,34 @@ TEST_CASE("GridFuel - market cost per MWh is positive and plausible for every fu
 	/* Nuclear fuel: 1.4 pounds per MWh of heat at index 100 (2015-2020: 80), efficiency 33 %. */
 	CHECK(FixToInt(GridFuelCostPerMWh(GridFuel::Uranium, 2020, 330)) == 3);
 	CHECK(GridFuelCostPerMWh(GridFuel::Uranium, 1950, 330) > GridFuelCostPerMWh(GridFuel::Uranium, 2020, 330));
+}
+
+TEST_CASE("GridTariff - price elasticity of demand", "[grid]")
+{
+	CHECK(GridTariffDemandPermille(100) == 1000);
+	CHECK(GridTariffDemandPermille(50) > 1000);
+	CHECK(GridTariffDemandPermille(20) == GridTariffDemandPermille(50));
+	/* Demand falls with the price, and steeply far above the standard price. */
+	for (uint t = 50; t < 300; t++) CHECK(GridTariffDemandPermille(t + 1) <= GridTariffDemandPermille(t));
+	CHECK(GridTariffDemandPermille(300) == 400);
+	/* Revenue (tariff times demand) peaks near twice the standard price and falls beyond it. */
+	auto revenue = [](uint t) { return t * GridTariffDemandPermille(t); };
+	CHECK(revenue(200) > revenue(150));
+	CHECK(revenue(200) > revenue(250));
+	CHECK(revenue(300) < revenue(150));
+	CHECK(revenue(300) * 10 < revenue(100) * 13);
+}
+
+TEST_CASE("GridInterconnector - import scarcity price", "[grid]")
+{
+	const Fix load = FixFromInt(100);
+	CHECK(GridImportScarcityPermille(0, load) == 1000);
+	CHECK(GridImportScarcityPermille(FixFromInt(20), load) == 1000);
+	CHECK(GridImportScarcityPermille(FixFromInt(50), load) > 1000);
+	CHECK(GridImportScarcityPermille(FixFromInt(100), load) == 3000);
+	CHECK(GridImportScarcityPermille(FixFromInt(150), load) == 3000);
+	for (int mw = 0; mw < 100; mw++) CHECK(GridImportScarcityPermille(FixFromInt(mw + 1), load) >= GridImportScarcityPermille(FixFromInt(mw), load));
+	/* Exports earn the market price. */
+	CHECK(GridImportPrice(FixFromInt(50), -FixFromInt(10), load) == FixFromInt(50));
+	CHECK(GridImportPrice(FixFromInt(50), load, load) == FixFromInt(150));
 }

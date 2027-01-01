@@ -355,11 +355,13 @@ static void GridRebuildTopology()
 /**
  * Peak demand of a town.
  * @param town Town.
- * @return Peak demand in MW (10 kW per inhabitant).
+ * @return Peak demand in MW (10 kW per inhabitant at the standard price; the supplier's tariff scales it).
  */
 Fix GridTownPeakDemand(const Town *town)
 {
-	return FixFromRatio(static_cast<int64_t>(town->cache.population) * _grid_test_demand_scale, 100);
+	auto it = _grid_towns.find(town->index);
+	uint price = it == _grid_towns.end() ? 1000 : GridCustomerDemandPermille(it->second.supplier);
+	return FixFromRatio(static_cast<int64_t>(town->cache.population) * _grid_test_demand_scale * price, 100 * 1000);
 }
 
 /** Test-only demand multiplier set by the 'gtd_demand_scale' console command (not saved, not for multiplayer). */
@@ -413,7 +415,7 @@ static void GridDispatchHourIsland(const std::vector<uint32_t> &buses, uint hour
 		Fix cap = link > 0 ? GridInterconnectorCapacityAt(t.bus_tiles[b], t.bus_owner[b]) : 0;
 		if (cap > 0) {
 			Fix flow = FixMul(trade, FixDiv(cap, link));
-			GridInterconnectorSetFlow(t.bus_tiles[b], flow, price);
+			GridInterconnectorSetFlow(t.bus_tiles[b], flow, price, GridImportPrice(price, trade, load));
 			bh.gen += flow;
 		}
 	}

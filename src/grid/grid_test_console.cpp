@@ -61,7 +61,7 @@ static uint GridDistanceToArea(const TileArea &a, TileIndex tile)
  */
 static std::string GridRenewTestInner(uint solar)
 {
-	Company::Get(_local_company)->money = INT64_MAX / 4;
+	GridGiveTestMoney(_local_company);
 	auto far_from_loads = [](TileIndex t, const Industry *allowed) {
 		for (const Town *town : Town::Iterate()) {
 			if (DistanceMax(t, town->xy) <= GRID_TOWN_CONNECT_RADIUS + 2) return false;
@@ -242,7 +242,8 @@ static TileIndex GridFindObjectSite(TileIndex centre, ObjectType type, uint radi
 				if (std::max(std::abs(dx), std::abs(dy)) != static_cast<int>(r)) continue;
 				TileIndex t = TileAddWrap(centre, dx, dy);
 				if (t == INVALID_TILE) continue;
-				if (Command<Commands::BuildObject>::Do({DoCommandFlag::Auto}, t, type, 0).Succeeded()) return t;
+				/* Query the cost only: the site search must not depend on the money (the loan is posted afterwards). */
+				if (Command<Commands::BuildObject>::Do({DoCommandFlag::Auto, DoCommandFlag::QueryCost}, t, type, 0).Succeeded()) return t;
 			}
 		}
 	}
@@ -270,12 +271,18 @@ static std::string GridNetBuild(std::string_view stage)
 	if (station == nullptr) return "no power station";
 	TileIndex station_centre = TileAddXY(station->location.tile, station->location.w / 2, station->location.h / 2);
 
+	if (stage == "loan") {
+		/* Take the maximum loan first, in its own stage: a network client tests the cost of a command
+		 * against its money before sending it, and the substation at the power station buys the station. */
+		Command<Commands::IncreaseLoan>::Post(LoanCommand::Max, static_cast<Money>(0));
+		GridConsoleReport("GTD_NETBUILD loan posted");
+		return {};
+	}
+
 	if (stage == "objects") {
 		TileIndex s1 = GridFindObjectSite(station_centre, OBJECT_SUBSTATION, 6);
 		TileIndex s2 = GridFindObjectSite(town->xy, OBJECT_SUBSTATION, 8);
 		if (s1 == INVALID_TILE || s2 == INVALID_TILE) return fmt::format("no substation site (company {})", _current_company.base());
-		/* Take the maximum loan first: grid structures are expensive. */
-		Command<Commands::IncreaseLoan>::Post(LoanCommand::Max, static_cast<Money>(0));
 		Command<Commands::BuildObject>::Post(s1, OBJECT_SUBSTATION, 0);
 		Command<Commands::BuildObject>::Post(s2, OBJECT_SUBSTATION, 0);
 		/* Plants and a pylon next to the town substation; sites are searched away from it so they do not take its tile. */
@@ -323,7 +330,7 @@ static std::string GridNetBuild(std::string_view stage)
 static bool ConGridNetBuild(std::span<std::string_view> argv)
 {
 	if (argv.size() != 2) {
-		IConsolePrint(CC_HELP, "Build a grid for the local company by posting commands (network safe). Usage: 'gtd_netbuild objects|lines'.");
+		IConsolePrint(CC_HELP, "Build a grid for the local company by posting commands (network safe). Usage: 'gtd_netbuild loan|objects|lines'.");
 		return true;
 	}
 	std::string result = "no local company";

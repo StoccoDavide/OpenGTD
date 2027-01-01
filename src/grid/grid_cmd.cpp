@@ -116,6 +116,8 @@ CommandCost CmdBuildPowerLine(DoCommandFlags flags, TileIndex tile_a, TileIndex 
 	if (!Company::IsValidID(_current_company)) return CMD_ERROR;
 	if (!IsValidGridLineType(type)) return CMD_ERROR;
 	if (tile_a == tile_b) return CommandCost(STR_ERROR_GRID_LINE_SAME_END);
+	CommandCost licence = GridCheckLicence(_current_company);
+	if (licence.Failed()) return licence;
 
 	CommandCost ret = CheckLineEndpoint(tile_a);
 	if (ret.Failed()) return ret;
@@ -158,6 +160,8 @@ CommandCost CmdUpgradePowerLine(DoCommandFlags flags, TileIndex tile_a, TileInde
 {
 	if (!Company::IsValidID(_current_company)) return CMD_ERROR;
 	if (!IsValidGridLineType(type)) return CMD_ERROR;
+	CommandCost licence = GridCheckLicence(_current_company);
+	if (licence.Failed()) return licence;
 	GridSpan *s = FindGridSpan(tile_a, tile_b);
 	if (s == nullptr) return CommandCost(STR_ERROR_GRID_NO_LINE_HERE);
 	CommandCost ret = CheckOwnership(s->owner);
@@ -216,7 +220,9 @@ CommandCost CmdRemovePowerLine(DoCommandFlags flags, TileIndex tile_a, TileIndex
 }
 
 /**
- * Set the electricity tariff of the current company.
+ * Set the electricity tariff of the current company. Sales and demand follow the new tariff at once;
+ * public opposition, town growth and the regulator's price cap judge the monthly average tariff,
+ * so a change around the month boundary hides nothing.
  * @param flags Operation to perform.
  * @param percent Tariff in percent of the standard price (50 to 300).
  * @return The cost of this operation or an error.
@@ -225,6 +231,8 @@ CommandCost CmdSetGridTariff(DoCommandFlags flags, uint16_t percent)
 {
 	if (!Company::IsValidID(_current_company)) return CMD_ERROR;
 	if (percent < 50 || percent > 300) return CMD_ERROR;
+	CommandCost licence = GridCheckLicence(_current_company);
+	if (licence.Failed()) return licence;
 	if (flags.Test(DoCommandFlag::Execute)) {
 		GridGetCompanyState(_current_company).tariff = percent;
 		InvalidateWindowClassesData(WindowClass::GridOverview);

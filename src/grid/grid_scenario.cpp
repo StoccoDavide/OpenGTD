@@ -623,11 +623,25 @@ void GridScenarioTopology()
  */
 std::string GridCreateScenario(std::string_view name)
 {
-	if (name == "tutorial") return GridSetupTutorial();
-	if (name == "stability") return GridSetupUnstableRegion(GridScenario::TutorialStability);
-	if (name == "economy") return GridSetupEconomy();
-	if (name == "weak") return GridSetupUnstableRegion(GridScenario::WeakRegion);
-	return "unknown scenario";
+	std::string result;
+	if (name == "tutorial") {
+		result = GridSetupTutorial();
+	} else if (name == "stability") {
+		result = GridSetupUnstableRegion(GridScenario::TutorialStability);
+	} else if (name == "economy") {
+		result = GridSetupEconomy();
+	} else if (name == "weak") {
+		result = GridSetupUnstableRegion(GridScenario::WeakRegion);
+	} else {
+		return "unknown scenario";
+	}
+	/* The player starts with the maximum loan as cash, whatever the test helpers that built the region gave (decision 75). */
+	Company *c = Company::GetIfValid(_local_company);
+	if (result.empty() && c != nullptr) {
+		c->current_loan = c->GetMaxLoan();
+		c->money = c->current_loan;
+	}
+	return result;
 }
 
 /**
@@ -644,7 +658,7 @@ std::string GridTutorialAutoplay()
 	if (town == nullptr || ind == nullptr || !Company::IsValidID(_local_company)) return "no tutorial";
 
 	Backup<CompanyID> cur_company(_current_company, _local_company);
-	Company::Get(_local_company)->money = INT64_MAX / 4;
+	GridGiveTestMoney(_local_company);
 	std::string result;
 	TileIndex station_centre = TileAddXY(ind->location.tile, ind->location.w / 2, ind->location.h / 2);
 	switch (g.scenario) {

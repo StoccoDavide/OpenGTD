@@ -616,8 +616,10 @@ static void CompanyCheckBankrupt(Company *c)
 				/* If we are in singleplayer mode, leave the company playing. Eg. there
 				 * is no THE-END, otherwise mark the client as spectator to make sure
 				 * they are no longer in control of this company. However... when you
-				 * join another company (cheat) the "unowned" company can bankrupt. */
+				 * join another company (cheat) the "unowned" company can bankrupt.
+				 * OpenGTD: the regulator revokes the supply licence, which ends the game. */
 				c->bankrupt_asked.Set();
+				GridRevokeLicence(c->index, GridLicence::RevokedInsolvent);
 				break;
 			}
 

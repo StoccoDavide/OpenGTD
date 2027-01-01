@@ -41,4 +41,7 @@ void GridBuildOverviewLines(CompanyID company, std::vector<std::string> &lines);
 
 uint64_t GridStateHash();
 
+CommandCost GridCheckLicence(CompanyID company);
+void GridRevokeLicence(CompanyID company, GridLicence reason);
+
 #endif /* GRID_H */

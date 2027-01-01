@@ -78,6 +78,17 @@ void GridConsoleReport(const std::string &text)
 }
 
 /**
+ * Give a company the money of the test console commands: enough to build anything the tests
+ * need, far below the range where money overflows in the windows (decision 75).
+ * @param company Company.
+ */
+void GridGiveTestMoney(CompanyID company)
+{
+	Company *c = Company::GetIfValid(company);
+	if (c != nullptr) c->money = std::max<Money>(c->money, GRID_TEST_MONEY);
+}
+
+/**
  * Build a structure on the first suitable tile around a centre.
  * @param centre Centre tile.
  * @param type Object type.
@@ -137,7 +148,7 @@ static bool ConGridHash(std::span<std::string_view> argv)
  */
 static std::string GridSelfTestInner()
 {
-	Company::Get(_local_company)->money = INT64_MAX / 4;
+	GridGiveTestMoney(_local_company);
 
 	/* Find the largest town as a starting point. */
 	const Town *town = nullptr;
@@ -257,7 +268,7 @@ std::string GridConsoleConnect(TileIndex from, TileIndex to, GridLineType type)
  */
 static std::string GridBuildTestInner(bool free_money = true)
 {
-	if (free_money) Company::Get(_local_company)->money = INT64_MAX / 4;
+	if (free_money) GridGiveTestMoney(_local_company);
 	const Town *town = nullptr;
 	const Industry *station = nullptr;
 	if (free_money) {
@@ -484,7 +495,7 @@ static bool ConGridDemandScale(std::span<std::string_view> argv)
  */
 static uint GridStressBuild()
 {
-	Company::Get(_local_company)->money = INT64_MAX / 4;
+	GridGiveTestMoney(_local_company);
 	std::vector<TileIndex> station_subs;
 	for (const Industry *ind : Industry::Iterate()) {
 		if (!GridIsPowerStation(ind)) continue;
@@ -530,7 +541,7 @@ static bool ConGridStressBuild(std::span<std::string_view> argv)
  */
 static std::string GridCommandTestInner()
 {
-	Company::Get(_local_company)->money = INT64_MAX / 4;
+	GridGiveTestMoney(_local_company);
 	uint hour = 12;
 	GridRunHour(hour);
 
@@ -873,7 +884,7 @@ static bool ConGridShow(std::span<std::string_view> argv)
  */
 static std::string GridShowcaseInner()
 {
-	Company::Get(_local_company)->money = INT64_MAX / 4;
+	GridGiveTestMoney(_local_company);
 	const Town *town = nullptr;
 	for (const Town *t : Town::Iterate()) {
 		if (town == nullptr || t->cache.population > town->cache.population) town = t;
@@ -1000,4 +1011,5 @@ void GridRegisterConsoleCommands()
 	GridCarbonRegisterConsoleCommands();
 	GridTestRegisterConsoleCommands();
 	GridRegressRegisterConsoleCommands();
+	GridRulesRegisterConsoleCommands();
 }

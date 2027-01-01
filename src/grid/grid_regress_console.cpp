@@ -45,7 +45,7 @@
 static std::string GridRegressRouteOpposition()
 {
 	Company *c = Company::Get(_current_company);
-	c->money = INT64_MAX / 4;
+	GridGiveTestMoney(c->index);
 
 	Town *town = nullptr;
 	for (Town *t : Town::Iterate()) {
@@ -113,7 +113,7 @@ static std::string GridRegressRouteOpposition()
  */
 static std::string GridRegressStalePlant()
 {
-	Company::Get(_current_company)->money = INT64_MAX / 4;
+	GridGiveTestMoney(_current_company);
 	TileIndex centre = TileXY(Map::SizeX() / 2, Map::SizeY() / 2);
 	TileIndex sub = GridConsoleBuildNear(centre, OBJECT_SUBSTATION, 20);
 	if (sub == INVALID_TILE) return "could not build the substation";
@@ -265,7 +265,7 @@ static std::string GridRegressReadOnlyCompany()
 static std::string GridRegressThermalOrphan()
 {
 	CompanyID c = _current_company;
-	Company::Get(c)->money = INT64_MAX / 4;
+	GridGiveTestMoney(c);
 	uint hour = _grid_state.last_hour < GRID_HOURS_PER_DAY ? _grid_state.last_hour : 0;
 	GridRunHour(hour);
 	for (const Object *o : Object::Iterate()) {
@@ -348,7 +348,7 @@ static std::string GridRegressInitReset()
  */
 static std::string GridRegressMissingPlants()
 {
-	Company::Get(_current_company)->money = INT64_MAX / 4;
+	GridGiveTestMoney(_current_company);
 	TileIndex centre = TileXY(Map::SizeX() / 2, Map::SizeY() / 2);
 	std::vector<TileIndex> tiles;
 	for (ObjectType type : { OBJECT_WIND_TURBINE, OBJECT_SOLAR_FARM, OBJECT_BATTERY }) {

@@ -6136,6 +6136,7 @@ STR_GRID_STRUCTURE_LINE_TRIPPED                                 :{RED} TRIPPED
 STR_GRID_STRUCTURE_LINE_PST                                     :{BLUE} phase shift {NUM} mrad
 STR_GRID_STRUCTURE_PLANT_UNCONNECTED                            :Not connected: build a substation within {NUM} tiles
 STR_GRID_OVERVIEW_TARIFF                                        :Electricity tariff: {NUM}% ({CURRENCY_LONG} per 100 MWh)
+STR_GRID_OVERVIEW_TARIFF_DEMAND                                 :Customers buy {NUM}% of their normal demand at this tariff; opposition and town growth follow last month's average tariff of {NUM}%
 STR_GRID_OVERVIEW_ENERGY                                        :Energy sold this month: {NUM} MWh   last month: {NUM} MWh
 STR_GRID_OVERVIEW_LEDGER                                        :{STRING}: this month {CURRENCY_LONG}, last month {CURRENCY_LONG}
 STR_GRID_LEDGER_SALES                                           :Electricity sales
@@ -6143,6 +6144,7 @@ STR_GRID_LEDGER_FUEL                                            :Fuel purchases
 STR_GRID_LEDGER_MAINTENANCE                                     :Maintenance
 STR_GRID_LEDGER_PENALTIES                                       :Blackout penalties
 STR_ERROR_GRID_OPPOSITION_REFUSES                               :{WHITE}... public opposition in {TOWN} is too high
+STR_ERROR_GRID_LICENCE_REVOKED                                  :{WHITE}... the regulator has revoked the supply licence
 STR_TOWN_VIEW_GRID_SUPPLY                                       :{BLACK}Electricity: {COMPANY} supplies {NUM} of {NUM} MW
 STR_TOWN_VIEW_GRID_RELIABILITY                                  :{BLACK}Reliability last month: {NUM}.{NUM}%, blackout hours: {NUM}
 STR_TOWN_VIEW_GRID_GROWTH_FASTER                                :{BLACK}Power supply makes the town grow {GREEN}{NUM}% faster
@@ -6421,6 +6423,11 @@ STR_GRID_OVERVIEW_REGULATOR_LAST                                :Regulator last 
 STR_GRID_OVERVIEW_REGULATOR_FINED                               :{RED}fined
 STR_GRID_OVERVIEW_REGULATOR_REWARDED                            :{GREEN}bonus
 STR_GRID_OVERVIEW_REGULATOR_NEUTRAL                             :no fine or bonus
+STR_GRID_OVERVIEW_PRICE_CAP                                     :Regulator price cap: {NUM}% of the standard price (your average tariff last month: {NUM}%); revenue above the cap is clawed back with a 20% surcharge
+STR_GRID_OVERVIEW_LICENCE_OK                                    :Supply licence: in good standing
+STR_GRID_OVERVIEW_LICENCE_STRIKES                               :{ORANGE}Supply licence: {NUM} of {NUM} months against you (less than {NUM}% of demand served); good months clear them one by one
+STR_GRID_OVERVIEW_LICENCE_REVOKED_INSOLVENT                     :{RED}Supply licence revoked: the company stayed insolvent
+STR_GRID_OVERVIEW_LICENCE_REVOKED_UNRELIABLE                    :{RED}Supply licence revoked: the supply stayed unreliable
 STR_GRID_OVERVIEW_SCORES                                        :Scores: company value {CURRENCY_LONG}, reliability (12 months) {NUM}.{NUM}%, supplied population {NUM} ({NUM} in 12 months)
 STR_GRID_CARBON_GOAL                                            :Cut the CO2 intensity of your generation below {NUM} kg/MWh by January {NUM}
 STR_GRID_CARBON_GOAL_PROGRESS                                   :{NUM} kg/MWh
@@ -6434,6 +6441,11 @@ STR_NEWS_GRID_CARBON_TARGET_MISSED                              :{BIG_FONT}{BLAC
 STR_NEWS_GRID_REGULATOR_STANDARD                                :{BIG_FONT}{BLACK}Reliability regulator sets new standards:{}at most {NUM} blackout minutes per customer and {NUM} frequency events per month
 STR_NEWS_GRID_REGULATOR_FINE                                    :{BIG_FONT}{BLACK}Regulator fines {COMPANY} {CURRENCY_LONG}{}{NUM} blackout minutes per customer (standard {NUM}), {NUM} frequency events (allowed {NUM})
 STR_NEWS_GRID_REGULATOR_BONUS                                   :{BIG_FONT}{BLACK}Regulator rewards {COMPANY} with {CURRENCY_LONG}{}{NUM} blackout minutes per customer (standard {NUM}), {NUM} frequency events (allowed {NUM})
+STR_NEWS_GRID_REGULATOR_PRICE_CAP                               :{BIG_FONT}{BLACK}Regulator claws back {CURRENCY_LONG} from {COMPANY}{}The average tariff of {NUM}% last month was above the price cap of {NUM}%
+STR_NEWS_GRID_LICENCE_WARNING                                   :{BIG_FONT}{BLACK}Regulator warns {COMPANY}: supply licence at risk{}Less than {NUM}% of demand was served in {NUM} recent months. {NUM} more such months and the licence is revoked
+STR_NEWS_GRID_LICENCE_REVOKED_TITLE                             :{BIG_FONT}{BLACK}Supply licence revoked!
+STR_NEWS_GRID_LICENCE_REVOKED_INSOLVENT                         :{BIG_FONT}{BLACK}{RAW_STRING} stayed insolvent: the regulator revokes its supply licence and hands its grid to an administrator
+STR_NEWS_GRID_LICENCE_REVOKED_UNRELIABLE                        :{BIG_FONT}{BLACK}{RAW_STRING} failed its customers for too long: the regulator revokes its supply licence and hands its grid to an administrator
 STR_GRID_LEAGUE_VALUE_TITLE                                     :Power companies: company value
 STR_GRID_LEAGUE_VALUE_HEADER                                    :Value of each power company (updated monthly)
 STR_GRID_LEAGUE_RELIABILITY_TITLE                               :Power companies: reliability

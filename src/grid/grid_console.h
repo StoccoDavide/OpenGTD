@@ -10,6 +10,8 @@
 #ifndef GRID_CONSOLE_H
 #define GRID_CONSOLE_H
 
+#include "../company_type.h"
+#include "../economy_type.h"
 #include "../object_type.h"
 #include "../tile_type.h"
 #include "grid_type.h"
@@ -18,6 +20,9 @@ enum class ConsoleHookResult : uint8_t;
 ConsoleHookResult ConHookGridNoNetwork(bool echo);
 void GridRegisterConsoleCommands();
 void GridConsoleReport(const std::string &text);
+
+static constexpr Money GRID_TEST_MONEY = 100'000'000; ///< Money the test console commands give a company (development helpers).
+void GridGiveTestMoney(CompanyID company);
 TileIndex GridConsoleBuildNear(TileIndex centre, ObjectType type, uint radius);
 std::string GridConsoleConnect(TileIndex from, TileIndex to, GridLineType type = GridLineType::Standard);
 void GridPlannerRegisterConsoleCommands();
@@ -27,5 +32,6 @@ void GridCarbonRegisterConsoleCommands();
 void GridCarbonConsoleReport();
 void GridTestRegisterConsoleCommands();
 void GridRegressRegisterConsoleCommands();
+void GridRulesRegisterConsoleCommands();
 
 #endif /* GRID_CONSOLE_H */

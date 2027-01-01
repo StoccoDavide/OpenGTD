@@ -119,6 +119,7 @@ static const SaveLoad _grid_town_desc[] = {
 	SaveLoad::Variable<VarFileType::U16>("opp_pollution", SLE_OBJECT_ADDRESS(GridTownStateSL, opp_pollution), SaveLoadVersion::GridSimulation),
 	SaveLoad::Variable<VarFileType::U16>("opp_blackouts", SLE_OBJECT_ADDRESS(GridTownStateSL, opp_blackouts), SaveLoadVersion::GridSimulation),
 	SaveLoad::Variable<VarFileType::U16>("opp_price", SLE_OBJECT_ADDRESS(GridTownStateSL, opp_price), SaveLoadVersion::GridSimulation),
+	SaveLoad::Variable<VarFileType::U8>("poor_months", SLE_OBJECT_ADDRESS(GridTownStateSL, poor_months), SaveLoadVersion::GridRules),
 };
 
 /** Per-town grid state. */
@@ -288,6 +289,11 @@ static const SaveLoad _grid_company_desc[] = {
 	SaveLoad::Array<VarFileType::I64, GridCompanyStateSL::EXT_LEDGER>("ext_last_money", SLE_OBJECT_ADDRESS(GridCompanyStateSL, ext_last_money), SaveLoadVersion::GridDemandCarbon),
 	SaveLoad::Variable<VarFileType::I8>("regulator_verdict", SLE_OBJECT_ADDRESS(GridCompanyStateSL, regulator_verdict), SaveLoadVersion::GridDemandCarbon),
 	SaveLoad::Variable<VarFileType::U16>("carbon_goal", SLE_OBJECT_ADDRESS(GridCompanyStateSL, carbon_goal), SaveLoadVersion::GridDemandCarbon),
+	SaveLoad::Variable<VarFileType::U32>("tariff_sum", SLE_OBJECT_ADDRESS(GridCompanyStateSL, tariff_sum), SaveLoadVersion::GridRules),
+	SaveLoad::Variable<VarFileType::U8>("tariff_days", SLE_OBJECT_ADDRESS(GridCompanyStateSL, tariff_days), SaveLoadVersion::GridRules),
+	SaveLoad::Variable<VarFileType::U16>("avg_tariff", SLE_OBJECT_ADDRESS(GridCompanyStateSL, avg_tariff), SaveLoadVersion::GridRules),
+	SaveLoad::Variable<VarFileType::U8>("licence_strikes", SLE_OBJECT_ADDRESS(GridCompanyStateSL, licence_strikes), SaveLoadVersion::GridRules),
+	SaveLoad::Variable<VarFileType::U8>("licence", SLE_OBJECT_ADDRESS(GridCompanyStateSL, licence), SaveLoadVersion::GridRules),
 };
 
 /** Per-company grid ledger. */
@@ -316,6 +322,8 @@ struct GCMPChunkHandler : ChunkHandler {
 			GridCompanyStateSL sl;
 			SlObject(&sl, slt);
 			sl.JoinLedger();
+			/* Before the monthly average tariff, the tariff in force is the best guess. */
+			if (IsSavegameVersionBefore(SaveLoadVersion::GridRules)) sl.avg_tariff = sl.tariff;
 			_grid_companies[sl.company] = sl;
 		}
 	}
