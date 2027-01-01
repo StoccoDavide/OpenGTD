@@ -101,6 +101,12 @@ END {
 	exit !(n > 0 && loaded > 0 && buses > 0 && islands > 0 && text > 0 && bad == 0)
 }' "$L"; then echo "PASS probe: flows match angle differences, buses balance, reference angle 0"; else echo "FAIL probe: flows match angle differences, buses balance, reference angle 0"; FAIL=1; fi
 
+# Economy: a first connection paid from the default loan (1950 prices) fits the loan and makes a profit in its third year.
+L=$(run econ 82000 4242 tests/headless/econ -g); check "first connection fits the loan" "GTD_ECONTEST PASS" "$L"
+LASTFIN=$(grep "GTD_FINANCE company=0" "$L" | tail -1)
+PROFIT=$(echo "$LASTFIN" | sed -E 's/.*last_year: .* total=(-?[0-9]+).*/\1/')
+if [ -n "$PROFIT" ] && [ "$PROFIT" -gt 0 ]; then echo "PASS grid company profitable in year 3 (profit $PROFIT)"; else echo "FAIL grid company profitable in year 3: $LASTFIN"; FAIL=1; fi
+
 # Determinism and resume.
 if tools/test_determinism.sh 4242 12000 > run/tests/determinism.log 2>&1; then echo "PASS determinism and resume"; else echo "FAIL determinism and resume"; cat run/tests/determinism.log; FAIL=1; fi
 

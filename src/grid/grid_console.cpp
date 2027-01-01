@@ -245,14 +245,32 @@ static std::string GridBuildTestInner(bool free_money = true)
 {
 	if (free_money) Company::Get(_local_company)->money = INT64_MAX / 4;
 	const Town *town = nullptr;
-	for (const Town *t : Town::Iterate()) {
-		if (town == nullptr || t->cache.population > town->cache.population) town = t;
-	}
 	const Industry *station = nullptr;
-	for (const Industry *ind : Industry::Iterate()) {
-		if (!GridIsPowerStation(ind)) continue;
-		if (station == nullptr || DistanceManhattan(ind->location.tile, town->xy) < DistanceManhattan(station->location.tile, town->xy)) station = ind;
+	if (free_money) {
+		for (const Town *t : Town::Iterate()) {
+			if (town == nullptr || t->cache.population > town->cache.population) town = t;
+		}
+		for (const Industry *ind : Industry::Iterate()) {
+			if (!GridIsPowerStation(ind)) continue;
+			if (station == nullptr || DistanceManhattan(ind->location.tile, town->xy) < DistanceManhattan(station->location.tile, town->xy)) station = ind;
+		}
+	} else {
+		/* Paying normal prices, like a player: the closest power station and town of at least 500 inhabitants. */
+		uint best = UINT_MAX;
+		for (const Town *t : Town::Iterate()) {
+			if (t->cache.population < 500) continue;
+			for (const Industry *ind : Industry::Iterate()) {
+				if (!GridIsPowerStation(ind)) continue;
+				uint d = DistanceManhattan(ind->location.tile, t->xy);
+				if (d < best) {
+					best = d;
+					town = t;
+					station = ind;
+				}
+			}
+		}
 	}
+	if (town == nullptr) return "no town";
 	if (station == nullptr) return "no power station on the map";
 
 	TileIndex s1 = GridConsoleBuildNear(TileAddXY(station->location.tile, station->location.w / 2, station->location.h / 2), OBJECT_SUBSTATION, 6);
@@ -261,7 +279,7 @@ static std::string GridBuildTestInner(bool free_money = true)
 	if (s2 == INVALID_TILE) return "no substation site in the town";
 	std::string r = GridConsoleConnect(s1, s2);
 	if (!r.empty()) return r;
-	GridConsoleReport(fmt::format("GTD_BUILDTEST station={} town={} s1={} s2={} distance={}", station->index.base(), town->index.base(), s1.base(), s2.base(), DistanceMax(s1, s2)));
+	GridConsoleReport(fmt::format("GTD_BUILDTEST station={} town={} pop={} s1={} s2={} distance={}", station->index.base(), town->index.base(), town->cache.population, s1.base(), s2.base(), DistanceMax(s1, s2)));
 	return {};
 }
 

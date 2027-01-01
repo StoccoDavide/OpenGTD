@@ -921,6 +921,18 @@ void GridRunHour(uint hour)
 		if (p->kind == GridPlantKind::Thermal && p->output > 0) GridConsumeFuel(p, p->output);
 	}
 
+	/* Islands with generation capacity (after this hour's trips). */
+	std::vector<bool> island_has_gen(n, false);
+	if (_grid_last_solve.island_of_bus.size() == n) {
+		std::vector<bool> has(_grid_last_solve.slacks.size(), false);
+		for (uint32_t b = 0; b < n; b++) {
+			for (GridPlantID id : t.bus_plants[b]) {
+				if (GridPlant::Get(id)->GetCapacity() > 0) has[_grid_last_solve.island_of_bus[b]] = true;
+			}
+		}
+		for (uint32_t b = 0; b < n; b++) island_has_gen[b] = has[_grid_last_solve.island_of_bus[b]];
+	}
+
 	/* Town statistics. */
 	for (uint32_t b = 0; b < n; b++) {
 		const GridBusHour &bh = _grid_bus_hour[b];
@@ -935,7 +947,8 @@ void GridRunHour(uint hour)
 			ts.month_demand += demand;
 			ts.month_served += served;
 			if (served * 10 < demand * 9) ts.month_blackout_hours++;
-			GridAccountUnserved(ts.supplier, demand - served);
+			/* Compensation is owed once the town is connected to generation, or was served earlier this month. */
+			if (island_has_gen[b] || ts.month_served > 0) GridAccountUnserved(ts.supplier, demand - served);
 		}
 		for (IndustryID iid : t.bus_industries[b]) {
 			if (!Industry::IsValidID(iid)) continue;

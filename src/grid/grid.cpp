@@ -58,22 +58,22 @@ uint GridSpan::GetLength() const
  */
 Money GridGetStructureBuildCost(ObjectType type)
 {
-	return GridRealPrice(GridGetStructureRealCost(type));
+	return GridCapitalPrice(GridGetStructurePriceItem(type));
 }
 
 /**
- * Real world capital cost of a grid structure (see grid_prices.h).
+ * Row of the price table of a grid structure.
  * @param type Object type of the structure.
- * @return Cost in 2020s pounds.
+ * @return The price item.
  */
-int64_t GridGetStructureRealCost(ObjectType type)
+GridPriceItem GridGetStructurePriceItem(ObjectType type)
 {
 	switch (type) {
-		case OBJECT_PYLON:        return GRID_REAL_PYLON;
-		case OBJECT_SUBSTATION:   return GRID_REAL_SUBSTATION;
-		case OBJECT_WIND_TURBINE: return GRID_REAL_WIND_PER_MW * GRID_WIND_MW;
-		case OBJECT_SOLAR_FARM:   return GRID_REAL_SOLAR_PER_MW * GRID_SOLAR_MW;
-		case OBJECT_BATTERY:      return GRID_REAL_BATTERY_PER_MWH * GRID_BATTERY_MWH;
+		case OBJECT_PYLON:        return GridPriceItem::Pylon;
+		case OBJECT_SUBSTATION:   return GridPriceItem::Substation;
+		case OBJECT_WIND_TURBINE: return GridPriceItem::WindTurbine;
+		case OBJECT_SOLAR_FARM:   return GridPriceItem::SolarFarm;
+		case OBJECT_BATTERY:      return GridPriceItem::Battery;
 		default: NOT_REACHED();
 	}
 }
@@ -95,7 +95,7 @@ Money GridGetStructureClearCost(ObjectType type)
  */
 Money GridGetLineBuildCost(uint length)
 {
-	return GridRealPrice(GRID_REAL_LINE_PER_TILE * length);
+	return GridCapitalPrice(GridPriceItem::LineTile, length);
 }
 
 /**
