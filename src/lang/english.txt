@@ -6240,7 +6240,7 @@ STR_GRID_TUTORIAL_SHOW_TOWN                                     :Show {TOWN}
 STR_GRID_TUTORIAL_SHOW_INDUSTRY                                 :Show {INDUSTRY}
 STR_NEWS_GRID_TUTORIAL_STEP                                     :{BIG_FONT}{BLACK}Tutorial step {NUM} of {NUM}:{}{RAW_STRING}
 STR_NEWS_GRID_TUTORIAL_DONE                                     :{BIG_FONT}{BLACK}Tutorial complete!{}See the Story Book for what to try next
-STR_GRID_TUTORIAL_STEP_TITLE                                    :Step {NUM} of {NUM}: {RAW_STRING}
+STR_GRID_TUTORIAL_STEP_TITLE                                    :Step {NUM} of {NUM}: {STRING}
 
 STR_GRID_TUTORIAL1_INTRO_TITLE                                  :Welcome to OpenGTD
 STR_GRID_TUTORIAL1_INTRO                                        :You run a young power company. {TOWN} has no electricity yet, and {INDUSTRY} nearby could supply it. In this tutorial you build a substation in the town and one at the power station, connect them with a power line, set your price, keep the supply reliable for a month and add a wind turbine.{}{}The Power Grid toolbar is open at game start; the Power grid button (pylon) on the main toolbar opens it again. In OpenGTD you build only the grid: towns and industries develop on their own. Each step appears in this Story Book and in the Goals list. The "?" button on the Power Grid toolbar opens the full manual.

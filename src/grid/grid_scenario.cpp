@@ -360,12 +360,11 @@ static void GridTutorialStartStep(CompanyID c, const GridTutorialDef &def)
 
 	uint count = static_cast<uint>(def.steps.size());
 	std::string plain = GridTutorialText(step.goal, step.params).GetDecodedString();
-	std::string title = GridTutorialText(step.title, GridTutorialParams::None).GetDecodedString();
 
 	Backup<CompanyID> cur_company(_current_company, OWNER_DEITY);
 	auto [ret, goal] = Command<Commands::CreateGoal>::Do(DoCommandFlag::Execute, c, type, dest, GridTutorialText(step.goal, step.params));
 	g.tutorial_goal = ret.Succeeded() ? goal.base() : TUTORIAL_GOAL_NONE;
-	GridTutorialStoryPage(c, GetEncodedString(STR_GRID_TUTORIAL_STEP_TITLE, g.tutorial_step + 1, count, title), GridTutorialText(step.text, step.params), step.params, ret.Succeeded() ? goal : GoalID::Invalid());
+	GridTutorialStoryPage(c, GetEncodedString(STR_GRID_TUTORIAL_STEP_TITLE, g.tutorial_step + 1, count, step.title), GridTutorialText(step.text, step.params), step.params, ret.Succeeded() ? goal : GoalID::Invalid());
 	cur_company.Restore();
 
 	g.tutorial_since = TimerGameEconomy::date.base();

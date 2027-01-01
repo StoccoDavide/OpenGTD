@@ -15,6 +15,10 @@
 #include "../company_func.h"
 #include "../core/backup_type.hpp"
 #include "../object_base.h"
+#include "../story_base.h"
+#include "../misc/endian_buffer.hpp"
+#include "../core/utf8.hpp"
+#include "../table/control_codes.h"
 #include "../object_map.h"
 #include "../object_cmd.h"
 #include "../landscape_cmd.h"
@@ -369,6 +373,29 @@ static std::string GridRegressMissingPlants()
 	return {};
 }
 
+/**
+ * The titles of the tutorial story pages are saved as string ids with parameters, never as text
+ * decoded in the language of the server.
+ * @return Empty string on success, else the failure reason.
+ */
+static std::string GridRegressStoryTitles()
+{
+	auto [marker, marker_len] = EncodeUtf8(SCC_ENCODED_STRING);
+	std::string_view raw_param(marker, marker_len);
+	uint pages = 0;
+	for (const StoryPage *page : StoryPage::Iterate()) {
+		std::vector<uint8_t> bytes;
+		EndianBufferWriter<> writer(bytes);
+		writer << page->title;
+		std::string_view title(reinterpret_cast<const char *>(bytes.data()), bytes.size());
+		if (title.find(raw_param) != std::string_view::npos) return fmt::format("story page {} title contains decoded text: {}", page->index.base(), page->title.GetDecodedString());
+		pages++;
+	}
+	GridConsoleReport(fmt::format("GTD_REGRESS story_titles pages={}", pages));
+	if (pages < 2) return "no tutorial step page";
+	return {};
+}
+
 /** A regression test case. */
 struct GridRegressCase {
 	std::string_view name; ///< Name on the console.
@@ -385,6 +412,7 @@ static const GridRegressCase _grid_regress_cases[] = {
 	{ "change_owner", GridRegressChangeOwner },
 	{ "init_reset", GridRegressInitReset },
 	{ "missing_plants", GridRegressMissingPlants },
+	{ "story_titles", GridRegressStoryTitles },
 };
 
 /** @copydoc IConsoleCmdProc */
