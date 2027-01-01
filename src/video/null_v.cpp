@@ -39,11 +39,8 @@ std::optional<std::string_view> VideoDriver_Null::Start(const StringList &parm)
 	if (GetDriverParamBool(parm, "blit")) {
 		/* OpenGTD test option: keep the selected blitter and render into an off-screen buffer,
 		 * so that console screenshots can be made in headless runs. */
-		static std::vector<uint32_t> buffer;
-		buffer.assign(static_cast<size_t>(_screen.pitch) * _screen.height, 0);
-		_screen.dst_ptr = buffer.data();
-		/* There is no animation buffer; draw like during a giant screenshot (also makes 'screenshot viewport' work). */
-		_screen_disable_anim = true;
+		this->blit = true;
+		this->AfterBlitterChange();
 		return std::nullopt;
 	}
 
@@ -56,6 +53,19 @@ std::optional<std::string_view> VideoDriver_Null::Start(const StringList &parm)
 void VideoDriver_Null::Stop() { }
 
 void VideoDriver_Null::MakeDirty(int, int, int, int) {}
+
+bool VideoDriver_Null::AfterBlitterChange()
+{
+	if (!this->blit) return true;
+
+	/* (Re)allocate the off-screen buffer; large enough for any blitter depth. */
+	static std::vector<uint32_t> buffer;
+	buffer.assign(static_cast<size_t>(_screen.pitch) * _screen.height, 0);
+	_screen.dst_ptr = buffer.data();
+	/* Animated blitters keep their own screen sized buffers; size them for this screen. */
+	BlitterFactory::GetCurrentBlitter()->PostResize();
+	return true;
+}
 
 void VideoDriver_Null::MainLoop()
 {

@@ -16,6 +16,7 @@
 class VideoDriver_Null : public VideoDriver {
 private:
 	uint ticks = 0; ///< Amount of ticks to run.
+	bool blit = false; ///< Render into an off-screen buffer (OpenGTD headless screenshots).
 
 public:
 	std::optional<std::string_view> Start(const StringList &param) override;
@@ -29,6 +30,7 @@ public:
 	bool ChangeResolution(int w, int h) override;
 
 	bool ToggleFullscreen(bool fullscreen) override;
+	bool AfterBlitterChange() override;
 	std::string_view GetName() const override { return "null"; }
 	bool HasGUI() const override { return false; }
 };
