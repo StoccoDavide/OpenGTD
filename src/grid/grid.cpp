@@ -28,6 +28,8 @@
 #include "grid_interconnector.h"
 #include "grid_prices.h"
 #include "grid_plant_types.h"
+#include "grid_demand.h"
+#include "grid_carbon.h"
 
 #include "../safeguards.h"
 
@@ -299,7 +301,13 @@ void GridBuildOverviewLines(CompanyID company, std::vector<std::string> &lines)
 		uint hour = _grid_state.last_hour < GRID_HOURS_PER_DAY ? _grid_state.last_hour : 0;
 		lines.push_back(GetString(STR_GRID_OVERVIEW_MARKET, static_cast<Money>(FixToInt(GridMarketPrice(hour) * 100)), static_cast<Money>(FixToInt(GridThermalMarginalCost() * 100))));
 	}
-	if (Company::IsValidID(company)) GridBuildEconomyLines(company, lines);
+	GridBuildDemandLines(lines);
+	if (Company::IsValidID(company)) {
+		GridBuildEconomyLines(company, lines);
+		GridBuildCarbonLines(company, lines);
+		GridBuildRegulatorLines(company, lines);
+		GridBuildScoreLines(company, lines);
+	}
 }
 
 static bool _grid_topology_dirty = true; ///< The electrical topology must be rebuilt (not saved; derived data).
@@ -384,10 +392,17 @@ uint64_t GridStateHash()
 	HashMix(h, to_underlying(_grid_state.scenario));
 	HashMix(h, _grid_state.tutorial_step);
 	HashMix(h, _grid_state.tutorial_goal);
+	HashMix(h, _grid_state.carbon_step);
+	HashMix(h, _grid_state.carbon_news);
+	HashMix(h, _grid_state.regulator_step);
+	for (uint8_t v : _grid_state.league_tables) HashMix(h, v);
 	for (const auto &[iid, is] : _grid_industries) {
 		HashMix(h, iid.base());
 		HashMix(h, static_cast<uint64_t>(is.month_demand));
 		HashMix(h, static_cast<uint64_t>(is.month_served));
+		HashMix(h, is.supplier.base());
+		HashMix(h, static_cast<uint64_t>(is.last_powered));
+		HashMix(h, is.power_factor);
 	}
 	for (const auto &[cid, cs] : _grid_companies) {
 		HashMix(h, cid.base());
@@ -396,6 +411,9 @@ uint64_t GridStateHash()
 		for (Money v : cs.month_money) HashMix(h, static_cast<uint64_t>(v));
 		HashMix(h, static_cast<uint64_t>(cs.month_energy));
 		HashMix(h, cs.num_old_stats);
+		HashMix(h, static_cast<uint64_t>(cs.regulator_verdict));
+		HashMix(h, cs.carbon_goal);
+		for (Money v : cs.last_money) HashMix(h, static_cast<uint64_t>(v));
 		for (uint i = 0; i <= cs.num_old_stats; i++) {
 			const GridMonthStats &st = i == 0 ? cs.cur_stats : cs.old_stats[i - 1];
 			HashMix(h, static_cast<uint64_t>(st.demand));
@@ -406,6 +424,10 @@ uint64_t GridStateHash()
 			HashMix(h, static_cast<uint64_t>(st.costs));
 			HashMix(h, st.population);
 			HashMix(h, st.houses);
+			HashMix(h, static_cast<uint64_t>(st.co2));
+			HashMix(h, st.saidi);
+			HashMix(h, st.ufls);
+			HashMix(h, st.collapses);
 		}
 	}
 	for (const Object *o : Object::Iterate()) {

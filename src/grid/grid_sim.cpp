@@ -39,6 +39,8 @@
 #include "grid_line_types.h"
 #include "grid_interconnector.h"
 #include "grid_plant_types.h"
+#include "grid_demand.h"
+#include "grid_carbon.h"
 
 #include "../table/strings.h"
 
@@ -53,12 +55,6 @@ GridGlobalState _grid_state; ///< Saved global grid state.
 
 static constexpr IndustryType GRID_POWER_STATION_TYPE = 1; ///< The original power station industry type.
 
-/** Demand of towns per hour of the day, permille of the peak. */
-static const uint16_t _grid_demand_curve[GRID_HOURS_PER_DAY] = {
-	600, 560, 540, 530, 540, 600, 720, 850, 900, 880, 860, 850,
-	850, 840, 830, 840, 880, 950, 1000, 980, 920, 820, 720, 650,
-};
-
 /** Solar output per hour of the day, permille of the capacity on a clear day. */
 static const uint16_t _grid_solar_curve[GRID_HOURS_PER_DAY] = {
 	0, 0, 0, 0, 0, 0, 50, 200, 400, 600, 780, 900,
@@ -66,13 +62,13 @@ static const uint16_t _grid_solar_curve[GRID_HOURS_PER_DAY] = {
 };
 
 /**
- * Demand curve factor of an hour.
+ * Demand curve factor of an hour at the current date (demand by era, see grid_demand.cpp).
  * @param hour Hour of the day.
- * @return Factor in fixed point (1.0 = peak).
+ * @return Factor in fixed point (1.0 = peak demand per inhabitant in 1950).
  */
 Fix GridDemandCurve(uint hour)
 {
-	return FixFromRatio(_grid_demand_curve[hour % GRID_HOURS_PER_DAY], 1000);
+	return GridDemandCurveNow(hour);
 }
 
 /**
@@ -322,7 +318,7 @@ static void GridRebuildTopology()
 		it = Town::IsValidID(it->first) ? std::next(it) : _grid_towns.erase(it);
 	}
 
-	/* Other industries are loads when a substation is close. */
+	/* Other industries are loads, supplied by the closest substation in range. */
 	for (const Industry *ind : Industry::Iterate()) {
 		if (GridIsPowerStation(ind)) continue;
 		TileIndex best = INVALID_TILE;
@@ -330,11 +326,12 @@ static void GridRebuildTopology()
 		for (TileIndex s : t.bus_tiles) {
 			if (GetGridStructureType(s) != OBJECT_SUBSTATION) continue;
 			uint d = DistanceToIndustry(ind, s);
-			if (d <= GRID_PLANT_CONNECT_RADIUS && (d < best_dist || (d == best_dist && s < best))) {
+			if (d <= GRID_INDUSTRY_CONNECT_RADIUS && (d < best_dist || (d == best_dist && s < best))) {
 				best_dist = d;
 				best = s;
 			}
 		}
+		_grid_industries[ind->index].supplier = best != INVALID_TILE ? GetTileOwner(best) : INVALID_OWNER;
 		if (best != INVALID_TILE) t.bus_industries[t.bus_of_tile[best]].push_back(ind->index);
 	}
 
@@ -358,15 +355,6 @@ Fix GridTownPeakDemand(const Town *town)
 uint _grid_test_demand_scale = 1;
 /** Test-only line rating divisor set by the 'gtd_rating_divisor' console command (not saved, not for multiplayer). */
 uint _grid_test_rating_divisor = 1;
-
-/**
- * Demand of an industry load.
- * @return Demand in MW.
- */
-static Fix GridIndustryDemand()
-{
-	return FixFromInt(4);
-}
 
 static constexpr Fix GRID_SUSCEPTANCE_PER_TILE = FixFromInt(20000); ///< Susceptance of one tile of line in MW/rad (divided by length).
 static constexpr Fix GRID_HEAT_TRIP = FixFromRatio(115, 100); ///< Heating level that trips a line.
@@ -782,6 +770,11 @@ static void GridRunDynamics(uint hour, const std::vector<GridFlowBranch> &pre_br
 		if (Company::IsValidID(island_owner)) {
 			GridMonthStats &ms = GridGetCompanyState(island_owner).cur_stats;
 			ms.nadir = std::min(ms.nadir, res.nadir);
+			if (res.unstable) {
+				ms.collapses++;
+			} else if (ufls) {
+				ms.ufls++;
+			}
 		}
 		_grid_last_event = { t.bus_tiles[island.front()], res.nadir, res.zenith, res.damping_ratio_estimate, res.unstable, ufls, res.coi_freq_dev };
 	}
@@ -822,7 +815,8 @@ void GridRunHour(uint hour)
 			if (town != nullptr) _grid_bus_hour[b].load += FixMul(GridTownPeakDemand(town), curve);
 		}
 		for (IndustryID iid : t.bus_industries[b]) {
-			if (Industry::IsValidID(iid)) _grid_bus_hour[b].load += GridIndustryDemand();
+			const Industry *ind = Industry::GetIfValid(iid);
+			if (ind != nullptr) _grid_bus_hour[b].load += GridIndustryDemandNow(ind);
 		}
 	}
 	GridPlantsBeginHour(hour);
@@ -901,7 +895,10 @@ void GridRunHour(uint hour)
 				GridPlantBurnFuel(p, p->output);
 			}
 		}
-		if (p->output > 0 && Company::IsValidID(p->owner)) GridGetCompanyState(p->owner).cur_stats.generation[to_underlying(p->kind)] += p->output;
+		if (p->output > 0 && Company::IsValidID(p->owner)) {
+			GridGetCompanyState(p->owner).cur_stats.generation[to_underlying(p->kind)] += p->output;
+			GridAccountEmissions(p, p->output);
+		}
 	}
 
 	/* Islands with generation capacity (after this hour's trips). */
@@ -934,10 +931,12 @@ void GridRunHour(uint hour)
 			if (island_has_gen[b] || ts.month_served > 0) GridAccountUnserved(ts.supplier, demand - served);
 		}
 		for (IndustryID iid : t.bus_industries[b]) {
-			if (!Industry::IsValidID(iid)) continue;
+			const Industry *ind = Industry::GetIfValid(iid);
+			if (ind == nullptr) continue;
 			GridIndustryState &is = _grid_industries[iid];
-			is.month_demand += GridIndustryDemand();
-			is.month_served += bh.load > 0 ? FixMul(GridIndustryDemand(), FixDiv(bh.served, bh.load)) : 0;
+			Fix demand = GridIndustryDemandNow(ind);
+			is.month_demand += demand;
+			is.month_served += bh.load > 0 ? FixMul(demand, FixDiv(bh.served, bh.load)) : 0;
 		}
 		GridAccountBusHour(b, t.bus_owner[b], bh.served);
 		if (Company::IsValidID(t.bus_owner[b]) && bh.load > 0) {
@@ -1017,19 +1016,12 @@ static void GridOnMonth()
 		ts.month_served = 0;
 		ts.month_blackout_hours = 0;
 	}
+	GridOnMonthRegulator();
 	GridOnMonthEconomy();
+	GridOnMonthCarbon();
+	GridOnMonthScores();
 	GridOnMonthSociety();
-	for (auto it = _grid_industries.begin(); it != _grid_industries.end();) {
-		Industry *ind = Industry::GetIfValid(it->first);
-		if (ind == nullptr) {
-			it = _grid_industries.erase(it);
-			continue;
-		}
-		int powered = it->second.month_demand > 0 ? static_cast<int>(FixToInt(FixDiv(it->second.month_served, it->second.month_demand) * 1000)) : -1;
-		GridOnIndustryMonth(ind, powered);
-		it->second = {};
-		++it;
-	}
+	GridOnMonthIndustries();
 	InvalidateWindowClassesData(WindowClass::GridOverview);
 	InvalidateWindowClassesData(WindowClass::GridStatisticsGraph);
 }

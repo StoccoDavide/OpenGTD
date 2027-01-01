@@ -51,7 +51,17 @@ void GridPlantSetupNew(GridPlant *p)
  */
 Fix GridPlantCO2PerMWh(const GridPlant *p)
 {
-	return FixFromRatio(GetGridPlantTypeInfo(p->type).co2, 1000);
+	return GridPlantTypeCO2PerMWh(p->type);
+}
+
+/**
+ * Direct CO2 emissions of a technology.
+ * @param type Technology.
+ * @return Tonnes of CO2 per MWh of electricity, fixed point.
+ */
+Fix GridPlantTypeCO2PerMWh(GridPlantType type)
+{
+	return FixFromRatio(GetGridPlantTypeInfo(type).co2, 1000);
 }
 
 /**

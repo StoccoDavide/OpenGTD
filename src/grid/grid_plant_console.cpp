@@ -33,6 +33,7 @@
 #include "grid_console.h"
 #include "grid_sim.h"
 #include "grid_plant_types.h"
+#include "grid_demand.h"
 
 #include "../table/strings.h"
 
@@ -287,11 +288,15 @@ static std::string GridPlantDispatchTest()
 	for (const Industry *ind : Industry::Iterate()) {
 		if (GridIsPowerStation(ind)) industry_plants.push_back(ind->location.tile);
 	}
+	/* The largest town whose peak demand of today (demand by era) is at most 1.2 times the coal plant:
+	 * the coal plant covers the night with room for pumping, the gas turbine tops up the peaks. */
+	const Fix max_peak = FixFromInt(GetGridPlantTypeInfo(GridPlantType::Coal).capacity) * 6 / 5;
 	const Town *town = nullptr;
 	for (const Town *t : Town::Iterate()) {
+		if (FixMul(GridTownPeakDemand(t), GridDemandDailyPeakNow()) > max_peak) continue;
 		if (town == nullptr || t->cache.population > town->cache.population) town = t;
 	}
-	if (town == nullptr) return "no town";
+	if (town == nullptr) return "no town small enough for the test grid";
 
 	/* The pumped hydro site is the rarest: start there, closest to the town. */
 	TileIndex pumped = GridTestFindSite(GridPlantType::PumpedHydro, town->xy, 80, industry_plants);

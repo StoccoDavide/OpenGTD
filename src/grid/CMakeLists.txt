@@ -8,6 +8,11 @@ add_files(
     grid_console.h
     grid_dynamics.cpp
     grid_dynamics.h
+    grid_carbon.cpp
+    grid_carbon_console.cpp
+    grid_carbon.h
+    grid_demand.cpp
+    grid_demand.h
     grid_economy.cpp
     grid_fixed.h
     grid_flow.cpp
@@ -33,6 +38,7 @@ add_files(
     grid_planner_cmd.h
     grid_planner_console.cpp
     grid_probe_gui.cpp
+    grid_regulator.cpp
     grid_type.h
     grid_weather.cpp
 )

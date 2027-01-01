@@ -187,6 +187,53 @@ while read -r line; do
 	fi
 done < run/tests/plants3.hashes
 if [ $DIFF -eq 0 ] && [ $MATCHED -ge 2 ]; then echo "PASS plants: resume from save matches ($MATCHED dates)"; else echo "FAIL plants: resume from save (matched=$MATCHED differs=$DIFF)"; FAIL=1; fi
+# Demand by era: demand per inhabitant 1950 < 2020, the winter peak moves later, hot summers peak in the afternoon.
+L=$(run demand 2 4242 tests/headless/demand -g)
+P1950=$(grep "GTD_DEMAND_CURVE year=1950 month=1 " "$L" | sed -E 's/.* peak=([0-9]+).*/\1/')
+P2020=$(grep "GTD_DEMAND_CURVE year=2020 month=1 " "$L" | sed -E 's/.* peak=([0-9]+).*/\1/')
+if [ -n "$P1950" ] && [ -n "$P2020" ] && [ "$P1950" -lt "$P2020" ]; then echo "PASS demand per inhabitant 1950 < 2020 ($P1950 vs $P2020)"; else echo "FAIL demand per inhabitant 1950 < 2020 ($P1950 vs $P2020)"; FAIL=1; fi
+check "1950 peak in the evening" "GTD_DEMAND_CURVE year=1950 month=1 climate=0 peak=1000 peak_hour=18 " "$L"
+check "2050 winter peak moves later (vehicle charging)" "GTD_DEMAND_CURVE year=2050 month=1 climate=0 .*peak_hour=20 " "$L"
+check "2050 hot summer peaks in the afternoon (air conditioning)" "GTD_DEMAND_CURVE year=2050 month=7 climate=2 .*peak_hour=1[3-6] " "$L"
+# The same game demands more in 2020 than in 1950 (town demand in game, same seed and grid).
+L20=$(run sim2020 4000 4242 tests/headless/sim -g -t 2020)
+D50=$(grep "GTD_DEMAND " "run/tests/sim.log" | tail -1 | sed -E 's/.*percap_peak_permille=([0-9]+).*/\1/')
+D20=$(grep "GTD_DEMAND " "$L20" | tail -1 | sed -E 's/.*percap_peak_permille=([0-9]+).*/\1/')
+if [ -n "$D50" ] && [ -n "$D20" ] && [ "$D50" -lt "$D20" ]; then echo "PASS in-game demand per inhabitant 1950 < 2020 ($D50 vs $D20)"; else echo "FAIL in-game demand per inhabitant 1950 < 2020 ($D50 vs $D20)"; FAIL=1; fi
+
+# Industry demand: a supplied industry raises its production factor, unconnected industries decline.
+L=$(run industry 30000 4242 tests/headless/industry -g)
+IND=$(grep "GTD_SUPPLY_INDUSTRY [0-9]" "$L" | head -1 | sed -E 's/.*GTD_SUPPLY_INDUSTRY ([0-9]+) .*/\1/')
+FS=$(grep "GTD_INDUSTRY $IND " "$L" | tail -1 | sed -E 's/.* factor=([0-9]+).*/\1/')
+FU=$(grep "GTD_INDUSTRY .*supplier=255 " "$L" | tail -1 | sed -E 's/.* factor=([0-9]+).*/\1/')
+if [ -n "$IND" ] && [ -n "$FS" ] && [ -n "$FU" ] && [ "$FS" -gt 1000 ] && [ "$FU" -lt 1000 ]; then echo "PASS supplied industry grows, unsupplied declines (factor $FS vs $FU)"; else echo "FAIL supplied industry grows, unsupplied declines (industry=$IND factor $FS vs $FU)"; FAIL=1; grep "GTD_INDUSTRY $IND " "$L" | tail -3; fi
+check "supplied industry demand is served" "GTD_INDUSTRY $IND .*supplier=0 powered=\(9[89][0-9]\|1000\) " "$L"
+
+# CO2: booked for thermal generation only; no carbon price in 1950, carbon price paid in 2010.
+check "CO2 of thermal generation in 1950" "GTD_CARBON company=0 co2=[0-9]* last_co2=[1-9][0-9]* " "$LG"
+check "no carbon price in 1950" "GTD_CARBON company=0 .* last_carbon_cost=0 price_per_100t=0 " "$LG"
+L=$(run carbon 12000 4242 tests/headless/carbon -g -t 2010)
+LASTC=$(grep "GTD_CARBON company=0 " "$L" | tail -1)
+CO2=$(echo "$LASTC" | sed -E 's/.* last_co2=([0-9]+).*/\1/'); TH=$(echo "$LASTC" | sed -E 's/.* last_thermal=([0-9]+).*/\1/'); WI=$(echo "$LASTC" | sed -E 's/.* last_wind=([0-9]+).*/\1/')
+# Map power stations emit 0.95 t/MWh (plant table, DECISIONS 66); both numbers are rounded to whole units.
+if [ -n "$CO2" ] && [ "$CO2" -gt 0 ] && [ "$WI" -gt 0 ] && [ $((CO2 * 100 - TH * 95)) -le 100 ] && [ $((TH * 95 - CO2 * 100)) -le 100 ]; then echo "PASS CO2 is 0.95 t per MWh of thermal generation, wind adds none ($CO2 t, thermal $TH MWh, wind $WI MWh)"; else echo "FAIL CO2 only from thermal generation at 0.95 t/MWh: $LASTC"; FAIL=1; fi
+check "carbon price paid in 2010" "GTD_CARBON company=0 .* last_carbon_cost=[1-9][0-9]* price_per_100t=[1-9]" "$L"
+check "carbon price booked in the ledger" "GTD_LEDGER company=0 .* carbon=[1-9]" "$L"
+check "CO2 target goal of the company" "GTD_CARBON company=0 .* step=3 goal=[0-9]" "$L"
+# Save/load round trip of the new state, and determinism of a 2010 game.
+SV=$(grep "GTD_SAVED" "$L" | tail -1 | sed 's/.*GTD_SAVED //')
+HS=$(grep -E "GTD_HASH|GTD_SAVED" "$L" | tail -2 | head -1 | sed 's/.*GTD_HASH //' | cut -d' ' -f1)
+L2=$(run carbon_rt 1 1 "$S/stats.scr" -g "$ROOT/run/tests/carbon/save/$SV.sav"); check "carbon and regulator state round trip" "GTD_HASH $HS" "$L2"
+grep GTD_HASH "$L" | sed 's/.*GTD_HASH/GTD_HASH/' > run/tests/carbon1.hashes
+L=$(run carbon_again 12000 4242 tests/headless/carbon -g -t 2010)
+grep GTD_HASH "$L" | sed 's/.*GTD_HASH/GTD_HASH/' > run/tests/carbon2.hashes
+if [ -s run/tests/carbon1.hashes ] && cmp -s run/tests/carbon1.hashes run/tests/carbon2.hashes; then echo "PASS 2010 game with carbon price deterministic"; else echo "FAIL 2010 game with carbon price deterministic"; FAIL=1; fi
+
+# Reliability regulator: a reliable grid earns a bonus, a grid with blackouts is fined.
+check "regulator rewards a reliable company" "GTD_REGULATOR company=0 last_saidi=0 last_events=0 last_money=-[1-9]" "$LG"
+L=$(run reg_bad 12000 4242 tests/headless/reg_bad -g)
+check "regulator fines a company with blackouts" "GTD_REGULATOR company=0 last_saidi=[1-9][0-9]* last_events=[0-9]* last_money=[1-9]" "$L"
+check "sandbox scores and league tables" "GTD_SCORES company=0 value=[1-9][0-9]* reliability=[0-9]* population=[1-9][0-9]* growth=-*[0-9]* league_tables=3 league_elements=3" "$LG"
 
 # Determinism and resume.
 if tools/test_determinism.sh 4242 12000 > run/tests/determinism.log 2>&1; then echo "PASS determinism and resume"; else echo "FAIL determinism and resume"; cat run/tests/determinism.log; FAIL=1; fi

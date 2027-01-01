@@ -438,3 +438,42 @@ taking over a map power station (about 220,000 for substations and line) stays t
 Checked by the headless tests `plants_starter` (a 1950 coal plant, two substations and the line to
 the largest town fit in the maximum loan, and the town is then supplied reliably) and `econ` (the
 first connection with the full maximum loan, interest included, is profitable in year 3).
+
+## 60. Demand by era keeps 1950 as the calibrated reference
+Per-inhabitant demand is the sum of six components (lighting, appliances, electric heating, air conditioning, electric vehicles, heat pumps), each with a weight by year, a seasonal factor by month (and climate) and a 24 hour profile; integer tables interpolated linearly by month (docs/opengtd/DEMAND.md). The 1950 to 1955 curve is exactly the original game curve (10 kW per inhabitant at the 18:00 peak, no seasons), so all scenarios, tutorials and tests set in 1950 keep their numbers; growth is relative to that reference (peak about x2.5, daily energy about x3 by 2020). Calendar year and month are used (eras are a calendar notion like vehicle introduction), not the economy date. Lighting has no seasonal factor, otherwise the 1950 calibration would change. The sub-tropical climate gets 2.5x air conditioning and 0.1x heating, sub-arctic 0.3x and 1.5x. The absolute MW remain "game" units; the economics agent balances prices at the 1950 level, and later decades sell more energy per inhabitant by design (decision 14).
+
+## 61. Industry demand and the power factor
+Industries (except power stations) are loads of the closest substation within 6 tiles of the industry (unchanged radius, now `GRID_INDUSTRY_CONNECT_RADIUS`). Demand = type table (MW at default production in 1950, average around the former flat 4 MW) x production level / 16 x power factor x industry era factor, flat over the day (a shift profile would add hourly ramps that trigger the dynamics and change the calibrated stability tests). The old drift (1 in 6 chance a month to change each cargo rate by 10%, which also gave processing industries a production rate out of nothing) is replaced by a saved, deterministic power factor per industry (50% to 200%): +2.5 points a month at >= 98% served, unchanged at 80-98%, -2 points below 80%, -0.5 points when not connected. The factor multiplies the produced cargo in `ProduceIndustryGoodsHelper` and the demand; vanilla random production changes are kept but count the served power share like a transported share (no extra Random() calls, so the vanilla random sequence is unchanged). No news for power driven changes (monthly steps are small; vanilla production news continue). Removing the old drift also removed its grid random draws, so the grid weather sequence after the first month differs from before.
+
+## 62. CO2, carbon price and CO2 targets
+(The intensities and the reference price were replaced at merge, see 66.)
+`GridPlantCO2Intensity(kind)` (coal 1.0, oil 0.8, gas 0.45 t/MWh as constants; the existing power station is coal) is the single place new plant kinds must be added; `GridPlantIsStorage(kind)` excludes storage from the intensity denominator. CO2 is accrued hourly in the monthly statistics; the carbon price (none before 2005, then a table by year) is a fraction of the standard electricity price per MWh (`GridReferencePrice`, tariff 100%), so it follows inflation and the future price table of the economics work: whoever replaces the tariff formula should keep `GridReferencePrice` as "standard price of 1 MWh". Targets (1990->2005 800 kg/MWh, 2005->2020 550, 2020->2035 250, 2035->2050 50) are per-company goals created by deity commands with raw-string texts (goal texts survive string table changes, see 36), checked in January of the deadline year over the previous 12 months. Missing a target has no extra fine: the carbon price is the money incentive.
+
+## 63. Reliability regulator
+Monthly, per company supplying towns: population weighted blackout minutes of its towns (SAIDI-like, a blackout hour is an hour under 90% served) and frequency events (UFLS + collapses, counted per company in the monthly statistics). Fines and bonuses are shares of the month's revenue at the standard price (so they scale with company size and inflation): up to 10% for blackouts over the standard (10% at twice the standard), up to 4% bonus below it, 3% per excess frequency event (max 5), 1% bonus for none. Standards tighten (240/120/60/20/10 minutes, 3/2/1/0 events from 1950/1970/1990/2010/2030). Booked in ledger category Regulator before the month closes. News only when the verdict changes, to avoid monthly spam. Companies without supplied towns are not evaluated.
+
+## 64. Ledger categories added without breaking old saves
+The original ledger arrays are saved as fixed-length arrays of 4 (table chunks check the length on load), so the new categories Carbon and Regulator are saved in separate `ext_*` arrays from savegame version `GridDemandCarbon` (377); the in-memory arrays have `GridLedger::End` entries. New categories must be appended to the `ext_*` arrays the same way.
+
+## 65. Sandbox scores as league tables
+Company value (OpenTTD's), reliability (12 months served/demand) and town growth (growth of the supplied population over 12 months) are shown in the grid overview and as three OpenTTD league tables created by deity commands at the first month (their IDs saved in the global grid state so they are not duplicated after loading; raw-string texts). This reuses the existing league table window instead of a new one.
+
+## 66. CO2 per plant technology, historic reference price, finance categories (merge of demand/carbon)
+The demand/carbon work met the player-built plants and the historic price table at merge:
+- CO2 of every plant is the direct CO2 of its technology in the plant table
+  (`GridPlantCO2Intensity(p)` = `GridPlantCO2PerMWh(p)`): the map power stations and coal 950 kg/MWh,
+  oil 800, open cycle gas 650, combined cycle 380, none for nuclear, hydro, wind, solar and storage.
+  The coarse per-kind constants (coal 1.0, oil 0.8, gas 0.45 t/MWh) are gone. Storage
+  (`GridPlantIsStorage`) is the storage kind: batteries and pumped hydro; neither emits CO2 nor
+  counts as generation in the CO2 intensity.
+- `GridReferencePrice()` (standard price of 1 MWh, the base of the carbon price and of the
+  regulator's revenue) is the 100 % tariff of the price table (120 pounds 2020s / 40 = 3 pounds in
+  1950, with inflation) instead of the earlier 1.5 pounds. The carbon price table (permille of the
+  reference price) thus gives about 30 pounds (2020s) per tonne in 2005 and 2018 and 84 in 2022,
+  close to the EU ETS.
+- The new ledger categories settle into the finance window like the others (decision 51): carbon
+  price -> aircraft running costs, shown as "Carbon Price"; regulator fines and bonuses -> ship
+  running costs, shown as "Regulator".
+- Savegame version `GridDemandCarbon` is 379 (after `GridLineTypes` 377 and `GridPlayerPlants` 378).
+- The headless carbon test expects CO2 = 0.95 t per MWh of map power station generation (it
+  expected 1.0 with the coarse constant).

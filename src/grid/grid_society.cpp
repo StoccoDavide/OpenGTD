@@ -30,6 +30,7 @@
 #include "grid_sim.h"
 #include "grid_line_types.h"
 #include "grid_plant_types.h"
+#include "grid_demand.h"
 
 #include "../table/strings.h"
 
@@ -212,31 +213,10 @@ void GridBuildTownLines(const Town *t, std::vector<std::string> &lines)
 			lines.push_back(GetString(STR_TOWN_VIEW_GRID_GROWTH_NORMAL));
 		}
 	} else {
-		lines.push_back(GetString(STR_TOWN_VIEW_GRID_NO_SUPPLY, FixToInt(GridTownPeakDemand(t))));
+		lines.push_back(GetString(STR_TOWN_VIEW_GRID_NO_SUPPLY, FixToInt(FixMul(GridTownPeakDemand(t), GridDemandDailyPeakNow()))));
 	}
 	lines.push_back(GetString(STR_TOWN_VIEW_GRID_OPPOSITION, ts.opposition / 10, ts.opposition >= GRID_OPPOSITION_REFUSE ? STR_TOWN_VIEW_GRID_OPPOSITION_REFUSING : STR_EMPTY));
 	if (ts.opposition > 0) {
 		lines.push_back(GetString(STR_TOWN_VIEW_GRID_OPPOSITION_CAUSES, ts.opp_pylons / 10, ts.opp_pollution / 10, ts.opp_blackouts / 10, ts.opp_price / 10));
 	}
-}
-
-/**
- * Monthly production changes of industries supplied with power.
- * @param ind Industry.
- * @param powered Share of served energy in permille, or -1 when not connected.
- */
-void GridOnIndustryMonth(Industry *ind, int powered)
-{
-	if (powered < 0) return;
-	/* One in six chance per month of a change. */
-	if (!GridChance(1, 6)) return;
-	for (auto &p : ind->produced) {
-		if (!IsValidCargoType(p.cargo)) continue;
-		if (powered >= 980) {
-			p.rate = static_cast<uint8_t>(std::min(255, p.rate + std::max(1, p.rate / 10)));
-		} else if (powered < 800) {
-			p.rate = static_cast<uint8_t>(std::max(1, p.rate - std::max(1, p.rate / 10)));
-		}
-	}
-	SetWindowDirty(WindowClass::IndustryView, ind->index);
 }

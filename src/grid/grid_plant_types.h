@@ -65,6 +65,7 @@ CommandCost GridCheckPlantBuild(TileIndex tile, ObjectType object, uint &extra);
 /* grid_plants.cpp */
 void GridPlantSetupNew(GridPlant *p);
 Fix GridPlantCO2PerMWh(const GridPlant *p);
+Fix GridPlantTypeCO2PerMWh(GridPlantType type);
 bool GridPlantPollutes(const GridPlant *p);
 void GridPlantBurnFuel(GridPlant *p, Fix mw);
 void GridPlantsBeginHour(uint hour);

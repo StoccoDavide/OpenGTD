@@ -224,6 +224,16 @@ Fix GridGetTariff(CompanyID c)
 }
 
 /**
+ * Standard electricity price (tariff 100 % of the price table, historic scale), the reference for
+ * the carbon price and the regulator.
+ * @return Money per MWh (fixed point, including inflation).
+ */
+Fix GridReferencePrice()
+{
+	return GridRunningPrice(GridPriceItem::Tariff);
+}
+
+/**
  * Get (or create) the ledger of a company.
  * @param c Company.
  * @return The ledger.
@@ -301,6 +311,8 @@ static constexpr ExpensesType GRID_LEDGER_EXPENSES[] = {
 	ExpensesType::TrainRun, // Fuel, shown as "Fuel".
 	ExpensesType::Property, // Maintenance, shown as "Infrastructure".
 	ExpensesType::RoadVehRun, // Penalties, shown as "Blackout Penalties".
+	ExpensesType::AircraftRun, // Carbon price, shown as "Carbon Price".
+	ExpensesType::ShipRun, // Regulator fines and bonuses, shown as "Regulator".
 };
 static_assert(std::size(GRID_LEDGER_EXPENSES) == to_underlying(GridLedger::End));
 
@@ -354,7 +366,10 @@ void GridOnMonthEconomy()
 		GridCompanyState &cs = it->second;
 		/* Close the month of the statistics. */
 		cs.cur_stats.income = -cs.month_money[to_underlying(GridLedger::Sales)];
-		cs.cur_stats.costs = cs.month_money[to_underlying(GridLedger::Fuel)] + cs.month_money[to_underlying(GridLedger::Maintenance)] + cs.month_money[to_underlying(GridLedger::Penalties)];
+		cs.cur_stats.costs = 0;
+		for (uint i = 0; i < to_underlying(GridLedger::End); i++) {
+			if (i != to_underlying(GridLedger::Sales)) cs.cur_stats.costs += cs.month_money[i];
+		}
 		for (const auto &[tid, ts] : _grid_towns) {
 			const Town *t = Town::GetIfValid(tid);
 			if (t == nullptr || ts.supplier != it->first) continue;
@@ -401,7 +416,8 @@ void GridBuildEconomyLines(CompanyID company, std::vector<std::string> &lines)
 	GridCompanyState &cs = GridGetCompanyState(company);
 	lines.push_back(GetString(STR_GRID_OVERVIEW_TARIFF, cs.tariff, static_cast<Money>(FixToInt(GridGetTariff(company) * 100))));
 	lines.push_back(GetString(STR_GRID_OVERVIEW_ENERGY, FixToInt(cs.month_energy), FixToInt(cs.last_energy)));
-	static const StringID names[] = { STR_GRID_LEDGER_SALES, STR_GRID_LEDGER_FUEL, STR_GRID_LEDGER_MAINTENANCE, STR_GRID_LEDGER_PENALTIES };
+	static const StringID names[] = { STR_GRID_LEDGER_SALES, STR_GRID_LEDGER_FUEL, STR_GRID_LEDGER_MAINTENANCE, STR_GRID_LEDGER_PENALTIES, STR_GRID_LEDGER_CARBON, STR_GRID_LEDGER_REGULATOR };
+	static_assert(std::size(names) == to_underlying(GridLedger::End));
 	for (uint i = 0; i < to_underlying(GridLedger::End); i++) {
 		lines.push_back(GetString(STR_GRID_OVERVIEW_LEDGER, names[i], -cs.month_money[i], -cs.last_money[i]));
 	}
