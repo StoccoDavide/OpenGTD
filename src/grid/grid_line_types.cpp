@@ -24,15 +24,42 @@
 /**
  * The line types. The standard line keeps exactly the values every line had before line types existed.
  * Cost and maintenance are factors relative to the standard line, whose price comes from the historic price table (grid_prices.h).
+ *
+ * The types are voltage classes (DECISIONS 71): light is a 33 kV wood pole line, standard a 132 kV
+ * line, heavy a 400 kV double circuit line on lattice towers, and the cable a 132 kV underground cable.
+ * Relative to the 132 kV line, real lines cost per km about 0.4 times (33 kV) and 4 times (400 kV
+ * double circuit), and carry about a quarter (33 kV) and 7-10 times (400 kV double circuit) the power.
+ * So light is the cheapest per km and the dearest per MW, and heavy the dearest per km and the
+ * cheapest per MW only when its capacity is used: it pays for bulk transfer, not for feeders.
+ * The series reactance per unit is 15 times higher at 33 kV and about 0.05 times at 400 kV; the
+ * table compresses these ratios (4 and 0.15 times) so that parallel lines of different classes
+ * still share flows visibly and the swing simulation stays accurate (see GridSimulateDynamics).
+ * Resistance and voltage (for the losses) are in #_grid_line_electrical.
  */
 static const GridLineTypeSpec _grid_line_types[] = {
 	/*  name                        MW   react  cost  maint  opp  storm span height width circuits colour */
-	{ STR_GRID_LINE_TYPE_LIGHT,     90,  1500,   14,    6,  500, 1400,   8,   38,    1,      1, Colours::Brown },
+	{ STR_GRID_LINE_TYPE_LIGHT,     50,  4000,   10,    4,  500, 1400,   8,   38,    1,      1, Colours::Brown },
 	{ STR_GRID_LINE_TYPE_STANDARD, 200,  1000,   25,   10, 1000, 1000,  10,   52,    1,      1, Colours::Grey },
-	{ STR_GRID_LINE_TYPE_HEAVY,    500,   450,   60,   22, 1800,  600,  10,   64,    2,      2, Colours::DarkBlue },
+	{ STR_GRID_LINE_TYPE_HEAVY,   1500,   150,  100,   40, 1800,  600,  10,   64,    2,      2, Colours::DarkBlue },
 	{ STR_GRID_LINE_TYPE_CABLE,    260,   350,  160,   30,    0,    0,   6,    0,    1,      1, Colours::Orange },
 };
 static_assert(std::size(_grid_line_types) == to_underlying(GridLineType::End));
+
+/**
+ * Voltage and conductor resistance of the line types, for the I^2 R losses.
+ * A tile is #GRID_TILE_LENGTH_M long. Typical values per km and phase: 33 kV wood pole line with a
+ * 150 mm2 aluminium conductor 0.18 ohm; 132 kV line with a 400 mm2 conductor 0.08 ohm; 400 kV double
+ * circuit with quad 400 mm2 bundles 0.018 ohm per circuit, so 0.009 ohm for the pair; 132 kV cable
+ * with 1000 mm2 copper 0.03 ohm. The loss of a span carrying P MW is P^2 R / V^2 (MW, R in ohm, V in kV).
+ */
+static const GridLineElectrical _grid_line_electrical[] = {
+	/*  kV  milliohm per tile */
+	{  33,  90 },
+	{ 132,  40 },
+	{ 400,   5 },
+	{ 132,  15 },
+};
+static_assert(std::size(_grid_line_electrical) == to_underlying(GridLineType::End));
 
 /**
  * Whether a value is a valid line type (commands get it from the network).
@@ -78,6 +105,35 @@ Fix GridLineTypeMonthlyOM(GridLineType type, uint length)
 	return GridMonthlyOM(GridPriceItem::LineTile, length) * GetGridLineTypeSpec(type).maintenance / GetGridLineTypeSpec(GridLineType::Standard).maintenance;
 }
 
+/**
+ * Voltage and resistance of a line type.
+ * @param type Line type; invalid values give the standard line.
+ * @return The electrical data.
+ */
+const GridLineElectrical &GetGridLineElectrical(GridLineType type)
+{
+	if (!IsValidGridLineType(type)) type = GridLineType::Standard;
+	return _grid_line_electrical[to_underlying(type)];
+}
+
+/**
+ * Loss coefficient of a run of line: its losses in MW are this times the square of the flow in MW.
+ * @param type Line type.
+ * @param length Length in tiles.
+ * @return Coefficient R / V^2 in ohm per kV^2, scaled by #GRID_LOSS_COEFF_SCALE.
+ */
+uint64_t GridLineLossCoefficient(GridLineType type, uint length)
+{
+	const GridLineElectrical &e = GetGridLineElectrical(type);
+	/* milliohm -> ohm is 1e-3; the result is scaled by 1e12, so multiply by 1e9. */
+	return static_cast<uint64_t>(e.milliohm_per_tile) * length * (GRID_LOSS_COEFF_SCALE / 1000) / (static_cast<uint64_t>(e.kv) * e.kv);
+}
+
+/**
+ * Thermal limit of a line type including the test-only rating divisor.
+ * @param type Line type.
+ * @return Rating in MW (fixed point).
+ */
 Fix GridLineTypeRating(GridLineType type)
 {
 	return FixFromInt(GetGridLineTypeSpec(type).rating) / _grid_test_rating_divisor;
