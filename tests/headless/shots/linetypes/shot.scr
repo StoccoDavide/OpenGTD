@@ -1,0 +1,4 @@
+gtd_show closeall
+gtd_probe_window 2151
+gtd_overlay wires
+schedule on-next-calendar-month scripts/shot2.scr

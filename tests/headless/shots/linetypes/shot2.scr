@@ -1,0 +1,4 @@
+gtd_show closeall
+zoomto 1
+screenshot viewport no_con linetypes
+gtd_linetypes

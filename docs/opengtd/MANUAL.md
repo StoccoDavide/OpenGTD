@@ -303,7 +303,7 @@ line and island.
 Choose the type in the *Line type* dropdown of the toolbar before you use *Line*, *Planner*
 or *Rebuild*.
 
-![Line types: a light line, a standard line, a heavy double circuit and an underground cable](img/linetypes.png)
+![Test rows of the line types in the Wires overlay: heavy double circuits (blue, tall pylons), a standard line (black) and an underground cable (orange)](img/linetypes.png)
 
 | | Light line | Standard line | Heavy double circuit | Underground cable |
 |---|---|---|---|---|
@@ -351,7 +351,9 @@ A game needs no map power station: you can build and own your generation. Pick a
 technology in the *Plant* list, then click the site. The list shows capacity, build price,
 fuel and CO2; technologies not yet invented are greyed with their first year.
 
-![Player-built plants: coal, gas, hydro, nuclear and pumped hydro around a lake](img/plants.png)
+![Player-built plants on a 2020 map: coal, oil, gas, hydro, nuclear, pumped hydro, wind, solar and a battery between a river and a lake](img/plants.png)
+
+![The Plant list of the toolbar in 2020: every technology with capacity, build price, fuel and CO2](img/plant_picker.png)
 
 | Technology | MW | From | Fuel, efficiency | CO2 kg/MWh | Ramp per hour | Minimum output | Site | Build price (1950 £) |
 |---|---|---|---|---|---|---|---|---|
@@ -425,9 +427,11 @@ moves up. The structure window of each plant shows its current fuel cost per 100
 An interconnector is a tie to the grid of the neighbouring country beyond the map edge.
 
 - **Build it** with *Interconnector* (hotkey 0): click one of your substations within **6
-  tiles of the map edge**. Each click raises its level: **100, 250, 500 MW**. Ctrl+click
-  lowers it; lowering costs a tenth of the price of the removed level, and lowering level 1
-  removes it. It is removed with its substation. There is no unlock year.
+  tiles of the map edge**. Each click raises its level: **100, 250, 500 MW** (at medium
+  construction costs, before inflation: £320,000 for the first level, £400,000 more for the
+  second, £640,000 more for the third). Ctrl+click lowers it; lowering costs a tenth of the
+  price of the removed level, and lowering level 1 removes it. It is removed with its
+  substation. There is no unlock year.
 - **Market price.** The neighbouring grids sell and buy at a market price that follows the
   fuel cost of an average coal plant of the year: cheap at night (below the coal cost) and
   dear in the evening peak (above it), dearer in winter, with a yearly and a daily
@@ -437,8 +441,8 @@ An interconnector is a tie to the grid of the neighbouring country beyond the ma
   than the market, and whatever is still missing is imported rather than shed.
 - **Export.** When not importing, the interconnector exports renewable and must-run surplus
   that no storage takes, then spare capacity of plants cheaper than the market.
-- **Money.** Imports are booked as fuel, exports as sales. Maintenance is charged per level
-  every month.
+- **Money.** Imports are booked as fuel, exports as sales. Maintenance is £500 per level and
+  month (before inflation).
 - **Frequency support.** After a disturbance the neighbouring grid acts as a big, stiff
   machine with a fast governor, limited to the capacity of the link. An island with an
   interconnector rides through faults much better (section 15).
