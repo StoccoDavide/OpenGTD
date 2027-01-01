@@ -568,3 +568,113 @@ docs/opengtd/BALANCE.md. Changes (tables and two small functions):
 - **ECONOMICS.md** states that the interconnector market follows coal fuel plus its carbon price.
 - The balance matrix (BALANCE.md) was rerun after the interconnector change and the merge of main:
   identical results.
+
+## 71. Failure state: the regulator revokes the supply licence
+ASSESSMENT_1 #1: money went to -£1.41bn and the game went on, because OpenTTD keeps the local
+company alive in single player (`economy.cpp`, `CompanyCheckBankrupt`).
+- **Two ways to lose the licence**, one path (`GridRevokeLicence`, `grid_regulator.cpp`):
+  - **Insolvency**: OpenTTD's own bankruptcy counter (cash minus loan below minus the maximum
+    loan). Its "in trouble" news after 4 months is the warning. After 10 months the single player
+    branch, which used to "leave the company playing", now revokes the licence. Multiplayer and AI
+    companies keep OpenTTD's removal unchanged.
+  - **Unreliable supply**: a month in which the company's grid serves less than 80 % of its
+    demand is a strike; a better month removes one. A news warning at 6, revocation at 12.
+    A company whose grid serves nothing at all is not judged (a town substation built before
+    its plant would otherwise count).
+- **Effect**: the decision is game state (`GridCompanyState::licence`, saved since `GridRules`),
+  made in the monthly loop on every client. The news "Supply licence revoked!" uses the company
+  face like OpenTTD's bankruptcy. The local company in single player gets the end of game chart
+  and the high score table (`ShowEndGameChart`, which pauses the game like the end year does).
+  Grid commands of that company are then refused (`GridCheckLicence` in structure build, line
+  build and upgrade, tariff and interconnector). Other companies are removed with
+  `CompanyCtrlAction::Delete` (reason bankrupt), posted only by the server in multiplayer; the
+  revocations of a month are collected first because the removal deletes the ledger.
+- Chosen over "forced administration with a new company" because OpenTTD cannot delete the
+  last company in single player and a restart loses the history the player wants to see.
+- Tests: `gtd_rulestest licence` (refused commands, end screen, pause), `rules_insolvent`
+  (revoked in November 1950 after OpenTTD's 10 months, 4+ warned months logged),
+  `rules_unreliable` (demand x4: warning at 6 strikes, revoked at 12, January 1951).
+
+## 72. Tariff: price elasticity, monthly average tariff, remembered opposition, price cap
+ASSESSMENT_1 #3: sales scaled with the tariff and demand ignored it, so 300 % was about 13 times
+as profitable as 100 %; opposition was resampled on the 1st of the month.
+- **Elasticity** (`GridTariffDemandPermille`, table, linear between): 50 % 1.15, 75 % 1.06,
+  100 % 1.00, 125 % 0.93, 150 % 0.85, 200 % 0.68, 250 % 0.52, 300 % 0.40. Near the standard price
+  this is a short-run elasticity of about -0.3; far above it customers switch fuels and generate
+  their own, so revenue peaks at about 200 % (x1.36). It scales town demand
+  (`GridTownPeakDemand`, one line in `grid_sim.cpp`) and industry demand by the supplier's
+  current tariff, so sales and demand respond at once.
+- **Monthly average tariff**: the tariff of every company is sampled daily (`tariff_sum`,
+  `tariff_days`) and closed into `avg_tariff` at the end of the month. Price opposition, town
+  growth, the service level and the price cap use it. This removes the month boundary dodge
+  without a cooldown (the tests and the economy tutorial change the tariff several times in a
+  tick). Old saves start with `avg_tariff = tariff`.
+- **Opposition with memory**: the price opposition moves a quarter of the way towards its target
+  each month (at least 0.1 %); the target is 4 % per 10 % above 100 %, at most 80 %, so a very
+  high price alone makes a town refuse construction (60 %) after a few months.
+- **Growth**: the growth interval scales with the average tariff (70-300 %) and once more with
+  1/demand share; the factor is clamped to 0.4-6.0 (was 0.4-2.0).
+- **Price cap** (RPI-X like, in the regulator table): 200 % from 1950, 180 % 1970, 160 % 1990,
+  150 % 2010, 140 % 2030. Revenue above the cap (energy served x standard price x excess) is
+  clawed back with 20 % surcharge into *Regulator*, with a news item.
+- **Measured** (`rules_tariff` / `rules_tariff300`, the econ setup at Low, year 1951): 100 %
+  profit £23,992; 300 % £12,016 (sales £153k instead of £125k x 3, fuel £16k, £4k clawed back a
+  month). At 300 % price opposition reaches 80 % (refusing) and the town stays at 11 houses in
+  three years, where at 100 % it grows from 11 to 21. 300 % is now worse than 100 %; the best
+  tariff is about 150-200 %, where the player trades profit against growth and opposition.
+
+## 73. Map power stations have a purchase price
+ASSESSMENT_1 #8: a takeover cost £134k (substation and line) against £1.65M for an own 30 MW plant.
+- The first substation that reaches a map power station no substation reaches yet pays its
+  book value as part of its build cost (`GridSubstationTakeoverPrice` in `GridCheckStructureBuild`,
+  saved state only, decision 68): 50 % of a new coal plant of the same capacity, written off
+  over 40 years (industry construction date) to at least 25 %. A new 40 MW station: £1M at
+  medium costs, £750k at Low. Per MW still about half of a new plant, because the station is
+  second hand, sited by the map and cannot be chosen.
+- Ownership still follows the closest substation (topology rebuild). A competitor who builds
+  closer to a station another company runs does not pay (the owner keeps it while it has a
+  substation in range); a station given up is not refunded. Both are accepted simplifications.
+- The econ test still fits the loan (£2M) and is profitable in its third year.
+- Test: `gtd_rulestest takeover` (price, paid with the substation, cheaper per MW than a new
+  plant, nothing more to pay afterwards).
+
+## 74. Regulator fines scale with the failures
+ASSESSMENT_1 (weak region: 134 collapses a month cost like 5).
+- Every frequency event over the standard is fined 3 % of the month's revenue (no count cap).
+- Blackout minutes are fined 10 % per multiple of the standard by which they exceed it (was:
+  at most 10 % at twice the standard), at most 40 %.
+- The reliability fines of a month are capped at 100 % of its revenue (at the standard tariff).
+- Unit test expectations changed: `GridRegulatorAmount(10000, 1000, 120, 1, 2)` was 1000 (10 %),
+  now 4000 (40 %: 7.3 multiples over, capped), as intended by this decision; new checks for
+  22 vs 7 events and the 100 % cap at 134 events.
+
+## 75. Test money and scenario starting money
+- The test console commands gave `INT64_MAX / 4` (about £2.3 quintillion), which overflowed the
+  status bar. They now call `GridGiveTestMoney`: at least £100M (`GRID_TEST_MONEY`).
+  `gtd_setmoney` (dev, clamped to +/- £100M) sets cash for the failure tests.
+- `gtd_scenario` ends by giving the player the maximum loan as cash (£2M in 1950), whatever the
+  helpers that built the region left. All four shipped scenarios were regenerated (seed 4242,
+  `tests/headless/mk_*`); the headless tests check that every `scenario/*.sav` starts with
+  0 < money <= £100M. The previous weak region save (before line types) moved to
+  `tests/fixtures/opengtd_weak_region_pre_linetypes.sav`, where the old-save line type test
+  reads it, so regenerating the scenario does not weaken that test.
+
+## 76. Interconnectors: capacity fee and scarcity price
+ASSESSMENT_1 #9: an import-only grid was a money machine before 2005.
+- **Scarcity price**: imports pay the market price times a factor of the imported share of the
+  island's demand (1.0 to 20 %, 1.25 at 40 %, 1.7 at 60 %, 2.3 at 80 %, 3.0 at 100 %);
+  `GridImportPrice` is applied where the dispatch stores the flow (one call in `grid_sim.cpp`).
+  The merit order still uses the market price: the factor is a bill after the fact, and it only
+  matters when the import is a large share, when local plants are short anyway.
+- **Capacity fee**: £20,000 per MW and year (2020s pounds), like a transmission use-of-system
+  charge, booked with the interconnector maintenance.
+- Measured (`rules_import`, 1990, 634 inhabitants, 100 MW link, Low): sales £280k, imports
+  £328k, maintenance and fees £45k: an operating loss of about £90k in the first year.
+
+## 77. Towns decline after a long very poor supply
+ASSESSMENT_1 §4.6: towns never shrank.
+- A supplied town below 50 % reliability for more than 6 months in a row (`poor_months`, saved)
+  loses one house per 50 (at least one) each month, the farthest from the centre first (a
+  deterministic ring scan with `ClearTownHouse`, protected houses skipped through
+  `CanDeleteHouse`). Growth already stops below 70 % (service level 0).
+- Test `rules_unreliable`: town 3 goes from 58 to 55 houses after its 7th poor month.

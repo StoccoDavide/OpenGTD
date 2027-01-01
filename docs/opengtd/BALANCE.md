@@ -159,6 +159,51 @@ What changed:
   `max_loan = 30000000`, 5 years) builds, serves 99.9-100 % and has no frequency event with its
   default governor (56 MW/Hz, 0.2 s), although its daily load ramps run the swing simulation.
 
+### With the game rules of decisions 71-77 (licence, tariff response, price cap, station price, import price, fines)
+
+Rerun of the whole matrix (same player, 10 years; `tools/balance_matrix.sh`). The scripted
+player builds its own plants on maps without industries, so the station purchase price and the
+import price do not apply to it; it never changes the tariff. What changes is the failure state
+and the fines:
+
+- **Every `auto` run** (both seeds, 1950, 1975, 2000, 2020) is unchanged in substance: same
+  plants, 100 % reliability, operating profit within 0.3 % of the table above, no licence strike
+  and no negative money. Net cash differs by at most £0.2M (`auto_1950_31337` £0.81M against
+  £1.01M). The eras stay playable.
+- **Runs that fail now end the game** (the game pauses at the end of game chart, so their last
+  year is the year of the revocation):
+  - insolvent: `neglect_1950` (1953), `battery_2020` (2021), `coal_2020` (2023), `ccgt_2020`
+    (2029);
+  - unreliable (12 months below 80 % served): `passive_1950` (1959), `neglect_2000` (2007),
+    `ccgt_2000_15y` (2013, the grid the script never reinforces, see the limitation below).
+- **Fines**: the neglected grids pay much more to the regulator (`neglect_1950` £359k in its
+  last year against £78k; `passive_2000` £733k against £169k; `coal_2000_15y` £2.26M against
+  £0.52M), because every frequency event counts and the blackout fine grows with the minutes.
+
+| Run | Plant at start | Spent | Net cash (money - loan) at end | Lowest money | Payback year | Operating profit last year | Sales last year | Fuel | Carbon | Penalties | Regulator | Reliability last year | Population | Peak / firm MW |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| auto_1950_31337 | 1xcoal | 1345406 | 809388 | 124582 | 1959 | 1420295 | 1999218 | 542160 | 0 | 0 | -99961 | 100.0% | 8466 | 116 / 140 |
+| auto_1950_4242 | 1xcoal | 1244250 | 2018206 | 128972 | 1957 | 1462607 | 2032146 | 551090 | 0 | 0 | -101608 | 100.0% | 8816 | 117 / 140 |
+| auto_1975_31337 | 1xcoal | 1170000 | 1480818 | 86193 | 1983 | 831268 | 1166726 | 317296 | 0 | 0 | -58336 | 100.0% | 3147 | 72 / 90 |
+| auto_1975_4242 | 1xcoal | 1170000 | 804283 | 135906 | 1982 | 1626296 | 2252526 | 612639 | 0 | 0 | -112626 | 100.0% | 6465 | 154 / 175 |
+| auto_2000_31337 | 2xccgt | 1545000 | 6292774 | 185077 | 2001 | 1534875 | 2180107 | 600273 | 49163 | 0 | -109006 | 100.0% | 5089 | 123 / 160 |
+| auto_2000_4242 | 2xccgt | 1690593 | 10115252 | 197664 | 2002 | 2384697 | 3385321 | 932118 | 76457 | 0 | -169266 | 100.0% | 8955 | 219 / 280 |
+| auto_2020_31337 | 1xccgt +2w +2s | 1254374 | 551066 | 96989 | 2028 | 406810 | 1132343 | 410801 | 306823 | 0 | -56617 | 100.0% | 2420 | 66 / 80 |
+| auto_2020_4242 | 1xccgt +2w +2s | 1326280 | -76558 | 93307 | never | 548456 | 1659761 | 623680 | 465728 | 0 | -82988 | 100.0% | 3640 | 90 / 120 |
+| battery_2020 | 1xccgt +2w +2s +1b | 1794374 | -1791578 | 108422 | never | 0 | 0 | 0 | 0 | 0 | 0 | 100.0% | 0 | 72 / 60 |
+| ccgt_2000_15y | 2xccgt | 1690593 | 6595207 | 197664 | 2002 | -1205976 | 3654565 | 867457 | 123206 | 2553214 | 1119965 | 79.2% | 11872 | 297 / 360 |
+| ccgt_2005 | 2xccgt | 1690593 | 9880795 | 178140 | 2007 | 2704824 | 3639226 | 771681 | 178290 | 0 | -181962 | 100.0% | 8829 | 211 / 240 |
+| ccgt_2020 | 2xccgt | 1690593 | -1890212 | -260212 | never | 831858 | 3877573 | 1546256 | 1110200 | 233624 | -57825 | 97.8% | 9591 | 241 / 305 |
+| coal_2000_15y | 1xcoal | 1253625 | 9211941 | 134177 | 2003 | -301290 | 5803334 | 1221138 | 678455 | 1689091 | 2263300 | 90.2% | 15817 | 386 / 260 |
+| coal_2005 | 1xcoal | 1253625 | 1263348 | 155462 | 2012 | 2080768 | 3028502 | 562662 | 370291 | 0 | -151425 | 100.0% | 8045 | 194 / 230 |
+| coal_2020 | 1xcoal | 1253625 | -2507989 | -587989 | never | -651335 | 1333496 | 1323587 | 624533 | 0 | -66675 | 100.0% | 3079 | 75 / 80 |
+| neglect_1950 | 1xcoal | 1466435 | -2090318 | -510318 | never | -260002 | 692719 | 214708 | 0 | 301660 | 359373 | 86.0% | 4038 | 41 / 30 |
+| neglect_2000 | 2xccgt | 1663687 | -1010897 | 201541 | 2002 | -1064598 | 1894794 | 471074 | 60098 | 1582749 | 738970 | 76.1% | 6289 | 152 / 80 |
+| nuclear_1975 |  (FAIL) | 0 | -65100 | 74900 | never | -3100 | 0 | 0 | 0 | 0 | 0 | 100.0% | 0 | 0 / 0 |
+| passive_1950 | 1xcoal | 1244250 | -1237368 | 112632 | never | -264770 | 708501 | 195448 | 0 | 440923 | 276316 | 81.1% | 3851 | 48 / 30 |
+| passive_2000 | 2xccgt | 1690593 | 477050 | 197664 | 2001 | -891650 | 1878804 | 517312 | 42375 | 1370848 | 732734 | 78.5% | 6152 | 149 / 80 |
+| wind_1990 | 1xccgt +2w | 1425000 | 3172475 | 142368 | 1993 | 716138 | 816910 | 84392 | 0 | 0 | -40846 | 100.0% | 1973 | 49 / 80 |
+
 Limitation of the scripted player: it never reinforces lines. Once the peak of one substation
 passes about 240 MW, standard lines (200 MW) start to trip (`ccgt_2000_15y` and `ccgt_2020`
 from 2029: 62 and 264 trips, reliability 64-87 %). A human player upgrades trunk lines to
