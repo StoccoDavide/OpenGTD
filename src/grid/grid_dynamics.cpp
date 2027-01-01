@@ -373,6 +373,8 @@ bool EstimateDamping(const std::vector<Fix> &pp, Fix &zeta)
 
 /**
  * Detect a growing oscillation: the envelope at the end of the run is more than twice the envelope after the first transient.
+ * A late envelope below 1/32 of the first swing is rounding noise of the fixed point solution after a decayed
+ * transient (seen as false collapses of well damped single machine islands), not growth.
  * @param pp Peak to peak amplitudes of successive half cycles.
  * @return True if the oscillation grows.
  */
@@ -386,7 +388,7 @@ bool IsGrowing(const std::vector<Fix> &pp)
 	Fix early = 0, late = 0;
 	for (size_t k = n / 4; k < n / 2; k++) early = std::max(early, pp[k]);
 	for (size_t k = 3 * n / 4; k < n; k++) late = std::max(late, pp[k]);
-	if (late < PEAK_FLOOR) return false;
+	if (late < PEAK_FLOOR || late < pp[0] / 32) return false;
 	return late > 2 * early;
 }
 
