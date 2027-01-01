@@ -148,3 +148,62 @@ No OpenGFX sprite exists for them, so they stay procedural (no new sprite files)
 
 ## 40. Grid statistics are monthly aggregates per company, saved (GridStatistics)
 Each company's grid state keeps the running month and the last 24 months: demand, served energy, generation per plant kind, lowest frequency deviation of the month's dynamic events, income, costs and population/houses of supplied towns. They are updated by the deterministic hourly step (fixed point) and closed in the monthly economy, included in the grid state hash and saved in the GCMP chunk from savegame version GridStatistics (375). The whole-map view sums all companies. Hourly history over the last days was not kept: it would cost 24x the state for little gameplay value. The "Grid statistics" window reuses BaseGraphWindow (graph_gui.cpp) with a company selector and pages (energy, reliability, frequency nadir, income and costs, supplied towns) and is opened from the grid toolbar and the overview window. Its strings are in a block marked `# ## OpenGTD statistics` at the end of english.txt (a line starting with exactly "##" is a strgen pragma and breaks the build, hence the leading "# ").
+
+## 41. Player-built power plants are single-tile grid objects (GridPlayerPlants)
+Coal, oil, open cycle gas, combined cycle gas, hydro, nuclear and pumped hydro are new object types 10-16
+(one tile each, like wind, solar and batteries) built with the normal BuildObject command; a larger
+plant is "a tile with a higher capacity" rather than a multi-tile object, so every grid hook (build,
+demolish, owner change, drawing, structure window) keeps working per tile. `NEW_OBJECT_OFFSET` moves
+from 10 to 32: types 17-31 are reserved (disabled specs) so further OpenGTD structures need no
+renumbering. Saves before `GridBase` shift NewGRF object types from 5, saves from `GridBase` to before
+`GridPlayerPlants` from 10 (object types in afterload, id mappings in the OBID chunk). Merge note: the
+`wip/e2e-tests` branch adds `object_sl_grid.h` helpers and a unit test for the pre-GridBase shift;
+they must learn the second offset (`GRID_BASE_NEW_OBJECT_OFFSET`).
+`GridPlant` gets a saved `type` (technology, `GridPlantType`); older saves derive it from the kind.
+The saved `kind` stays a coarse class with its four values (the statistics array is saved with
+that length): coal, oil, gas, hydro and nuclear are `Thermal` (synchronous machines with governors,
+default gain 30 MW/Hz per 80 MW), pumped hydro is `Battery` (storage). Map power station industries
+keep working as before (`GridPlantType::IndustryThermal`) but are optional: a game without any
+industry is playable with player-built plants (headless test `plants`).
+
+## 42. One table for all plant technologies; gameplay scale
+`src/grid/grid_plant_types.cpp` holds capacity, minimum stable output, ramp, fuel, efficiency,
+direct CO2 per MWh, capex and O&M per MW, storage hours, availability years, siting rules and
+opposition of every technology. Units are scaled to the game (10 kW per inhabitant, 200 MW line
+rating): coal 30 MW, oil 20, gas turbine 25, combined cycle 80, hydro 20, nuclear 150, pumped hydro
+40 MW. Costs are in pounds of the base year with inflation (same unit as the existing structures);
+their order follows generic public figures (IEA/NEA projected costs, EIA capital costs, IPCC AR5
+emission factors), their level is calibrated so a first coal plant is affordable with the starting
+loan. The economics work (1950-based historic price table) is to be unified with this table at
+merge: prices there, technology data here. Fuel of player-built plants is bought on the market each
+hour at a price per MWh of heat (coal matches the existing 150 pounds per tonne at 36 %); cheaper
+fuel near mines and wells is left to the fuel market work.
+
+## 43. Unlock years apply in free play only
+Each technology can be built from its first year (coal, oil, hydro always; pumped hydro 1930; gas
+turbine 1955; nuclear 1960; wind 1980; combined cycle 1990; solar 2000; batteries 2010), including
+the existing wind, solar and battery buttons. The tutorials and the weak region (any game with a
+scenario set) are exempt, because they were designed with all technologies available from 1950.
+Merge note: headless tests that build wind, solar or batteries in a free 1950 game (the e2e
+`renew` test) must start in a later year (`-t 2015`).
+
+## 44. Siting rules are checked by the build command
+Within DistanceMax: coal, oil and combined cycle need water (sea, lake, river or canal) within 4
+tiles for cooling, nuclear within 3; the open cycle gas turbine needs none (air cooled). Hydro needs
+a river within 2 tiles and a height difference of 2 levels within 3 tiles; pumped hydro needs
+water within 3 tiles and 3 levels within 4 tiles. Nuclear adds 70 % opposition inside a town's
+concern radius (always refused) and 35 % up to twice that distance (refused when the town's
+opposition reaches 60 %, else a permit surcharge); every plant adds lasting opposition to the
+"structures" cause of nearby towns (nuclear 30 %), and fuel burning plants pollute as the map power
+stations do (nuclear and hydro do not).
+
+## 45. Merit order dispatch with ramps, must-run, hydro water and pumped storage
+Per island and hour: must-run output first (nuclear at least 70 % and at most 10 %/h down; hydro
+minimum flow 20 %), then wind and solar, then in the evening peak (17-21 h) hydro and storage, then
+fuel burning plants by fuel cost per MWh (fuel price / efficiency; plants of equal cost share in
+proportion to availability, which reproduces the previous dispatch exactly for map power stations),
+then outside the peak hydro and storage. Plants ramp up by their ramp rate per hour from the previous
+hour's output (map power stations are unlimited, as before). Hydro has 12 full-power hours of water
+per day (refilled at midnight, saved in the plant's `soc`). Surplus must-run and renewable output
+and, at night (0-5 h), spare fuel-burning capacity (cheapest first) charge batteries and pumped hydro
+(round trip 90 % and 75 %); what cannot be used is curtailed.

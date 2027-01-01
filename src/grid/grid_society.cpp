@@ -28,6 +28,7 @@
 #include "../command_func.h"
 #include "grid.h"
 #include "grid_sim.h"
+#include "grid_plant_types.h"
 
 #include "../table/strings.h"
 
@@ -61,7 +62,7 @@ static void GridUpdateOpposition(const Town *t, GridTownState &ts)
 			case OBJECT_SUBSTATION: pylons += 20; break;
 			case OBJECT_WIND_TURBINE: pylons += 60; break;
 			case OBJECT_BATTERY: pylons += 10; break;
-			default: break;
+			default: pylons += GridPlantStructureOpposition(o->type); break; // player-built power plants
 		}
 	}
 	ts.opp_pylons = static_cast<uint16_t>(std::min(600u, pylons));
@@ -69,7 +70,7 @@ static void GridUpdateOpposition(const Town *t, GridTownState &ts)
 	/* Pollution: thermal output weighted by closeness. */
 	int64_t pollution = 0;
 	for (const GridPlant *p : GridPlant::Iterate()) {
-		if (p->kind != GridPlantKind::Thermal || p->output <= 0) continue;
+		if (!GridPlantPollutes(p) || p->output <= 0) continue;
 		uint d = DistanceMax(p->tile, t->xy);
 		if (d > 20) continue;
 		pollution += FixToInt(p->output) * 20 / std::max(2u, d);

@@ -70,6 +70,7 @@ std::vector<TownID> GridGetBusTowns(TileIndex tile);
 void GridBuildStructureLines(TileIndex tile, std::vector<std::string> &lines);
 
 /* grid_economy.cpp */
+Fix GridMoneyUnit();
 void GridConsumeFuel(GridPlant *p, Fix mw);
 void GridAccountBusHour(uint32_t bus, Owner owner, Fix served);
 void GridOnMonthEconomy();

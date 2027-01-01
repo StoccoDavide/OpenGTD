@@ -26,6 +26,7 @@ enum GridToolbarWidgets : WidgetID {
 	WID_GRT_OVERVIEW, ///< Open the grid overview.
 	WID_GRT_HELP, ///< Open the OpenGTD manual.
 	WID_GRT_STATISTICS, ///< Open the grid statistics graph.
+	WID_GRT_PLANT, ///< Choose and build a power plant.
 };
 
 /** Widgets of the #GridOverviewWindow class. */

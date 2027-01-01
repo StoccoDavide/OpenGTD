@@ -6292,3 +6292,46 @@ STR_GRID_STATS_Y_MHZ                                            :{COMMA} mHz
 STR_GRID_STATS_PAGE_TOWNS                                       :Supplied towns
 STR_GRID_STATS_SERIES_POPULATION                                :Population
 STR_GRID_STATS_SERIES_HOUSES                                    :Houses
+
+# ## OpenGTD player-built plants
+STR_LAI_OBJECT_DESCRIPTION_COAL_PLANT                           :Coal power station
+STR_LAI_OBJECT_DESCRIPTION_OIL_PLANT                            :Oil power station
+STR_LAI_OBJECT_DESCRIPTION_GAS_OCGT                             :Gas turbine power station
+STR_LAI_OBJECT_DESCRIPTION_GAS_CCGT                             :Combined cycle gas power station
+STR_LAI_OBJECT_DESCRIPTION_HYDRO_PLANT                          :Hydro power station
+STR_LAI_OBJECT_DESCRIPTION_NUCLEAR_PLANT                        :Nuclear power station
+STR_LAI_OBJECT_DESCRIPTION_PUMPED_HYDRO                         :Pumped hydro storage
+STR_GRID_PLANT_NAME_INDUSTRY                                    :Power station (industry)
+STR_GRID_PLANT_NAME_WIND                                        :Wind turbine
+STR_GRID_PLANT_NAME_SOLAR                                       :Solar farm
+STR_GRID_PLANT_NAME_BATTERY                                     :Battery storage
+STR_GRID_PLANT_NAME_COAL                                        :Coal power station
+STR_GRID_PLANT_NAME_OIL                                         :Oil power station
+STR_GRID_PLANT_NAME_GAS_OCGT                                    :Gas turbine (open cycle)
+STR_GRID_PLANT_NAME_GAS_CCGT                                    :Combined cycle gas
+STR_GRID_PLANT_NAME_HYDRO                                       :Hydro power station
+STR_GRID_PLANT_NAME_NUCLEAR                                     :Nuclear power station
+STR_GRID_PLANT_NAME_PUMPED_HYDRO                                :Pumped hydro storage
+STR_GRID_FUEL_NONE                                              :no fuel
+STR_GRID_FUEL_COAL                                              :coal
+STR_GRID_FUEL_OIL                                               :oil
+STR_GRID_FUEL_GAS                                               :gas
+STR_GRID_FUEL_URANIUM                                           :uranium
+STR_GRID_TOOLBAR_PLANT                                          :Plant
+STR_GRID_TOOLBAR_PLANT_TOOLTIP                                  :{BLACK}Build a power station: choose the technology (coal, oil, gas, hydro, nuclear, pumped hydro, wind, solar, battery). Each needs a suitable site and is available from its year
+STR_GRID_PLANT_PICKER_ITEM                                      :{STRING}: {NUM} MW, {CURRENCY_SHORT}, {STRING}, {NUM} kg CO2/MWh
+STR_GRID_PLANT_PICKER_ITEM_LOCKED                               :{STRING}: available from {NUM}
+STR_GRID_PLANT_SUMMARY                                          :{STRING}: {NUM} / {NUM} MW
+STR_GRID_PLANT_SUMMARY_STORAGE                                  :{STRING}: {NUM} / {NUM} MW, stored {NUM} / {NUM} MWh
+STR_GRID_PLANT_DETAIL_FUEL                                      :Fuel: {STRING}, efficiency {NUM}%, fuel cost {CURRENCY_LONG} per 100 MWh
+STR_GRID_PLANT_DETAIL_OPERATION                                 :Minimum stable output {NUM}%, ramp {NUM}% per hour, CO2 {NUM} kg/MWh
+STR_GRID_PLANT_DETAIL_GOVERNOR                                  :Governor gain {NUM} MW/Hz, delay {NUM}.{NUM} s
+STR_GRID_PLANT_DETAIL_MAINTENANCE                               :Maintenance {CURRENCY_LONG} per year
+STR_GRID_OVERVIEW_POWER_STATIONS                                :Power stations: {NUM} ({NUM} MW)
+STR_ERROR_GRID_PLANT_NOT_YET_AVAILABLE                          :{WHITE}... {STRING} is not available before {NUM}
+STR_ERROR_GRID_PLANT_NO_LONGER_AVAILABLE                        :{WHITE}... {STRING} is no longer built after {NUM}
+STR_ERROR_GRID_PLANT_NEEDS_COOLING_WATER                        :{WHITE}... needs cooling water (sea, lake, river or canal) within {NUM} tiles
+STR_ERROR_GRID_PLANT_NEEDS_RESERVOIR_WATER                      :{WHITE}... needs water (sea, lake, river or canal) within {NUM} tiles for the lower reservoir
+STR_ERROR_GRID_PLANT_NEEDS_RIVER                                :{WHITE}... needs a river within {NUM} tiles
+STR_ERROR_GRID_PLANT_NEEDS_HEIGHT                               :{WHITE}... needs a height difference of {NUM} levels within {NUM} tiles
+STR_ERROR_GRID_PLANT_TOWN_REFUSES                               :{WHITE}... the citizens of {TOWN} refuse this power station so close to their town

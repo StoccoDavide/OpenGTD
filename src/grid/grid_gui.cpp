@@ -42,6 +42,9 @@
 #include "../newgrf_object.h"
 #include "../help_gui.h"
 #include "../graph_gui.h"
+#include "../dropdown_type.h"
+#include "../dropdown_func.h"
+#include "grid_plant_types.h"
 
 #include "../table/strings.h"
 #include "../table/sprites.h"
@@ -258,6 +261,112 @@ static void DrawGridBattery(const GridStructurePainter &p, Colours company_colou
 }
 
 /**
+ * Draw a natural draught cooling tower (hyperboloid) standing on the tile.
+ * @param p Painter of the tile.
+ * @param cx X of the centre.
+ * @param cy Y of the centre.
+ * @param h Height.
+ */
+static void DrawGridCoolingTower(const GridStructurePainter &p, int cx, int cy, int h)
+{
+	static const int8_t radius[] = { 6, 5, 4, 4, 5 }; // at 0, 1/4, 2/4, 3/4 and the full height
+	std::array<Point, 10> shape;
+	for (int i = 0; i < 5; i++) {
+		int z = h * i / 4;
+		shape[i] = p.P(cx - radius[i], cy + radius[i], z);
+		shape[9 - i] = p.P(cx + radius[i], cy - radius[i], z);
+	}
+	GfxFillPolygon(shape, GetColourGradient(Colours::Grey, Shade::Lightest));
+	/* Shaded right half. */
+	std::array<Point, 10> right;
+	for (int i = 0; i < 5; i++) {
+		int z = h * i / 4;
+		right[i] = p.P(cx, cy, z);
+		right[9 - i] = shape[9 - i];
+	}
+	right[0] = p.P(cx + radius[0], cy + radius[0], 0);
+	GfxFillPolygon(right, GetColourGradient(Colours::Grey, Shade::Lighter));
+	int r = radius[4];
+	GfxFillPolygon(std::array<Point, 4>{ p.P(cx - r, cy + r, h), p.P(cx - r, cy - r, h), p.P(cx + r, cy - r, h), p.P(cx + r, cy + r, h) }, GetColourGradient(Colours::Grey, Shade::Darker));
+}
+
+/**
+ * Draw the procedural parts of a player-built power plant.
+ * @param p Painter of the tile.
+ * @param type Object type.
+ * @param company_colour Colour of the owner.
+ */
+static void DrawGridPowerPlant(const GridStructurePainter &p, ObjectType type, Colours company_colour)
+{
+	switch (type) {
+		case OBJECT_GAS_OCGT:
+			/* The turbine hall is the base set building; add the exhaust stack. */
+			p.Box(12, 12, 0, 3, 3, 28, Colours::Grey);
+			p.Box(12, 12, 24, 3, 3, 2, company_colour);
+			break;
+
+		case OBJECT_GAS_CCGT:
+			/* Heat recovery steam generator and its stack. */
+			p.Box(10, 10, 0, 5, 5, 16, Colours::Grey);
+			p.Box(12, 12, 16, 3, 3, 20, Colours::Grey);
+			p.Box(12, 12, 32, 3, 3, 2, company_colour);
+			break;
+
+		case OBJECT_HYDRO_PLANT:
+			/* Reservoir behind a concrete dam, the powerhouse below it and the tailrace. */
+			p.Box(0, 0, 0, 16, 5, 7, Colours::LightBlue);
+			p.Box(0, 5, 0, 16, 3, 10, Colours::Grey);
+			p.Box(3, 8, 0, 9, 5, 6, Colours::Cream);
+			p.Box(3, 8, 5, 9, 1, 1, company_colour);
+			p.Box(0, 13, 0, 16, 3, 1, Colours::LightBlue);
+			break;
+
+		case OBJECT_NUCLEAR_PLANT:
+			/* Reactor building with a dome, turbine hall and a cooling tower. */
+			p.Box(1, 1, 0, 14, 14, 1, Colours::Grey);
+			p.Box(9, 2, 1, 5, 5, 10, Colours::Cream);
+			p.Box(10, 3, 11, 3, 3, 3, Colours::White);
+			p.Box(9, 8, 1, 5, 6, 6, Colours::Grey);
+			p.Box(9, 8, 6, 5, 1, 1, company_colour);
+			DrawGridCoolingTower(p, 5, 9, 36);
+			break;
+
+		case OBJECT_PUMPED_HYDRO:
+			/* Upper reservoir, penstock and the pump-turbine hall. */
+			p.Box(1, 1, 0, 9, 9, 5, Colours::Grey);
+			p.Box(2, 2, 5, 7, 7, 0, Colours::LightBlue);
+			p.Box(6, 9, 0, 2, 4, 2, Colours::Grey);
+			p.Box(9, 11, 0, 6, 4, 5, Colours::Cream);
+			p.Box(9, 11, 4, 6, 1, 1, company_colour);
+			break;
+
+		default: break;
+	}
+}
+
+/**
+ * Whether a grid structure has a procedurally drawn part.
+ * @param type Object type.
+ * @return True for plants without (complete) base set sprites.
+ */
+static bool GridIsProceduralStructure(ObjectType type)
+{
+	switch (type) {
+		case OBJECT_WIND_TURBINE:
+		case OBJECT_SOLAR_FARM:
+		case OBJECT_BATTERY:
+		case OBJECT_GAS_OCGT:
+		case OBJECT_GAS_CCGT:
+		case OBJECT_HYDRO_PLANT:
+		case OBJECT_NUCLEAR_PLANT:
+		case OBJECT_PUMPED_HYDRO:
+			return true;
+		default:
+			return false;
+	}
+}
+
+/**
  * Draw procedure of a procedural grid structure.
  * @param ps The structure: a is the north corner of the tile, param the object type (bits 0-7) and company colour (bits 8-15).
  * @param zoom Zoom level.
@@ -270,7 +379,7 @@ static void DrawGridStructurePiece(const ViewportProceduralSprite &ps, ZoomLevel
 		case OBJECT_WIND_TURBINE: DrawGridWindTurbine(p, colour, (TimerGameTick::counter / 4 + ps.b.x) % 12); break;
 		case OBJECT_SOLAR_FARM: DrawGridSolarFarm(p, colour); break;
 		case OBJECT_BATTERY: DrawGridBattery(p, colour); break;
-		default: break;
+		default: DrawGridPowerPlant(p, GB(ps.param, 0, 8), colour); break;
 	}
 }
 
@@ -282,7 +391,7 @@ static void DrawGridStructurePiece(const ViewportProceduralSprite &ps, ZoomLevel
  */
 void DrawGridStructureTile(const TileInfo *ti, ObjectType type)
 {
-	if (type != OBJECT_WIND_TURBINE && type != OBJECT_SOLAR_FARM && type != OBJECT_BATTERY) return;
+	if (!GridIsProceduralStructure(type)) return;
 
 	Owner owner = GetTileOwner(ti->tile);
 	Colours colour = Company::IsValidID(owner) ? Company::Get(owner)->colour : Colours::Grey;
@@ -293,6 +402,11 @@ void DrawGridStructureTile(const TileInfo *ti, ObjectType type)
 	switch (type) {
 		case OBJECT_WIND_TURBINE: bb_min = { 6, 6, 0 }; bb_max = { 9, 9, 60 }; height = 76; break;
 		case OBJECT_SOLAR_FARM: bb_min = { 1, 1, 0 }; bb_max = { 14, 14, 4 }; height = 6; break;
+		case OBJECT_GAS_OCGT:
+		case OBJECT_GAS_CCGT: bb_min = { 10, 10, 0 }; bb_max = { 15, 15, 36 }; height = 40; break;
+		case OBJECT_HYDRO_PLANT: bb_min = { 0, 0, 0 }; bb_max = { 15, 15, 10 }; height = 12; break;
+		case OBJECT_NUCLEAR_PLANT: bb_min = { 1, 1, 0 }; bb_max = { 14, 14, 36 }; height = 44; break;
+		case OBJECT_PUMPED_HYDRO: bb_min = { 1, 1, 0 }; bb_max = { 14, 14, 6 }; height = 8; break;
 		default: bb_min = { 1, 1, 0 }; bb_max = { 14, 14, 7 }; height = 8; break;
 	}
 	bb_min = { origin.x + bb_min.x, origin.y + bb_min.y, origin.z + bb_min.z };
@@ -502,6 +616,7 @@ void CcGridBuildLine(Commands, const CommandCost &result, TileIndex, TileIndex t
 /** Power grid construction toolbar. */
 struct GridToolbarWindow : Window {
 	WidgetID last_user_action = INVALID_WIDGET; ///< Last started user action.
+	ObjectType plant_object = INVALID_OBJECT_TYPE; ///< Object type of the power plant chosen in the Plant picker.
 	TileIndex last_cursor_tile = INVALID_TILE; ///< Tile under the cursor at the last mouse loop, for the rubber band.
 
 	GridToolbarWindow(WindowDesc &desc, WindowNumber window_number) : Window(desc)
@@ -568,8 +683,39 @@ struct GridToolbarWindow : Window {
 				ShowGridStatisticsGraph();
 				break;
 
+			case WID_GRT_PLANT:
+				ShowDropDownList(this, this->BuildPlantList(), this->plant_object, WID_GRT_PLANT);
+				break;
+
 			default: break;
 		}
+	}
+
+	/**
+	 * List of all plant technologies for the Plant picker: capacity, cost, fuel and CO2 of the
+	 * available ones; the others are greyed out with their unlock year.
+	 * @return The list; item values are object types.
+	 */
+	DropDownList BuildPlantList() const
+	{
+		DropDownList list;
+		for (uint i = 0; i < to_underlying(GridPlantType::End); i++) {
+			const GridPlantTypeInfo &info = GetGridPlantTypeInfo(static_cast<GridPlantType>(i));
+			if (info.object == INVALID_OBJECT_TYPE) continue;
+			if (GridIsPlantTypeAvailable(info.type)) {
+				list.push_back(MakeDropDownListStringItem(GetString(STR_GRID_PLANT_PICKER_ITEM, info.name, info.capacity, GridGetStructureBuildCost(info.object), GridFuelName(info.fuel), info.co2), info.object));
+			} else {
+				list.push_back(MakeDropDownListStringItem(GetString(STR_GRID_PLANT_PICKER_ITEM_LOCKED, info.name, info.first_year), info.object, true));
+			}
+		}
+		return list;
+	}
+
+	void OnDropdownSelect(WidgetID widget, int index, int) override
+	{
+		if (widget != WID_GRT_PLANT) return;
+		this->plant_object = static_cast<ObjectType>(index);
+		if (HandlePlacePushButton(this, WID_GRT_PLANT, SPR_CURSOR_TRANSMITTER, HT_RECT)) this->last_user_action = WID_GRT_PLANT;
 	}
 
 	std::string GetWidgetString(WidgetID widget, StringID stringid) const override
@@ -595,6 +741,9 @@ struct GridToolbarWindow : Window {
 				break;
 			case WID_GRT_BATTERY:
 				Command<Commands::BuildObject>::Post(STR_ERROR_GRID_CAN_T_BUILD_HERE, CcPlaySound_CONSTRUCTION_OTHER, tile, OBJECT_BATTERY, 0);
+				break;
+			case WID_GRT_PLANT:
+				if (IsGridObjectType(this->plant_object)) Command<Commands::BuildObject>::Post(STR_ERROR_GRID_CAN_T_BUILD_HERE, CcPlaySound_CONSTRUCTION_OTHER, tile, this->plant_object, 0);
 				break;
 
 			case WID_GRT_LINE:
@@ -699,6 +848,7 @@ struct GridToolbarWindow : Window {
 		Hotkey('6', "solar", WID_GRT_SOLAR),
 		Hotkey('7', "battery", WID_GRT_BATTERY),
 		Hotkey('8', "planner", WID_GRT_PLANNER),
+		Hotkey('9', "plant", WID_GRT_PLANT),
 		Hotkey('D', "demolish", WID_GRT_DEMOLISH),
 		Hotkey('O', "overlay", WID_GRT_OVERLAY),
 		Hotkey('G' | WKC_GLOBAL_HOTKEY | WKC_SHIFT, "overview", WID_GRT_OVERVIEW),
@@ -719,6 +869,7 @@ static constexpr std::initializer_list<NWidgetPart> _nested_grid_toolbar_widgets
 		NWidget(WWT_TEXTBTN, Colours::DarkGreen, WID_GRT_WIND), SetFill(0, 1), SetStringTip(STR_GRID_TOOLBAR_WIND, STR_GRID_TOOLBAR_WIND_TOOLTIP),
 		NWidget(WWT_TEXTBTN, Colours::DarkGreen, WID_GRT_SOLAR), SetFill(0, 1), SetStringTip(STR_GRID_TOOLBAR_SOLAR, STR_GRID_TOOLBAR_SOLAR_TOOLTIP),
 		NWidget(WWT_TEXTBTN, Colours::DarkGreen, WID_GRT_BATTERY), SetFill(0, 1), SetStringTip(STR_GRID_TOOLBAR_BATTERY, STR_GRID_TOOLBAR_BATTERY_TOOLTIP),
+		NWidget(WWT_TEXTBTN, Colours::DarkGreen, WID_GRT_PLANT), SetFill(0, 1), SetStringTip(STR_GRID_TOOLBAR_PLANT, STR_GRID_TOOLBAR_PLANT_TOOLTIP),
 		NWidget(WWT_TEXTBTN, Colours::DarkGreen, WID_GRT_PLANNER), SetFill(0, 1), SetStringTip(STR_GRID_TOOLBAR_PLANNER, STR_GRID_TOOLBAR_PLANNER_TOOLTIP),
 		NWidget(WWT_IMGBTN, Colours::DarkGreen, WID_GRT_DEMOLISH), SetToolbarMinimalSize(1), SetFill(0, 1), SetSpriteTip(SPR_IMG_DYNAMITE, STR_TOOLTIP_DEMOLISH_BUILDINGS_ETC),
 		NWidget(WWT_PUSHTXTBTN, Colours::DarkGreen, WID_GRT_OVERLAY), SetFill(0, 1), SetToolTip(STR_GRID_TOOLBAR_OVERLAY_TOOLTIP),

@@ -20,5 +20,6 @@ void GridConsoleReport(const std::string &text);
 TileIndex GridConsoleBuildNear(TileIndex centre, ObjectType type, uint radius);
 std::string GridConsoleConnect(TileIndex from, TileIndex to);
 void GridPlannerRegisterConsoleCommands();
+void GridPlantRegisterConsoleCommands();
 
 #endif /* GRID_CONSOLE_H */

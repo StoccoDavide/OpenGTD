@@ -795,4 +795,5 @@ void GridRegisterConsoleCommands()
 	IConsole::CmdRegister("gtd_overlay", ConGridOverlay);
 	IConsole::CmdRegister("gtd_show", ConGridShow);
 	GridPlannerRegisterConsoleCommands();
+	GridPlantRegisterConsoleCommands();
 }

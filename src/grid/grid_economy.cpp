@@ -26,6 +26,7 @@
 #include "../timer/timer_game_economy.h"
 #include "grid.h"
 #include "grid_sim.h"
+#include "grid_plant_types.h"
 
 #include "../table/strings.h"
 
@@ -39,7 +40,7 @@ static constexpr Fix GRID_MWH_PER_TONNE = FixFromInt(300); ///< Electrical energ
  * Base money unit including inflation: one pound at the start of the game.
  * @return Money unit in fixed point.
  */
-static Fix GridMoneyUnit()
+Fix GridMoneyUnit()
 {
 	/* Price::BuildObject starts at 40; scale it so the unit follows inflation. */
 	return FixFromRatio(GetPrice(Price::BuildObject, 1, nullptr), 40);
@@ -124,7 +125,7 @@ static Fix GridMonthlyMaintenance(ObjectType type)
 		case OBJECT_WIND_TURBINE: return GridMoneyUnit() * 600;
 		case OBJECT_SOLAR_FARM: return GridMoneyUnit() * 400;
 		case OBJECT_BATTERY: return GridMoneyUnit() * 800;
-		default: return 0;
+		default: return GridPlantMonthlyMaintenance(type); // player-built power plants, 0 for others
 	}
 }
 
@@ -159,7 +160,7 @@ void GridOnMonthEconomy()
 		if (Company::IsValidID(s->owner)) GridGetCompanyState(s->owner).pending[to_underlying(GridLedger::Maintenance)] += GridMoneyUnit() * 10 * static_cast<int>(s->GetLength());
 	}
 	for (const GridPlant *p : GridPlant::Iterate()) {
-		if (p->kind == GridPlantKind::Thermal && Company::IsValidID(p->owner)) GridGetCompanyState(p->owner).pending[to_underlying(GridLedger::Maintenance)] += GridMoneyUnit() * 2000;
+		if (p->IsIndustryPlant() && Company::IsValidID(p->owner)) GridGetCompanyState(p->owner).pending[to_underlying(GridLedger::Maintenance)] += GridMoneyUnit() * 2000;
 	}
 	GridSettle();
 

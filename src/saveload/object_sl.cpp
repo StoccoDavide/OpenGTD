@@ -75,10 +75,12 @@ struct OBIDChunkHandler : NewGRFMappingChunkHandler {
 		this->NewGRFMappingChunkHandler::Load();
 
 		/* OpenGTD inserted its power grid object types before NEW_OBJECT_OFFSET; move the NewGRF ids up. */
-		if (IsSavegameVersionBefore(SaveLoadVersion::GridBase)) {
-			const uint shift = NEW_OBJECT_OFFSET - OLD_NEW_OBJECT_OFFSET;
+		if (IsSavegameVersionBefore(SaveLoadVersion::GridPlayerPlants)) {
+			/* Before GridBase the NewGRF objects started at 5, before GridPlayerPlants at 10. */
+			const uint old_offset = IsSavegameVersionBefore(SaveLoadVersion::GridBase) ? OLD_NEW_OBJECT_OFFSET : GRID_BASE_NEW_OBJECT_OFFSET;
+			const uint shift = NEW_OBJECT_OFFSET - old_offset;
 			auto &mappings = _object_mngr.mappings;
-			for (size_t i = mappings.size(); i-- > OLD_NEW_OBJECT_OFFSET;) {
+			for (size_t i = mappings.size(); i-- > old_offset;) {
 				if (i + shift < mappings.size()) mappings[i + shift] = mappings[i];
 				mappings[i] = {};
 			}
