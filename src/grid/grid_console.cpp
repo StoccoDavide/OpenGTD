@@ -802,4 +802,5 @@ void GridRegisterConsoleCommands()
 	GridPlannerRegisterConsoleCommands();
 	GridLineTypesRegisterConsoleCommands();
 	GridTestRegisterConsoleCommands();
+	GridRegressRegisterConsoleCommands();
 }

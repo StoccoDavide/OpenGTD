@@ -85,6 +85,23 @@ static CommandCost CheckLineOpposition(TileIndex tile_a, TileIndex tile_b, GridL
 }
 
 /**
+ * Check the opposition against a new span and compute its build cost including the opposition surcharge.
+ * The structures at the ends do not need to exist yet.
+ * @param tile_a First end.
+ * @param tile_b Second end.
+ * @param type Line type.
+ * @return The cost of the span or an error.
+ */
+CommandCost GridGetNewSpanCost(TileIndex tile_a, TileIndex tile_b, GridLineType type)
+{
+	uint extra = 0;
+	CommandCost ret = CheckLineOpposition(tile_a, tile_b, type, extra);
+	if (ret.Failed()) return ret;
+	Money cost = GridGetLineBuildCost(GetGridSpanDistance(tile_a, tile_b), type);
+	return CommandCost(ExpensesType::Construction, cost + cost * extra / 1000);
+}
+
+/**
  * Build a power line span between two pylons or substations.
  * @param flags Operation to perform.
  * @param tile_a First structure.
@@ -113,9 +130,8 @@ CommandCost CmdBuildPowerLine(DoCommandFlags flags, TileIndex tile_a, TileIndex 
 	}
 	if (!GridSpan::CanAllocateItem()) return CommandCost(STR_ERROR_GRID_TOO_MANY_LINES);
 
-	uint extra = 0;
-	ret = CheckLineOpposition(tile_a, tile_b, type, extra);
-	if (ret.Failed()) return ret;
+	CommandCost cost = GridGetNewSpanCost(tile_a, tile_b, type);
+	if (cost.Failed()) return cost;
 
 	if (flags.Test(DoCommandFlag::Execute)) {
 		GridSpan::Create(tile_a, tile_b, _current_company, type);
@@ -124,8 +140,7 @@ CommandCost CmdBuildPowerLine(DoCommandFlags flags, TileIndex tile_a, TileIndex 
 		InvalidateWindowClassesData(WindowClass::GridOverview);
 	}
 
-	Money cost = GridGetLineBuildCost(length, type);
-	return CommandCost(ExpensesType::Construction, cost + cost * extra / 1000);
+	return cost;
 }
 
 /**

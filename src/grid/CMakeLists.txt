@@ -28,6 +28,7 @@ add_files(
     grid_planner_cmd.h
     grid_planner_console.cpp
     grid_test_console.cpp
+    grid_regress_console.cpp
     grid_type.h
     grid_weather.cpp
 )

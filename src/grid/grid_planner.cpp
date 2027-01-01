@@ -431,35 +431,39 @@ CommandCost CmdBuildPowerRoute(DoCommandFlags flags, TileIndex from, TileIndex t
 	chain.insert(chain.end(), plan.pylons.begin(), plan.pylons.end());
 	chain.push_back(to);
 
-	CommandCost total(ExpensesType::Construction);
-	if (!flags.Test(DoCommandFlag::Execute)) {
-		/* The pylons do not exist yet, so the spans can not be tested with their command. */
-		if (GetGridSpansAt(from).size() >= GRID_MAX_SUBSTATION_SPANS || GetGridSpansAt(to).size() >= GRID_MAX_SUBSTATION_SPANS) {
-			return CommandCost(STR_ERROR_GRID_TOO_MANY_LINES);
-		}
-		if (plan.pylons.empty() && FindGridSpan(from, to) != nullptr) return CommandCost(STR_ERROR_ALREADY_BUILT);
-		if (!GridSpan::CanAllocateItem(chain.size() - 1)) return CommandCost(STR_ERROR_GRID_TOO_MANY_LINES);
-
-		for (TileIndex p : plan.pylons) {
-			ret = Command<Commands::BuildObject>::Do(flags, p, OBJECT_PYLON, 0);
-			if (ret.Failed()) return ret;
-			total.AddCost(ret.GetCost());
-		}
-		for (size_t i = 1; i < chain.size(); i++) {
-			total.AddCost(GridGetLineBuildCost(GetGridSpanDistance(chain[i - 1], chain[i]), type));
-		}
-		return total;
+	/* The pylons do not exist yet, so the spans can not be tested with their command. Check and cost
+	 * everything first, also when executing, so the execution never fails after building a part. */
+	if (GetGridSpansAt(from).size() >= GRID_MAX_SUBSTATION_SPANS || GetGridSpansAt(to).size() >= GRID_MAX_SUBSTATION_SPANS) {
+		return CommandCost(STR_ERROR_GRID_TOO_MANY_LINES);
 	}
+	if (plan.pylons.empty() && FindGridSpan(from, to) != nullptr) return CommandCost(STR_ERROR_ALREADY_BUILT);
+	if (!GridSpan::CanAllocateItem(chain.size() - 1)) return CommandCost(STR_ERROR_GRID_TOO_MANY_LINES);
 
+	DoCommandFlags test_flags = flags;
+	test_flags.Reset(DoCommandFlag::Execute);
+	CommandCost total(ExpensesType::Construction);
+	for (TileIndex p : plan.pylons) {
+		ret = Command<Commands::BuildObject>::Do(test_flags, p, OBJECT_PYLON, 0);
+		if (ret.Failed()) return ret;
+		total.AddCost(ret.GetCost());
+	}
+	for (size_t i = 1; i < chain.size(); i++) {
+		ret = GridGetNewSpanCost(chain[i - 1], chain[i], type);
+		if (ret.Failed()) return ret;
+		total.AddCost(ret.GetCost());
+	}
+	if (!flags.Test(DoCommandFlag::Execute)) return total;
+
+	CommandCost built(ExpensesType::Construction);
 	for (size_t i = 1; i < chain.size(); i++) {
 		if (i + 1 < chain.size()) {
 			ret = Command<Commands::BuildObject>::Do(flags, chain[i], OBJECT_PYLON, 0);
 			if (ret.Failed()) return ret;
-			total.AddCost(ret.GetCost());
+			built.AddCost(ret.GetCost());
 		}
 		ret = Command<Commands::BuildPowerLine>::Do(flags, chain[i - 1], chain[i], type);
 		if (ret.Failed()) return ret;
-		total.AddCost(ret.GetCost());
+		built.AddCost(ret.GetCost());
 	}
-	return total;
+	return built;
 }

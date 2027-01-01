@@ -23,5 +23,6 @@ std::string GridConsoleConnect(TileIndex from, TileIndex to, GridLineType type =
 void GridPlannerRegisterConsoleCommands();
 void GridLineTypesRegisterConsoleCommands();
 void GridTestRegisterConsoleCommands();
+void GridRegressRegisterConsoleCommands();
 
 #endif /* GRID_CONSOLE_H */

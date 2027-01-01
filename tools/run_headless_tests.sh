@@ -40,6 +40,8 @@ L=$(run dyn_bad 5000 4242 tests/headless/dyn_bad -g); check "badly tuned governo
 
 # Step 8: route planner.
 L=$(run plan 20 4242 tests/headless/plan -g); check "route planner" "GTD_PLANTEST PASS" "$L"
+# Route command: the opposition surcharge is in the test cost; a refusing town at one end builds nothing.
+L=$(run regress_route 5 4242 tests/headless/regress_route -g); check "route command test cost equals execution, no partial build" "GTD_REGRESS route_opposition PASS" "$L"
 
 # Step 9: scenarios.
 L=$(run tutorial 9000 4242 tests/headless/tutorial -g); check "tutorial completes" "steps=6 steps_done=6 story_pages=8 " "$L"
