@@ -1864,6 +1864,21 @@ void ShowGameOptions()
 }
 
 /**
+ * Open the game options window on its settings tab, for screenshots of the manual (OpenGTD).
+ * @param page Title of the settings page to unfold, or #STR_NULL to fold all pages.
+ */
+void ShowGameOptionsSettings(StringID page)
+{
+	GameOptionsWindow::active_tab = WID_GO_TAB_ADVANCED;
+	ShowGameOptions();
+	for (BaseSettingEntry *entry : GetSettingsTree().entries) {
+		SettingsPage *sp = dynamic_cast<SettingsPage *>(entry);
+		if (sp != nullptr && sp->title == page) sp->UnFoldAll();
+	}
+	InvalidateWindowData(WindowClass::GameOptions, 0);
+}
+
+/**
  * Draw [<][>] boxes.
  * @param x the x position to draw
  * @param y the y position to draw

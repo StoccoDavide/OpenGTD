@@ -43,6 +43,9 @@ enum class NewsType : uint8_t {
 	Acceptance, ///< A type of cargo is (no longer) accepted
 	Subsidies, ///< News about subsidies (announcements, expirations, acceptance)
 	General, ///< General news (from towns)
+	GridFaults, ///< OpenGTD: line trips, load shedding and collapses of the local company's grid
+	GridWeather, ///< OpenGTD: storms over the local company's grid
+	GridAlerts, ///< OpenGTD: falling reliability and regulator warnings
 
 	End, ///< end-of-array marker
 };

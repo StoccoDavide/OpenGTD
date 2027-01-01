@@ -268,6 +268,8 @@ enum class OptionMenuEntries : uint8_t {
 	TransparentStationSigns, ///< Toggle transparency of signs and names.
 };
 
+static constexpr bool GTD_SHOW_TRANSPORT_MENUS = false; ///< OpenGTD: show the menu entries of AI companies and stations.
+
 /**
  * Handle click on Options button in toolbar.
  *
@@ -282,7 +284,8 @@ static CallBackFunction ToolbarOptionsClick(Window *w)
 	 * the settings once they join but never update it. As such don't show the window at all
 	 * to network clients. */
 	if (!_networking || _network_server) {
-		list.push_back(MakeDropDownListStringItem(STR_SETTINGS_MENU_AI_SETTINGS, OptionMenuEntries::AISettings));
+		/* OpenGTD: AI companies are transport companies; their settings are not offered. */
+		if (GTD_SHOW_TRANSPORT_MENUS) list.push_back(MakeDropDownListStringItem(STR_SETTINGS_MENU_AI_SETTINGS, OptionMenuEntries::AISettings));
 		list.push_back(MakeDropDownListStringItem(STR_SETTINGS_MENU_GAMESCRIPT_SETTINGS, OptionMenuEntries::GameScriptSettings));
 	}
 	list.push_back(MakeDropDownListStringItem(STR_SETTINGS_MENU_NEWGRF_SETTINGS, OptionMenuEntries::NewGRFSettings));
@@ -292,12 +295,15 @@ static CallBackFunction ToolbarOptionsClick(Window *w)
 	list.push_back(MakeDropDownListStringItem(STR_SETTINGS_MENU_TRANSPARENCY_OPTIONS, OptionMenuEntries::Transparencies));
 	list.push_back(MakeDropDownListDividerItem());
 	list.push_back(MakeDropDownListCheckedItem(_display_opt.Test(DisplayOption::ShowTownNames), STR_SETTINGS_MENU_TOWN_NAMES_DISPLAYED, OptionMenuEntries::ShowTownNames));
-	list.push_back(MakeDropDownListCheckedItem(_display_opt.Test(DisplayOption::ShowStationNames), STR_SETTINGS_MENU_STATION_NAMES_DISPLAYED, OptionMenuEntries::ShowStationNames));
-	list.push_back(MakeDropDownListCheckedItem(_facility_display_opt.Test(StationFacility::Train), STR_SETTINGS_MENU_STATION_NAMES_TRAIN, OptionMenuEntries::ShowTrainStationNames, false, false, 1));
-	list.push_back(MakeDropDownListCheckedItem(_facility_display_opt.Test(StationFacility::TruckStop), STR_SETTINGS_MENU_STATION_NAMES_LORRY, OptionMenuEntries::ShowLorryStationNames, false, false, 1));
-	list.push_back(MakeDropDownListCheckedItem(_facility_display_opt.Test(StationFacility::BusStop), STR_SETTINGS_MENU_STATION_NAMES_BUS, OptionMenuEntries::ShowBusStationNames, false, false, 1));
-	list.push_back(MakeDropDownListCheckedItem(_facility_display_opt.Test(StationFacility::Dock), STR_SETTINGS_MENU_STATION_NAMES_SHIP, OptionMenuEntries::ShowDockNames, false, false, 1));
-	list.push_back(MakeDropDownListCheckedItem(_facility_display_opt.Test(StationFacility::Airport), STR_SETTINGS_MENU_STATION_NAMES_PLANE, OptionMenuEntries::ShowAirportNames, false, false, 1));
+	/* OpenGTD: there are no stations; their name options are not offered. */
+	if (GTD_SHOW_TRANSPORT_MENUS) {
+		list.push_back(MakeDropDownListCheckedItem(_display_opt.Test(DisplayOption::ShowStationNames), STR_SETTINGS_MENU_STATION_NAMES_DISPLAYED, OptionMenuEntries::ShowStationNames));
+		list.push_back(MakeDropDownListCheckedItem(_facility_display_opt.Test(StationFacility::Train), STR_SETTINGS_MENU_STATION_NAMES_TRAIN, OptionMenuEntries::ShowTrainStationNames, false, false, 1));
+		list.push_back(MakeDropDownListCheckedItem(_facility_display_opt.Test(StationFacility::TruckStop), STR_SETTINGS_MENU_STATION_NAMES_LORRY, OptionMenuEntries::ShowLorryStationNames, false, false, 1));
+		list.push_back(MakeDropDownListCheckedItem(_facility_display_opt.Test(StationFacility::BusStop), STR_SETTINGS_MENU_STATION_NAMES_BUS, OptionMenuEntries::ShowBusStationNames, false, false, 1));
+		list.push_back(MakeDropDownListCheckedItem(_facility_display_opt.Test(StationFacility::Dock), STR_SETTINGS_MENU_STATION_NAMES_SHIP, OptionMenuEntries::ShowDockNames, false, false, 1));
+		list.push_back(MakeDropDownListCheckedItem(_facility_display_opt.Test(StationFacility::Airport), STR_SETTINGS_MENU_STATION_NAMES_PLANE, OptionMenuEntries::ShowAirportNames, false, false, 1));
+	}
 	list.push_back(MakeDropDownListCheckedItem(_facility_display_opt.Test(STATION_FACILITY_GHOST), STR_SETTINGS_MENU_STATION_NAMES_GHOST, OptionMenuEntries::ShowGhostStationNames, false, false, 1));
 	list.push_back(MakeDropDownListCheckedItem(_display_opt.Test(DisplayOption::ShowWaypointNames), STR_SETTINGS_MENU_WAYPOINTS_DISPLAYED, OptionMenuEntries::ShowWaypointNames));
 	list.push_back(MakeDropDownListCheckedItem(_display_opt.Test(DisplayOption::ShowSigns), STR_SETTINGS_MENU_SIGNS_DISPLAYED, OptionMenuEntries::ShowSigns));
@@ -1483,12 +1489,19 @@ public:
 			lookup[nwc->GetIndex()] = std::distance(this->children.begin(), it);
 		}
 
+		/* Buttons may be wider than the others (OpenGTD: the power grid button), when there is room for it. */
+		uint weight_left = 0;
+		for (uint i = 0; i < arrangeable_count; i++) {
+			if (this->IsButton(this->children[lookup[arrangement[i]]]->type)) weight_left += this->GetButtonWeight(arrangement[i]);
+		}
+		const bool weighted = given_width >= weight_left * this->smallest_x;
+		if (!weighted) weight_left = button_count;
+
 		/* Now assign the widgets to their rightful place */
 		uint position = 0; // Place to put next child relative to origin of the container.
-		uint spacer_space = std::max(0, (int)given_width - (int)(button_count * this->smallest_x)); // Remaining spacing for 'spacer' widgets
+		uint spacer_space = std::max(0, (int)given_width - (int)(weight_left * this->smallest_x)); // Remaining spacing for 'spacer' widgets
 		uint button_space = given_width - spacer_space; // Remaining spacing for the buttons
 		uint spacer_i = 0;
-		uint button_i = 0;
 
 		/* Index into the arrangement indices. */
 		const WidgetID *slotp = rtl ? &arrangement[arrangeable_count - 1] : arrangement;
@@ -1508,9 +1521,10 @@ public:
 
 			/* Buttons can be scaled, the others not. */
 			if (this->IsButton(child_wid->type)) {
-				child_wid->current_x = button_space / (button_count - button_i);
+				uint weight = weighted ? this->GetButtonWeight(*slotp) : 1;
+				child_wid->current_x = button_space * weight / weight_left;
 				button_space -= child_wid->current_x;
-				button_i++;
+				weight_left -= weight;
 			} else {
 				child_wid->current_x = child_wid->smallest_x;
 			}
@@ -1544,39 +1558,64 @@ public:
 	 * @return the button configuration.
 	 */
 	virtual const WidgetID *GetButtonArrangement(uint &width, uint &arrangeable_count, uint &button_count, uint &spacer_count) const = 0;
+
+	/**
+	 * Width of a button in units of the normal button width, when the toolbar is wide enough.
+	 * @param widget The button.
+	 * @return The number of normal button widths.
+	 */
+	virtual uint GetButtonWeight([[maybe_unused]] WidgetID widget) const
+	{
+		return 1;
+	}
 };
 
 /** Container for the 'normal' main toolbar */
 class NWidgetMainToolbarContainer : public NWidgetToolbarContainer {
+	/* OpenGTD: the player only builds the power grid; towns and industries develop on their own.
+	 * Transport construction and vehicle buttons are therefore not shown. */
+	static constexpr WidgetID arrange_grid[] = {
+		WID_TN_PAUSE,
+		WID_TN_FAST_FORWARD,
+		WID_TN_SETTINGS,
+		WID_TN_SAVE,
+		WID_TN_SMALL_MAP,
+		WID_TN_TOWNS,
+		WID_TN_FINANCES,
+		WID_TN_COMPANIES,
+		WID_TN_STORY,
+		WID_TN_GOAL,
+		WID_TN_GRAPHS,
+		WID_TN_LEAGUE,
+		WID_TN_INDUSTRIES,
+		WID_TN_ZOOM_IN,
+		WID_TN_ZOOM_OUT,
+		WID_TN_POWER_GRID,
+		WID_TN_LANDSCAPE,
+		WID_TN_MUSIC_SOUND,
+		WID_TN_MESSAGES,
+		WID_TN_HELP,
+	};
+	static constexpr uint GRID_COUNT = lengthof(arrange_grid); ///< Number of buttons shown.
+	static constexpr uint POWER_GRID_WEIGHT = 2; ///< Width of the power grid button in normal button widths.
+
+	void SetupSmallestSize(Window *w) override
+	{
+		this->NWidgetToolbarContainer::SetupSmallestSize(w);
+		/* Only the shown buttons count (the hidden transport buttons would leave empty slots), with
+		 * the spacers before them at a quarter of a button, and the wider power grid button. */
+		_toolbar_width = (GRID_COUNT + POWER_GRID_WEIGHT - 1) * this->smallest_x + this->CountSpacersBefore(arrange_grid, GRID_COUNT) * this->smallest_x / 4;
+	}
+
+	uint GetButtonWeight(WidgetID widget) const override
+	{
+		return widget == WID_TN_POWER_GRID ? POWER_GRID_WEIGHT : 1;
+	}
+
 	const WidgetID *GetButtonArrangement(uint &width, uint &arrangeable_count, uint &button_count, uint &spacer_count) const override
 	{
 		static const uint SMALLEST_ARRANGEMENT = 14;
 
-		/* OpenGTD: the player only builds the power grid; towns and industries develop on their own.
-		 * Transport construction and vehicle buttons are therefore not shown. */
-		static const WidgetID arrange_grid[] = {
-			WID_TN_PAUSE,
-			WID_TN_FAST_FORWARD,
-			WID_TN_SETTINGS,
-			WID_TN_SAVE,
-			WID_TN_SMALL_MAP,
-			WID_TN_TOWNS,
-			WID_TN_FINANCES,
-			WID_TN_COMPANIES,
-			WID_TN_STORY,
-			WID_TN_GOAL,
-			WID_TN_GRAPHS,
-			WID_TN_LEAGUE,
-			WID_TN_INDUSTRIES,
-			WID_TN_ZOOM_IN,
-			WID_TN_ZOOM_OUT,
-			WID_TN_POWER_GRID,
-			WID_TN_LANDSCAPE,
-			WID_TN_MUSIC_SOUND,
-			WID_TN_MESSAGES,
-			WID_TN_HELP,
-		};
-		static constexpr uint GRID_COUNT = lengthof(arrange_grid);
 		uint fit = std::max(CeilDiv(width, this->smallest_x), SMALLEST_ARRANGEMENT);
 		if (fit >= GRID_COUNT) {
 			_toolbar_mode = ToolbarMode::Normal;

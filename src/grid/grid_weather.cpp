@@ -21,6 +21,7 @@
 #include "grid.h"
 #include "grid_sim.h"
 #include "grid_line_types.h"
+#include "grid_news.h"
 
 #include "../table/strings.h"
 
@@ -130,8 +131,7 @@ uint GridWeatherHour()
 			g.storm_hours = static_cast<uint16_t>(6 + GridRandom(10));
 			g.storm_tile = TileXY(GridRandom(Map::SizeX()), GridRandom(Map::SizeY()));
 			g.storm_radius = static_cast<uint8_t>(12 + GridRandom(20));
-			const Town *t = ClosestTownFromTile(g.storm_tile, UINT_MAX);
-			if (t != nullptr) AddTileNewsItem(GetEncodedString(STR_NEWS_GRID_STORM, t->index), NewsType::General, g.storm_tile);
+			GridNewsOnStorm(g.storm_tile, g.storm_radius);
 		}
 	}
 	if (faults > 0) _grid_stats.storm_faults += faults;

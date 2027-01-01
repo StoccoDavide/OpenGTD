@@ -659,3 +659,48 @@ state (the look is derived from the spans, whose type is already saved).
   conductors hang up to 9 world px beside it, so on diagonal lines a tall building on the
   neighbouring tile may hide them slightly wrongly. Interconnector tie lines end on a double
   circuit gantry of their substation (one circuit per level, at most two drawn).
+## 73. News hygiene, no subsidies, transport settings hidden, toolbar width (assessment 1 #10, #11, #18, #21)
+- **News module** `grid_news.cpp`: the simulation calls one hook per event (`GridNewsOnTrip`,
+  `GridNewsOnFrequencyEvent`, `GridNewsOnStorm`, `GridNewsOnMonth`) instead of adding news itself.
+  The module only reads the grid state and keeps its own state on the client, not in the
+  savegame and not in `GridStateHash`: news never changes the simulation, and in multiplayer each
+  client reports its own company. A town seen for the first time (newly supplied, or after
+  loading a game) counts as fine, so a town that is already unreliable then gets one alert.
+- **Throttling**: faults are collected per day; the first day with faults of a kind (trips,
+  frequency events) after 30 quiet days is reported at once with the count of that day, every
+  later one goes into one fault report at the end of the month. A grid that keeps failing
+  therefore gets at most 12 fault reports a year plus one immediate item per kind after each quiet
+  spell. `long50` had about 800 trip news items a year before.
+- **Storms** are reported only when the radius covers a span of the local company (the same test
+  as the storm faults).
+- **New alerts**: reliability of a supplied town below 99/95/90/75/50 % (one item per month for
+  all towns, with the reason from the month's faults: frequency events, trips, or neither, which
+  is a generation or line capacity shortage, the silent `long90` case), hysteresis of 2 points;
+  a regulator warning once a month when the running month's blackout minutes or events already
+  exceed the standard (skipped on the first day of a month, when the towns may still hold the
+  previous month's totals). A stranded plant alert needs a query from the simulation that does not
+  exist yet; the "neither" reason covers its symptom meanwhile.
+- **News types** `GridFaults`, `GridWeather`, `GridAlerts` with settings `news_display.grid_*`
+  (client settings, not in the savegame; default *Full*) and per-type sounds from the base set:
+  `SND_10_BREAKDOWN_TRAIN_SHIP` (breaker clunk), `SND_39_ARCTIC_SNOW_2` (wind),
+  `SND_0E_LEVEL_CROSSING` (bell). OpenTTD plays them with the newspaper, so the *News full* sound
+  setting and the per-category display setting control them; no other sound is added, and OpenSFX
+  is still not fetched.
+- **Subsidies**: `difficulty.subsidy_duration` defaults to 0 and the monthly subsidy timer never
+  offers a subsidy, whatever the value in the game (old saves and the shipped scenarios store 1);
+  offers left in old saves still expire with OpenTTD's news. This removes one `RandomRange(16)` call per month
+  from the game's random stream, so games develop differently from before (towns, industries);
+  the headless tests and balance checks pass. Negative control: with OpenTTD's subsidy code, the
+  `news_subsidy` run (economy tutorial save, 13 months) offers 4 subsidies; with this change none.
+- **Settings window**: transport, vehicle, station, signal, timetable, cargo distribution,
+  subsidy and AI company settings are added to a container that is never shown instead of the
+  settings tree. The settings themselves, their savegame and config entries and their strings are
+  unchanged. *Give money* moved to *Accounting*, as the AI page is hidden.
+- **Main toolbar**: `_toolbar_width` (the width of the toolbar and status bar when the screen is
+  wider) counted all 30 buttons, including the 11 hidden transport buttons, so the spacers took
+  their room as dark red gaps. It now counts the 20 shown buttons plus a quarter button per spacer,
+  and the power grid button is twice as wide when there is room for it.
+- **Overview key figures**: three coloured lines on top (reliability over 12 months, generation,
+  firm capacity and spare, money and grid result, CO2 per MWh, regulator verdict, most opposed
+  town), built read-only (`GridFindCompanyState`).
+

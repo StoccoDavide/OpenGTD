@@ -41,6 +41,7 @@
 #include "grid_plant_types.h"
 #include "grid_demand.h"
 #include "grid_carbon.h"
+#include "grid_news.h"
 
 #include "../table/strings.h"
 
@@ -478,10 +479,7 @@ static void GridTripBranch(size_t index, int loading)
 	TileIndex tile = _grid_topo.bus_tiles[br.bus_a];
 	Owner owner = _grid_topo.bus_owner[br.bus_a];
 	Debug(Facility::Grid, Severity::Debug1, "trip branch {} at tile {} loading {}%", index, tile.base(), loading);
-	if (owner == _local_company) {
-		const Town *town = ClosestTownFromTile(tile, UINT_MAX);
-		if (town != nullptr) AddTileNewsItem(GetEncodedString(STR_NEWS_GRID_LINE_TRIPPED, town->index, loading), NewsType::Accident, tile);
-	}
+	GridNewsOnTrip(owner, tile, loading);
 	_grid_stats.trips++;
 }
 
@@ -761,12 +759,7 @@ static void GridRunDynamics(uint hour, const std::vector<GridFlowBranch> &pre_br
 			if (res.unstable) _grid_stats.collapses++; else _grid_stats.ufls++;
 			Owner owner = t.bus_owner[island.front()];
 			GridScenarioOnFrequencyEvent(owner);
-			if (owner == _local_company) {
-				const Town *town = ClosestTownFromTile(t.bus_tiles[island.front()], UINT_MAX);
-				if (town != nullptr) {
-					AddTileNewsItem(GetEncodedString(res.unstable ? STR_NEWS_GRID_COLLAPSE : STR_NEWS_GRID_UFLS, town->index), NewsType::Accident, t.bus_tiles[island.front()]);
-				}
-			}
+			GridNewsOnFrequencyEvent(owner, t.bus_tiles[island.front()], res.unstable);
 		}
 
 		/* Information for the stability overlay and windows. */
@@ -1089,6 +1082,7 @@ static void GridOnMonth()
 	GridOnMonthScores();
 	GridOnMonthSociety();
 	GridOnMonthIndustries();
+	GridNewsOnMonth();
 	InvalidateWindowClassesData(WindowClass::GridOverview);
 	InvalidateWindowClassesData(WindowClass::GridStatisticsGraph);
 }

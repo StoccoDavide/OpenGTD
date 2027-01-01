@@ -18,6 +18,7 @@
 #include "transport_type.h"
 #include "story_type.h"
 #include "company_type.h"
+#include "strings_type.h"
 
 struct Window;
 
@@ -26,6 +27,7 @@ void InitializeGUI();
 
 /* settings_gui.cpp */
 void ShowGameOptions();
+void ShowGameOptionsSettings(StringID page);
 
 /* train_gui.cpp */
 void ShowOrdersWindow(const Vehicle *v);

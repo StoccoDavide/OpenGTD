@@ -81,6 +81,10 @@ map without a power station, build your own (*Plant*, hotkey P, section 7).
 
 ## 2. The Power Grid toolbar
 
+The main toolbar at the top of the screen shows only what a grid company needs (no trains,
+vehicles or stations); the wide **Power grid** button in its middle opens this toolbar and
+the overview.
+
 | Button | What it does |
 |---|---|
 | **Pylon** (hotkey 1) | Builds a high voltage pylon. A pylon carries at most 4 line spans. |
@@ -141,6 +145,20 @@ maintenance.
 
 ![The grid overview](img/overview.png)
 
+The first three lines are the key figures, coloured green (fine), orange (watch it) or red
+(act now):
+
+- **Reliability** over the last 12 months (green from 99%, orange from 90%); the
+  **generation** of the last hour, your **firm capacity** (all plants except wind and solar)
+  and the **spare** firm capacity (green with 15% of the generation or more, orange from 5%).
+- **Money**, and the **grid result** (electricity sales minus fuel, maintenance, penalties,
+  carbon price and regulator) of this month and last month.
+- **CO2** per MWh generated last month, the **regulator**'s last verdict, and the supplied
+  town with the **highest opposition** (green below 30%, red from 60%, when it refuses
+  construction).
+
+Below them:
+
 - Substations, pylons, spans (total length, tripped), wind/solar/battery counts and your
   power stations (count and MW).
 - Weather (wind and cloud percentage, storm hours left), the count of line trips, load
@@ -155,6 +173,24 @@ maintenance.
   the current CO2 target (section 11).
 - The regulator's standard and last month's verdict, and your sandbox scores (section 12).
 - *Tariff -10% / +10%* change your tariff (50% to 300%). *Statistics* opens the graphs.
+
+### News and alerts
+
+The grid has three news categories of its own. In *Settings > Advisors* each can be set to
+*Off*, *Summarized* (ticker) or *Full* (newspaper, with its sound when *Sound > News
+full* is on):
+
+| Category | What is reported | Sound |
+|---|---|---|
+| **Grid faults** | Line trips, load shedding and collapses of your grid. The first day with faults after 30 quiet days is reported at once ("3 power lines near X tripped, at up to 162% load"). A grid that keeps failing gets one **fault report** at the end of the month with the month's trips, load shedding events and collapses, and where the worst one was. | breaker clunk |
+| **Storms over your grid** | A storm that covers at least one of your lines. | wind |
+| **Grid alerts** | A supplied town whose reliability fell below 99, 95, 90, 75 or 50% last month, with the likely reason: frequency events (add reserve or retune governors), line trips (reinforce the grid), or neither, which means the demand is above the generation or line capacity that reaches the town (for example a plant connected to a substation without a line to the towns). Several towns in one month share one item. A town is alerted again only after it recovered 2 points above the threshold. **Regulator warnings**: once a month, when the blackout minutes or frequency events of the running month already exceed the regulator's standard (section 12). | bell |
+
+Carbon price, CO2 targets and the regulator's verdicts stay in the *Economy* category.
+
+Subsidies do not exist in OpenGTD (there is no transport to subsidise), and the settings
+pages and entries about vehicles, stations, signals, timetables, cargo distribution and AI
+companies are not shown. They are still saved with the game, so savegames stay compatible.
 
 ### Grid statistics (toolbar or overview *Statistics*)
 
@@ -304,7 +340,8 @@ line and island.
     which happens when the loading stays above about 107% for some hours.
   - Tripped lines **reclose automatically after 6 hours**. Lines faulted by a storm reclose
     after 8 hours.
-  - Each trip of your lines is reported in the news.
+  - Trips of your lines are reported in the news: the first day with trips after a quiet
+    month at once, later trips in a monthly fault report (section 3, *News and alerts*).
 
 ## 6. Line types
 
@@ -670,7 +707,8 @@ causes go away: fewer pylons in sight, a lower price, no blackouts.
 - **Storms** arrive on average every two months, last 6-15 hours and cover a radius of
   12-31 tiles. Every hour each line in the storm may fault: a standard line with a chance of
   1 in 40, a light line about 1 in 29, a heavy line about 1 in 67, a cable never. Faulted
-  lines reclose after 8 hours. The news warns you.
+  lines reclose after 8 hours. The news warns you when a storm covers one of your lines;
+  storms elsewhere on the map are not reported.
 
 ## 15. Frequency and governors
 
@@ -912,7 +950,7 @@ hours.
 **"... underground cable too long".** A cable run between two substations or junctions may
 be at most 40 tiles; put a substation or a junction in between, or use overhead lines.
 
-**"Grid collapse" news every morning.** Your governors are tuned too aggressively (section
+**"Grid collapse" news, or a monthly fault report full of collapses.** Your governors are tuned too aggressively (section
 15). Lower delay first, then gain.
 
 **"Frequency dip... load shedding".** The frequency fell more than 0.8 Hz: raise the
