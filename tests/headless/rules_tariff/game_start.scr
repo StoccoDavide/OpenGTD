@@ -1,0 +1,5 @@
+gtd_company
+gtd_econtest
+gtd_tariff 100
+gtd_report
+schedule on-next-calendar-month scripts/monthly.scr

@@ -23,7 +23,8 @@ done
 # Server: hash log from the start.
 printf 'gtd_hashlog 2\n' > "$DIR/server/scripts/game_start.scr"
 # Client: hash log, then the two build stages once the map is loaded, then quit.
-printf 'gtd_hashlog 2\ngtd_after_days 2 scripts/objects.scr\ngtd_after_days 5 scripts/lines.scr\ngtd_after_days %s scripts/quit.scr\n' "$DAYS" > "$DIR/client/scripts/on_client.scr"
+printf 'gtd_hashlog 2\ngtd_after_days 1 scripts/loan.scr\ngtd_after_days 2 scripts/objects.scr\ngtd_after_days 5 scripts/lines.scr\ngtd_after_days %s scripts/quit.scr\n' "$DAYS" > "$DIR/client/scripts/on_client.scr"
+printf 'gtd_netbuild loan\n' > "$DIR/client/scripts/loan.scr"
 printf 'gtd_netbuild objects\n' > "$DIR/client/scripts/objects.scr"
 printf 'gtd_netbuild lines\n' > "$DIR/client/scripts/lines.scr"
 printf 'gtd_report\nquit\n' > "$DIR/client/scripts/quit.scr"
@@ -50,7 +51,7 @@ check() { if [ "$2" = 1 ]; then echo "PASS $1"; else echo "FAIL $1"; FAIL=1; fi 
 ok() { if "$@"; then echo 1; else echo 0; fi }
 check "client exited normally (rc=$CLIENT_RC)" "$(ok test "$CLIENT_RC" = 0)"
 check "client joined as a company" "$(ok grep -q "GTD_NETBUILD objects posted" "$DIR/client.log")"
-check "network build stages ran" "$(ok test "$(grep -c "GTD_NETBUILD PASS" "$DIR/client.log")" = 2)"
+check "network build stages ran" "$(ok test "$(grep -c "GTD_NETBUILD PASS" "$DIR/client.log")" = 3)"
 check "no desync on the client" "$(ok sh -c "! grep -Eqi 'desync|sync error' '$DIR/client.log'")"
 check "no desync on the server" "$(ok sh -c "! grep -Eqi 'desync|sync error' '$DIR/server.log'")"
 grep "GTD_HASH" "$DIR/server.log" | sed -E 's/.*GTD_HASH ([0-9a-f]+) spans=([0-9]+) date=([0-9]+).*/\3 \1 \2/' | sort > "$DIR/server.hashes"
