@@ -1,3 +1,7 @@
+OpenGTD is an unofficial fork of OpenTTD 16.0, based on OpenTTD and not endorsed by the
+OpenTTD team. It is distributed under the same license, the GNU General Public License
+version 2, printed below; all OpenTTD copyright notices are kept.
+
 This is the license which applies to OpenTTD with the exception of some
 3rd party modules. See [our readme](./README.md) for details
 
