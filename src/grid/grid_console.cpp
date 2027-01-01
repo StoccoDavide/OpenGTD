@@ -34,10 +34,19 @@
 #include "grid_sim.h"
 #include "grid_planner.h"
 #include "grid_planner_cmd.h"
-#include "grid_gui.h"
-#include "../viewport_func.h"
+#include "grid_prices.h"
 #include "../industry.h"
 #include "../misc_cmd.h"
+#include "../story_base.h"
+#include "../goal_base.h"
+#include "../economy_func.h"
+#include "../gui.h"
+#include "../goal_gui.h"
+#include "../help_gui.h"
+#include "../window_func.h"
+#include "../viewport_func.h"
+#include "grid_gui.h"
+#include "../graph_gui.h"
 
 #include "../safeguards.h"
 
@@ -332,7 +341,8 @@ static bool ConGridReport(std::span<std::string_view> argv)
 		IConsolePrint(CC_HELP, "Print the state of the power grid simulation. Usage: 'gtd_report'.");
 		return true;
 	}
-	GridConsoleReport(fmt::format("GTD_SCENARIO_STATE scenario={} step={} steps_done={}", to_underlying(_grid_state.scenario), _grid_state.tutorial_step, _grid_stats.tutorial_steps_done));
+	GridConsoleReport(fmt::format("GTD_SCENARIO_STATE scenario={} step={} steps={} steps_done={} story_pages={} goals={}", to_underlying(_grid_state.scenario), _grid_state.tutorial_step,
+		GridTutorialStepCount(), _grid_stats.tutorial_steps_done, StoryPage::GetNumItems(), Goal::GetNumItems()));
 	GridConsoleReport(fmt::format("GTD_REPORT hours={} trips={} cascade_rounds={} storm_faults={} spans={} plants={} wind={} cloud={} dyn_runs={} ufls={} collapses={} last_nadir_mhz={} last_damping_pct={}",
 		_grid_stats.hours, _grid_stats.trips, _grid_stats.cascade_rounds, _grid_stats.storm_faults, GridSpan::GetNumItems(), GridPlant::GetNumItems(), _grid_state.wind, _grid_state.cloud,
 		_grid_stats.dynamic_runs, _grid_stats.ufls, _grid_stats.collapses, FixToInt(_grid_last_event.nadir * 1000), FixToInt(_grid_last_event.damping * 100)));
@@ -396,7 +406,7 @@ static bool ConGridGovernor(std::span<std::string_view> argv)
 static bool ConGridScenario(std::span<std::string_view> argv)
 {
 	if (argv.size() != 2) {
-		IConsolePrint(CC_HELP, "Turn the current game into a scenario. Usage: 'gtd_scenario tutorial|weak'.");
+		IConsolePrint(CC_HELP, "Turn the current game into a scenario. Usage: 'gtd_scenario tutorial|stability|economy|weak'.");
 		return true;
 	}
 	std::string result = GridCreateScenario(argv[1]);
@@ -408,27 +418,10 @@ static bool ConGridScenario(std::span<std::string_view> argv)
 static bool ConGridTutorialAutoplay(std::span<std::string_view> argv)
 {
 	if (argv.empty()) {
-		IConsolePrint(CC_HELP, "Play the tutorial steps automatically (test). Usage: 'gtd_tutorial_autoplay'.");
+		IConsolePrint(CC_HELP, "Play the current tutorial step automatically (test). Usage: 'gtd_tutorial_autoplay'.");
 		return true;
 	}
-	const Town *town = Town::GetIfValid(_grid_state.tutorial_town);
-	const Industry *ind = Industry::GetIfValid(_grid_state.tutorial_station);
-	std::string result;
-	if (town == nullptr || ind == nullptr || !Company::IsValidID(_local_company)) {
-		result = "no tutorial";
-	} else {
-		Backup<CompanyID> cur_company(_current_company, _local_company);
-		Company::Get(_local_company)->money = INT64_MAX / 4;
-		TileIndex s2 = GridConsoleBuildNear(town->xy, OBJECT_SUBSTATION, 8);
-		TileIndex s1 = GridConsoleBuildNear(TileAddXY(ind->location.tile, ind->location.w / 2, ind->location.h / 2), OBJECT_SUBSTATION, 6);
-		if (s1 == INVALID_TILE || s2 == INVALID_TILE) {
-			result = "no substation site";
-		} else {
-			result = GridConsoleConnect(s1, s2);
-			if (result.empty() && GridConsoleBuildNear(TileAddWrap(s2, 3, 3) != INVALID_TILE ? TileAddWrap(s2, 3, 3) : s2, OBJECT_WIND_TURBINE, 3) == INVALID_TILE) result = "no wind site";
-		}
-		cur_company.Restore();
-	}
+	std::string result = GridTutorialAutoplay();
 	GridConsoleReport(result.empty() ? "GTD_AUTOPLAY PASS" : "GTD_AUTOPLAY FAIL " + result);
 	return true;
 }
@@ -700,6 +693,22 @@ static bool ConGridProbe(std::span<std::string_view> argv)
 }
 
 /** @copydoc IConsoleCmdProc */
+static bool ConGridPrices(std::span<std::string_view> argv)
+{
+	if (argv.empty()) {
+		IConsolePrint(CC_HELP, "Print the current prices of the power grid (construction costs follow the cost settings and inflation). Usage: 'gtd_prices'.");
+		return true;
+	}
+	GridConsoleReport(fmt::format("GTD_PRICES pylon={} substation={} wind={} solar={} battery={} line_per_tile={} phase_shifter={}",
+		GridGetStructureBuildCost(OBJECT_PYLON), GridGetStructureBuildCost(OBJECT_SUBSTATION), GridGetStructureBuildCost(OBJECT_WIND_TURBINE),
+		GridGetStructureBuildCost(OBJECT_SOLAR_FARM), GridGetStructureBuildCost(OBJECT_BATTERY), GridGetLineBuildCost(1), GridCapitalPrice(GridPriceItem::PhaseShifter)));
+	if (Company::IsValidID(_local_company)) {
+		GridConsoleReport(fmt::format("GTD_PRICES tariff={}% price_per_100mwh={}", GridGetCompanyState(_local_company).tariff, FixToInt(GridGetTariff(_local_company) * 100)));
+	}
+	return true;
+}
+
+/** @copydoc IConsoleCmdProc */
 static bool ConGridProbeWindow(std::span<std::string_view> argv)
 {
 	if (argv.size() != 2) {
@@ -726,9 +735,206 @@ static bool ConGridProbeWindow(std::span<std::string_view> argv)
 	return true;
 }
 
+/** @copydoc IConsoleCmdProc */
+static bool ConGridOverlay(std::span<std::string_view> argv)
+{
+	static const std::string_view names[] = { "off", "wires", "loading", "stability", "phase" };
+	static_assert(std::size(names) == to_underlying(GridOverlayMode::End));
+	if (argv.size() != 2) {
+		IConsolePrint(CC_HELP, "Set what the grid overlay of the map shows (client side only). Usage: 'gtd_overlay off|wires|loading|stability|phase'.");
+		return true;
+	}
+	for (uint i = 0; i < std::size(names); i++) {
+		if (argv[1] != names[i]) continue;
+		_grid_overlay_mode = static_cast<GridOverlayMode>(i);
+		SetWindowClassesDirty(WindowClass::GridToolbar);
+		MarkWholeScreenDirty();
+		return true;
+	}
+	return false;
+}
+
+/**
+ * The local company's substation closest to a place of the running scenario.
+ * @param what "town", "town2" or "station".
+ * @return The substation tile or INVALID_TILE.
+ */
+static TileIndex GridScenarioSubstation(std::string_view what)
+{
+	TileIndex centre = INVALID_TILE;
+	if (what == "town" && Town::IsValidID(_grid_state.tutorial_town)) centre = Town::Get(_grid_state.tutorial_town)->xy;
+	if (what == "town2" && Town::IsValidID(_grid_state.tutorial_town2)) centre = Town::Get(_grid_state.tutorial_town2)->xy;
+	if (what == "station" && Industry::IsValidID(_grid_state.tutorial_station)) centre = Industry::Get(_grid_state.tutorial_station)->location.tile;
+	if (centre == INVALID_TILE) return INVALID_TILE;
+	TileIndex best = INVALID_TILE;
+	for (const Object *o : Object::Iterate()) {
+		if (o->type != OBJECT_SUBSTATION || GetTileOwner(o->location.tile) != _local_company) continue;
+		if (best == INVALID_TILE || DistanceMax(o->location.tile, centre) < DistanceMax(best, centre)) best = o->location.tile;
+	}
+	return best;
+}
+
+/** @copydoc IConsoleCmdProc */
+static bool ConGridShow(std::span<std::string_view> argv)
+{
+	if (argv.size() < 2) {
+		IConsolePrint(CC_HELP, "Open a window of the game (used for screenshots of the manual). Usage: 'gtd_show toolbar|overview|story|goals|help|manual|scenario|closeall|structure <tile>|town [<id>]|substation town|town2|station|planner <from> <to>'.");
+		IConsolePrint(CC_HELP, "  'scenario' scrolls the map to the town of the running scenario. 'closeall' closes all windows that are not sticky.");
+		IConsolePrint(CC_HELP, "  'substation' opens your substation closest to the scenario town, second town or power station; 'planner' plans a route between two of them.");
+		return true;
+	}
+	std::string_view what = argv[1];
+	if (what == "toolbar") {
+		ShowGridToolbar();
+	} else if (what == "overview") {
+		ShowGridOverviewWindow();
+	} else if (what == "story") {
+		ShowStoryBook(_local_company);
+	} else if (what == "goals") {
+		ShowGoalsList(_local_company);
+	} else if (what == "help") {
+		ShowHelpWindow();
+	} else if (what == "manual") {
+		ShowOpenGTDManual();
+	} else if (what == "closeall") {
+		CloseNonVitalWindows();
+	} else if (what == "scenario") {
+		const Town *t = Town::GetIfValid(_grid_state.tutorial_town);
+		if (t == nullptr) return false;
+		ScrollMainWindowToTile(t->xy, true);
+	} else if (what == "substation" && argv.size() == 3) {
+		TileIndex tile = GridScenarioSubstation(argv[2]);
+		if (tile == INVALID_TILE) return false;
+		ShowGridStructureWindow(tile);
+		GridConsoleReport(fmt::format("GTD_SHOW substation {}", tile.base()));
+	} else if (what == "planner" && argv.size() == 4) {
+		TileIndex from = GridScenarioSubstation(argv[2]);
+		TileIndex to = GridScenarioSubstation(argv[3]);
+		if (from == INVALID_TILE || to == INVALID_TILE || from == to) return false;
+		ShowGridPlannerWindow(from, to);
+	} else if (what == "structure" && argv.size() == 3) {
+		auto tile = ParseInteger(argv[2]);
+		if (!tile.has_value() || *tile >= Map::Size() || GetGridStructureType(TileIndex(*tile)) == INVALID_OBJECT_TYPE) return false;
+		ShowGridStructureWindow(TileIndex(*tile));
+	} else if (what == "town" && argv.size() == 2) {
+		if (!Town::IsValidID(_grid_state.tutorial_town)) return false;
+		ShowTownViewWindow(_grid_state.tutorial_town);
+	} else if (what == "town" && argv.size() == 3) {
+		auto id = ParseInteger(argv[2]);
+		if (!id.has_value() || !Town::IsValidID(TownID(*id))) return false;
+		ShowTownViewWindow(TownID(*id));
+	} else {
+		return false;
+	}
+	return true;
+}
+
+/**
+ * Build a small grid across the largest town for visual checks: lines over houses and one of each plant.
+ * @return Report line.
+ */
+static std::string GridShowcaseInner()
+{
+	Company::Get(_local_company)->money = INT64_MAX / 4;
+	const Town *town = nullptr;
+	for (const Town *t : Town::Iterate()) {
+		if (town == nullptr || t->cache.population > town->cache.population) town = t;
+	}
+	if (town == nullptr) return "GTD_SHOWCASE FAIL no town";
+
+	/* A substation north of the centre, a line across the town to a pylon south of it and a second line crossing it. */
+	auto near = [&](int dx, int dy, ObjectType type) {
+		TileIndex t = TileAddWrap(town->xy, dx, dy);
+		return t == INVALID_TILE ? INVALID_TILE : GridConsoleBuildNear(t, type, 2);
+	};
+	TileIndex sub = near(-4, -4, OBJECT_SUBSTATION);
+	TileIndex p1 = near(4, 4, OBJECT_PYLON);
+	TileIndex p2 = near(-4, 4, OBJECT_PYLON);
+	TileIndex p3 = near(4, -4, OBJECT_PYLON);
+	uint spans = 0;
+	for (auto [a, b] : { std::pair{sub, p1}, std::pair{sub, p2}, std::pair{sub, p3}, std::pair{p2, p1}, std::pair{p3, p1} }) {
+		if (a != INVALID_TILE && b != INVALID_TILE && Command<Commands::BuildPowerLine>::Do(DoCommandFlag::Execute, a, b).Succeeded()) spans++;
+	}
+	uint plants = 0;
+	if (sub != INVALID_TILE) {
+		for (ObjectType type : { OBJECT_WIND_TURBINE, OBJECT_WIND_TURBINE, OBJECT_SOLAR_FARM, OBJECT_SOLAR_FARM, OBJECT_BATTERY }) {
+			TileIndex t = TileAddWrap(sub, -3, -1);
+			if (t != INVALID_TILE && GridConsoleBuildNear(t, type, 3) != INVALID_TILE) plants++;
+		}
+	}
+	ScrollMainWindowToTile(town->xy, true);
+	return fmt::format("GTD_SHOWCASE town={} xy={} sub={} spans={} plants={}", town->index.base(), town->xy.base(), sub.base(), spans, plants);
+}
+
+/** @copydoc IConsoleCmdProc */
+static bool ConGridShowcase(std::span<std::string_view> argv)
+{
+	if (argv.empty()) {
+		IConsolePrint(CC_HELP, "Build a small grid across the largest town and centre the main view on it (for screenshots). Usage: 'gtd_showcase'.");
+		return true;
+	}
+	if (!Company::IsValidID(_local_company)) return false;
+	Backup<CompanyID> cur_company(_current_company, _local_company);
+	std::string result = GridShowcaseInner();
+	cur_company.Restore();
+	GridConsoleReport(result);
+	return true;
+}
+
+/** @copydoc IConsoleCmdProc */
+static bool ConGridStats(std::span<std::string_view> argv)
+{
+	if (argv.empty()) {
+		IConsolePrint(CC_HELP, "Print the monthly grid statistics of all companies, newest month first. Usage: 'gtd_stats'.");
+		return true;
+	}
+	for (const auto &[cid, cs] : _grid_companies) {
+		GridConsoleReport(fmt::format("GTD_STATS company={} months={}", cid.base(), cs.num_old_stats));
+		for (uint i = 0; i < cs.num_old_stats; i++) {
+			const GridMonthStats &st = cs.old_stats[i];
+			GridConsoleReport(fmt::format("GTD_STATS_MONTH company={} ago={} demand={} served={} thermal={} wind={} solar={} battery={} nadir_mhz={} income={} costs={} population={} houses={}",
+				cid.base(), i + 1, FixToInt(st.demand), FixToInt(st.served),
+				FixToInt(st.generation[to_underlying(GridPlantKind::Thermal)]), FixToInt(st.generation[to_underlying(GridPlantKind::Wind)]),
+				FixToInt(st.generation[to_underlying(GridPlantKind::Solar)]), FixToInt(st.generation[to_underlying(GridPlantKind::Battery)]),
+				FixToInt(st.nadir * 1000), st.income, st.costs, st.population, st.houses));
+		}
+	}
+	return true;
+}
+
+/** @copydoc IConsoleCmdProc */
+static bool ConGridStatsWindow(std::span<std::string_view> argv)
+{
+	if (argv.empty() || argv.size() > 3) {
+		IConsolePrint(CC_HELP, "Open the grid statistics graph. Usage: 'gtd_stats_window [<page 0-4> [<company number> | all]]'.");
+		return true;
+	}
+	uint8_t page = 0;
+	CompanyID company = _local_company;
+	if (argv.size() >= 2) {
+		auto p = ParseInteger(argv[1]);
+		if (!p.has_value()) return false;
+		page = static_cast<uint8_t>(*p);
+	}
+	if (argv.size() == 3) {
+		if (argv[2] == "all") {
+			company = CompanyID::Invalid();
+		} else {
+			auto c = ParseInteger(argv[2]);
+			if (!c.has_value() || *c < 1 || *c > MAX_COMPANIES) return false;
+			company = CompanyID(*c - 1);
+		}
+	}
+	ShowGridStatisticsGraph(page, company);
+	return true;
+}
+
 /** Register the power grid console commands. */
 void GridRegisterConsoleCommands()
 {
+	IConsole::CmdRegister("gtd_stats", ConGridStats);
+	IConsole::CmdRegister("gtd_stats_window", ConGridStatsWindow);
+	IConsole::CmdRegister("gtd_showcase", ConGridShowcase, ConHookGridNoNetwork);
 	IConsole::CmdRegister("gtd_company", ConGridCompany, ConHookGridNoNetwork);
 	IConsole::CmdRegister("gtd_hash", ConGridHash);
 	IConsole::CmdRegister("gtd_cmdtest", ConGridCommandTest, ConHookGridNoNetwork);
@@ -746,5 +952,8 @@ void GridRegisterConsoleCommands()
 	IConsole::CmdRegister("gtd_probe_window", ConGridProbeWindow);
 	IConsole::CmdRegister("gtd_tutorial_autoplay", ConGridTutorialAutoplay, ConHookGridNoNetwork);
 	IConsole::CmdRegister("gtd_selftest", ConGridSelfTest, ConHookGridNoNetwork);
+	IConsole::CmdRegister("gtd_prices", ConGridPrices);
+	IConsole::CmdRegister("gtd_overlay", ConGridOverlay);
+	IConsole::CmdRegister("gtd_show", ConGridShow);
 	GridPlannerRegisterConsoleCommands();
 }

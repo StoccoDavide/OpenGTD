@@ -8,3 +8,23 @@ docs/source/*
 /vcpkg_installed
 /run
 /.claude
+
+# OpenGTD
+# build trees (build/, build-release/, ...) are covered by /build* above
+/bundles
+/Testing
+ctest.log
+# headless test runs, screenshots, crash logs and scratch game data
+/run
+/gov_*
+crash*.json.log
+crash*.sav
+# local Claude Code state (worktrees, settings)
+/.claude
+# editors and OS
+.DS_Store
+.idea/
+.vscode/
+*.swp
+*.orig
+*.rej

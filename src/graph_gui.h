@@ -11,6 +11,7 @@
 #define GRAPH_GUI_H
 
 #include "window_type.h"
+#include "company_type.h"
 
 void ShowOperatingProfitGraph();
 void ShowIncomeGraph();
@@ -21,5 +22,7 @@ void ShowCargoPaymentRates();
 void ShowPerformanceRatingDetail();
 void ShowIndustryProductionGraph(WindowNumber window_number);
 void ShowTownCargoGraph(WindowNumber window_number);
+void ShowGridStatisticsGraph();
+void ShowGridStatisticsGraph(uint8_t page, CompanyID company);
 
 #endif /* GRAPH_GUI_H */

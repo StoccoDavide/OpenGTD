@@ -134,13 +134,17 @@ uint GridTownGrowthFactor(const Town *t);
 int GridTownServiceLevel(const Town *t);
 uint16_t GridAdjustTownGrowthRate(const Town *t, uint16_t rate);
 CommandCost GridCheckOpposition(TileIndex tile, uint &extra);
+uint GridTownConcernRadius(const Town *t);
 void GridBuildTownLines(const Town *t, std::vector<std::string> &lines);
 void GridOnIndustryMonth(Industry *ind, int powered);
 
 /* grid_scenario.cpp */
 void GridScenarioHour();
 void GridScenarioTopology();
+void GridScenarioOnFrequencyEvent(Owner owner);
 std::string GridCreateScenario(std::string_view name);
+std::string GridTutorialAutoplay();
+uint GridTutorialStepCount();
 
 /* grid_weather.cpp */
 Fix GridWindFactor();

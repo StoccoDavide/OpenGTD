@@ -7,6 +7,14 @@ set(CPACK_DMG_BACKGROUND_IMAGE "${CMAKE_SOURCE_DIR}/os/macosx/splash.png")
 set(CPACK_BUNDLE_APPLE_ENTITLEMENTS "${CMAKE_SOURCE_DIR}/os/macosx/openttd.entitlements")
 set(CPACK_DMG_FORMAT "UDBZ")
 
+# OpenGTD: without a Developer ID certificate, sign ad-hoc ("-"). fixup_bundle()
+# rewrites the install names of the bundled libraries, which invalidates the
+# linker signature; on Apple Silicon an unsigned binary is killed at launch.
+# Users still have to bypass Gatekeeper once (see INSTALL.md).
+if(NOT CPACK_BUNDLE_APPLE_CERT_APP)
+    set(CPACK_BUNDLE_APPLE_CERT_APP "-")
+endif()
+
 # Create a temporary Info.plist.in, where we will fill in the version via
 # CPackProperties.cmake.in. This because at this point in time the version
 # is not yet known.

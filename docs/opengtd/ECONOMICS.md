@@ -39,6 +39,7 @@ any inflation.
 | Wind turbine (`WindTurbine`) | onshore wind 1.4M per MW × 6 MW | each | £210,000 | 3 % | £525 |
 | Solar farm (`SolarFarm`) | utility PV 0.7M per MW × 5 MW | each | £87,500 | 1.5 % | £109 |
 | Battery (`Battery`) | 4-hour Li-ion, 300k per MWh × 80 MWh | each | £600,000 | 2.5 % | £1,250 |
+| Phase shifter (`PhaseShifter`) | 66 kV phase-shifting transformer with bay, 4M | per line | £100,000 | 2 % | £167 |
 | Thermal fixed O&M (`ThermalFixedOM`) | coal plant, 30k per MW per year | per MW of capacity | — | — | £62.50 per MW (40 MW: £2,500) |
 | Thermal variable O&M (`ThermalVariableOM`) | 3 per MWh, not counting fuel | per MWh | £0.075 | — | — |
 | Tariff (`Tariff`) | 120 per MWh: between wholesale (50–80) and retail (200+) for a utility that generates, transmits and sells | per MWh | £3.00 at 100 % (adjustable 50–300 %) | — | — |

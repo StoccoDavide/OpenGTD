@@ -36,6 +36,7 @@ enum class GridPriceItem : uint8_t {
 	WindTurbine, ///< Wind turbine object (6 MW).
 	SolarFarm, ///< Solar farm object (5 MW).
 	Battery, ///< Battery object (20 MW / 80 MWh).
+	PhaseShifter, ///< Phase-shifting transformer installed on a line.
 	ThermalFixedOM, ///< Thermal plant fixed O&M, per MW of capacity and year.
 	ThermalVariableOM, ///< Thermal plant variable (non fuel) O&M, per MWh generated.
 	Tariff, ///< Standard (100 %) electricity tariff, per MWh sold.
@@ -56,6 +57,7 @@ struct GridPriceSpec {
  * - Pylon: 66 kV angle tower with foundations.
  * - Substation: 66/11 kV primary substation, 2 x 30 MVA.
  * - Wind 1.4M per MW, solar 0.7M per MW, battery 300k per MWh (4 hours).
+ * - PhaseShifter: 66 kV phase-shifting transformer with its bay.
  */
 static constexpr GridPriceSpec _grid_price_table[] = {
 	{ GridPriceItem::LineTile,          250'000 * GRID_TILE_LENGTH_M / 1000, 15 },
@@ -64,6 +66,7 @@ static constexpr GridPriceSpec _grid_price_table[] = {
 	{ GridPriceItem::WindTurbine,     6 * 1'400'000,                         30 },
 	{ GridPriceItem::SolarFarm,       5 *   700'000,                         15 },
 	{ GridPriceItem::Battery,        80 *   300'000,                         25 },
+	{ GridPriceItem::PhaseShifter,    4'000'000,                             20 },
 	{ GridPriceItem::ThermalFixedOM,     30'000,                              0 },
 	{ GridPriceItem::ThermalVariableOM,       3,                              0 },
 	{ GridPriceItem::Tariff,                120,                              0 },

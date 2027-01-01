@@ -1,8 +1,120 @@
-# Progress
+# OpenGTD progress and resume guide
+
+This file is the entry point for the next session (human or Claude). Read it first.
+Older history is kept below under "Log".
+
+## Where things are
+
+| Path | What |
+|---|---|
+| `src/grid/` | all OpenGTD game code (simulation, economy, society, weather, dynamics, planner, GUI, console) |
+| `src/saveload/grid_sl.cpp` | grid savegame chunks; versions `Grid*` in `src/saveload/saveload.h` |
+| `src/tests/grid_*.cpp` | unit tests (ctest, `[grid]`) |
+| `tests/headless/`, `tools/run_headless_tests.sh` | headless game tests (ctest `opengtd_headless`) |
+| `tools/` | `headless_run.sh`, `fetch_opengfx.sh`, `package.sh`, `make_manual_screenshots.sh`, soak/determinism |
+| `scenario/` | shipped tutorials and the weak-region scenario (`.sav`, installed as `.scn`) |
+| `docs/opengtd/MANUAL.md`, `docs/opengtd/img/` | player manual (also opened in game) |
+| `docs/opengtd/dev/` | `PLAN.md`, `DECISIONS.md` (36 entries), `REPORT.md`, `BLOCKERS.md` |
+| `media/opengtd/` | logo and icon sources |
+| `INSTALL.md`, `cmake/InstallAndPackage.cmake`, `.github/workflows/opengtd-release.yml` | installers (prepared, not tested) |
+
+Build and test:
+
+    tools/fetch_opengfx.sh build          # once
+    cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo && ninja -C build
+    cd build && ctest -j8                 # 119 tests incl. 29 headless game checks
+    build/opengtd                         # play; Load Game > opengtd_tutorial.sav
+
+## State on main (2027-01-01)
+
+Verified: builds, ctest 119/119, `tools/run_headless_tests.sh` 29/29 PASS.
+Done: grid-only gameplay (no transport UI; towns grow from reliable power), Power grid toolbar
+button, logo/icons, installer code (untested by request), manual + in-game help, three tutorials
+(first grid, stability and governors, economy and public opinion) plus weak region.
+
+Not pushed yet: `origin` = git@github.com:StoccoDavide/OpenGTD.git; GitHub's initial commit is
+already merged locally. Port 22 is blocked here, so push over 443 (host key verified):
+
+    GIT_SSH_COMMAND="ssh -p 443 -o Hostname=ssh.github.com" git push origin main
+
+If GitHub answers "shallow update not allowed": `git fetch --unshallow upstream`, then push.
+The local `.claude/settings.local.json` denies `git push` for Claude; remove that rule if
+Claude should push.
+
+## Decisions from the user (2027-01-01) - design for the next rounds
+
+1. **Generation is player-built**: coal, gas, oil, hydro, nuclear, wind, solar as grid
+   structures with capex, fuel and O&M, unlocked by year. Map power-station industries optional.
+2. **Economy is historic, start 1950**: real costs scaled back with OpenTTD inflation;
+   technologies unlock by year (nuclear ~1960s, modern wind ~1980s+, utility solar ~2000s,
+   batteries ~2010s).
+3. **Claude may push `main`** after the full suite passes (user removes the
+   `Bash(git push *)` deny rule in `.claude/settings.local.json`; until then the user pushes).
+4. **Installers for macOS, Windows, Linux are built by CI** (`opengtd-release.yml`); after the
+   first push run it and fix failures.
+5. **Single player first**; no AI rivals for now (human multiplayer must still work).
+6. **Several line types** on one network (e.g. light, standard, heavy, underground cable) with
+   different capacity, reactance, cost and public acceptance.
+7. **Goals**: sandbox scores (company value, reliability, town growth) + **decarbonisation**
+   (CO2 tracked, targets and carbon prices over the years) + **reliability regulator** (fines
+   and bonuses for blackout hours and frequency quality).
+8. **English only** for now.
+9. **Fuel**: bought on a market with prices over time; plants near a coal mine or oil/gas well
+   get cheaper fuel automatically (no transport to build).
+10. **Demand from towns and industries**: supplied industries produce more, unsupplied decline.
+11. **Order**: finish the wip branches, push, run CI installers; then the new design features.
+12. **Realistic siting**: hydro only on rivers/slopes with a reservoir; nuclear and thermal need
+    cooling water and face strong opposition near towns.
+13. **Interconnectors at map edges**: import/export at a varying market price with capacity limit.
+14. **Demand per person grows by era** (appliances, electric heating, later EVs and heat pumps;
+    daily curve shape changes with the year).
+15. **Storage**: pumped hydro (height difference + water, early) and batteries (late).
+
+## Next steps (in this order)
+
+Unfinished work lives on branches; their worktrees are in `.claude/worktrees/` (ignored).
+For each: `git merge wip/<name>`, fix conflicts, rebuild, `ctest`, commit. Then delete the
+branch and `git worktree remove` its worktree.
+
+1. (done) `wip/render-stats` merged into main (GridStatistics = 376).
+   buildings (procedural viewport sprites), Grid statistics graph window with monthly history.
+   Merge conflicts to expect: `DECISIONS.md`/`REPORT.md` moved to `docs/opengtd/dev/`;
+   savegame version: it adds `GridStatistics = 375`, main already has `GridTutorials = 375`
+   -> make `GridStatistics` 376 (after GridTutorials) and check `grid_sl.cpp` conditions;
+   `english.txt` blocks; `grid_console.cpp`.
+2. `wip/phase-economics` - WIP, unverified, stopped mid-task: Probe tool window
+   (`grid_probe_gui.cpp`: phase angle per bus, line angle difference/flow/limit/heating,
+   frequency), Phase angle overlay, `gtd_probe`, realistic prices (`grid_prices.h`,
+   `docs/opengtd/ECONOMICS.md`), headless tests `tests/headless/probe`, `econ`.
+   To do: build, finish GUI hooks, check playability with the new prices (a small grid must
+   be near break-even within a few years at default tariff), run tests, update MANUAL.md
+   placeholders for Probe / Phase angle and the price links.
+3. `wip/e2e-tests` - WIP, unverified: solar/battery day curve and wind/storm tests
+   (`tests/headless/renew`), NewGRF old-save conversion unit test
+   (`src/tests/grid_object_convert.cpp`, `object_sl_grid.h`), multiplayer test
+   `tools/mp_test.sh` (dedicated server + client, desync check) just started.
+   To do: build, finish and run the MP test, add to `run_headless_tests.sh`.
+4. Push main and run the CI release workflow (decisions 3, 4).
+5. New design features, in this order: player-built plants with year unlocks and siting (1, 12),
+   1950-based prices and fuel market (2, 9), line types (6), industry demand (10),
+   demand by era (14), pumped hydro (15), interconnectors (13), CO2 and regulator (7).
+   Each as its own tested, committed step; versioned saves; headless tests.
+6. After merging: update `docs/opengtd/dev/REPORT.md` (what works / tested / not working),
+   regenerate manual screenshots (`tools/make_manual_screenshots.sh`), push.
+7. Open issues noted by agents: stability overlay squares are tiny at normal zoom; town
+   window's "Causes" line is cut off at default height; installers for Windows/Linux never
+   built (CI workflow prepared); macOS DMG built once before the last merges.
+
+Rules kept throughout: player actions via commands, deterministic fixed-point game state,
+versioned saves, never weaken tests, GPLv2 and credits kept, not presented as official OpenTTD.
+
+## Log
+
+### Progress
 
 Resume notes for another session. Newest entries at the bottom.
 
-## Status
+#### Status
 - [x] 1. Baseline OpenTTD 16.0 builds and runs (commit edb6fd4). ctest: 98/98 pass.
 - [ ] 2. Pylons, lines, substations
 - [ ] 3. Generation, demand, DC flow, heating, trips, cascades
@@ -13,20 +125,20 @@ Resume notes for another session. Newest entries at the bottom.
 - [ ] 8. Route planner
 - [ ] 9. Scenarios
 
-## How to build / test
+#### How to build / test
     tools/fetch_opengfx.sh build
     cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo && ninja -C build
     (cd build && ctest)
     Headless: cd run && ../build/openttd -c openttd.cfg -v null:ticks=N -s null -m null -g -G SEED
 
-## Step 2 (done)
+#### Step 2 (done)
 - Grid structures are objects (types 5-9), spans in `GridSpan` pool, chunk `GSPN`, version `GridBase` (369).
 - Toolbar: Landscaping dropdown -> "Power grid construction". Line tool chains pylons.
 - Console: `gtd_company` (create company in headless runs), `gtd_selftest`, `gtd_hash`.
 - Test: `tools/headless_run.sh NAME TICKS SEED script.scr -g [save]`; selftest PASS, hash identical after save/load.
 - Headless screenshots are not possible (null driver forces null blitter; an attempt hung) -> visual check not done.
 
-## Steps 3-6 (done, one combined commit; developed in parallel)
+#### Steps 3-6 (done, one combined commit; developed in parallel)
 - `grid_flow.*` (DC flow, islands, cascade; worker branch), `grid_dynamics.*` (swing; worker branch), both with Catch2 tests `[grid]`.
 - `grid_sim.cpp`: hourly step (24/day): topology rebuild every hour (determinism after load), demand curve, merit-order dispatch, DC flow per island, instant trips >150%, heating trips, auto-reclose 6 h, cascade loop.
 - `grid_economy.cpp`: tariff (command SetGridTariff), sales, fuel purchase when stock empty (deliveries to power stations fill stock), maintenance, blackout penalties; booked as "Other" daily; ledger in overview.
@@ -34,32 +146,32 @@ Resume notes for another session. Newest entries at the bottom.
 - `grid_weather.cpp`: wind/cloud random walk, seasons, storms faulting spans. Grid uses its own saved Randomizer (keeps upstream regression test unchanged).
 - Tests: ctest 118/118; tools/test_determinism.sh PASS (same seed identical, resume from save identical).
 
-## Step 7 (done)
+#### Step 7 (done)
 - Hourly: if an island had a fault (protection/heating/storm trip) or a load ramp >8%, `GridSimulateDynamics` runs (h=0.02 s, 15 s) with one machine per thermal plant (H=4 s), governors (gain MW/Hz, delay 0.1 s units, lag 0.5 s), renewables/batteries as constant injections.
 - Unstable -> island collapse (served 0 this hour); nadir < -0.8 Hz -> UFLS 20%.
 - Commands: SetGovernor (per substation), SetPhaseShift (installs PST, +-300 mrad). Structure window buttons. Stability overlay mode.
 - Headless: tests/headless/dyn_good (0 collapses) vs dyn_bad (gtd_governor 400 20 -> collapses, reliability 73.5%).
 
-## Step 8 (done)
+#### Step 8 (done)
 - YAPF-based planner (`grid_planner.cpp`, cloned from the river builder pattern), command BuildPowerRoute, console `gtd_plantest`.
 - Opposition includes a "in sight of the town" buffer (2x town radius), so Accepted keeps away from towns: e.g. seed 4242 cheap 39k/opp 25, balanced 39k/opp 2, accepted 45k/opp 0. Test asserts accepted < cheap opposition (strict) and cheap <= accepted cost. PASS on 6 seeds.
 - GUI: toolbar Planner tool -> click 2 substations -> window with three options, coloured previews in the viewport, build buttons.
 
-## Step 9 (done)
+#### Step 9 (done)
 - `grid_scenario.cpp`: tutorial (5 goal steps via the Goal pool + news), weak region (one ~70 tile line, wind+battery, governors 300 MW/Hz / 1.2 s).
 - Created with `gtd_scenario tutorial|weak` (tests/headless/mk_*), shipped in `scenario/*.sav`, copied to build/save by CMake.
 - Tests: tests/headless/tutorial (autoplay completes 5/5 steps), weak (collapses continue) vs weak_fixed (gtd_governor 30 2 -> no further collapses, reliability 100%).
 
-## Final (all steps done)
+#### Final (all steps done)
 - Branding, README, CREDITS; oil accepted by power stations; headless suite in ctest; stress test; soak.
 - See REPORT.md for status, tests and open points; BLOCKERS.md for the GUI visual check.
 
-## Round 2 (2027-01-01): polish, installers, docs
+#### Round 2 (2027-01-01): polish, installers, docs
 - 5e843aa: shipped identity renamed to opengtd (binary/package/bundle). ctest 119/119.
 - Parallel worktree agents: (A) installers + release CI, (B) manual, in-game help, tutorials, (C) end-to-end tests for unverified gaps (vehicle fuel, solar/battery, wind/storms, NewGRF old save, multiplayer), (D) depth-sorted wires, sprite polish, grid statistics window.
 - After each merge: full ctest on main.
 
-### Checkpoint (round 2 paused by user request)
+##### Checkpoint (round 2 paused by user request)
 main (this branch) is unchanged by round-2 agents: builds, ctest 119/119 at 5e843aa.
 Agent work is saved on branches (worktrees in .claude/worktrees/ still hold the files and their build dirs):
 - `wip/installers` — 06f6a7e, committed by the agent as a finished step: OpenGFX/scenarios/docs in packages, DMG ad-hoc signing, NSIS/deb/rpm identity, .github/workflows/opengtd-release.yml, tools/package.sh, INSTALL.md. Agent was doing a final check of the DMG. Next: merge, run ctest, run tools/package.sh, test the installed .app from outside the tree.
@@ -70,3 +182,14 @@ Conflicts expected on merge: src/lang/english.txt (separate marked blocks), src/
 Resume: for each branch `git merge wip/<name>` (installers first), build, `cd build && ctest -j8`, fix, commit; then update REPORT.md.
 
 - `wip/grid-toolbar` — main-toolbar Power grid button, grid toolbar auto-opens at game start, fix for headless blit crash with 32bpp-anim blitter. Builds and verified by screenshot; ctest not yet run. Merge first next time.
+
+##### Round 2 resumed (grid-only design)
+- 7be775b on main: grid-only gameplay (DECISIONS 28), Power grid toolbar button, towns grow from reliable power (test: 76 vs 59 houses). ctest 119/119, headless suite all PASS.
+- Five parallel worktree agents: installers, docs/tutorials, e2e tests (incl. multiplayer), rendering + statistics window, NEW: phase-angle probe tool/overlay + realistic economics (docs/opengtd/ECONOMICS.md).
+- Integrator merges each branch into main, renumbers SaveLoadVersions (GridStatistics, GridPhaseEconomy, tutorials), runs full suite after each merge, then updates REPORT.md.
+- 1c77f91 logo/icons; 377ccb8 installers merged (packaging prepared, not tested per user request). ctest 119/119.
+
+### Round 3 (running in parallel)
+- main fd59277: render-stats merged (GridStatistics = 376), ctest 119/119, headless 31/31.
+- Agents (worktrees in .claude/worktrees): phase-economics (resumed), e2e-tests (resumed), NEW player-built plants (GridPlayerPlants), NEW line types + interconnectors (GridLineTypes), NEW demand by era + industry demand + CO2 + regulator (GridDemandCarbon).
+- Integrator merges in this order: e2e-tests, phase-economics (price table), plants, line types, demand/carbon; renumbers SaveLoadVersions after 376 in merge order; unifies price tables; full suite after each merge.
