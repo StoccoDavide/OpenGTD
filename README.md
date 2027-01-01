@@ -7,15 +7,20 @@ official OpenTTD project and is not endorsed by the OpenTTD team. You run a powe
 build **only the power grid**: towns and industries develop on their own and grow faster with
 reliable, affordable electricity.
 
-- pylons, substations and overhead lines (the *Power grid* button on the main toolbar);
-- power stations (industries burning coal or oil bought on the market), wind turbines, solar
-  farms and batteries;
+- pylons, substations, four line types (light, standard, heavy double circuit, underground
+  cable) and a route planner offering a cheap, a balanced and an accepted route;
+- power stations: take over the map's coal stations or build your own coal, oil, gas turbine,
+  combined cycle, hydro, nuclear and pumped hydro plants, wind, solar and batteries, each
+  from its historic year, dispatched in merit order;
+- interconnectors to the neighbouring grids at the map edge (market price import/export);
 - an hourly DC power flow with line ratings, heating, protection trips and cascades;
-- frequency dynamics after faults with tunable governors, phase-shifting transformers and a
-  stability overlay;
-- electricity sales, fuel, maintenance and blackout penalties; a tariff you set;
-- public opposition to pylons, pollution, blackouts and high prices; weather and storms;
-- a route planner offering a cheap, a balanced and an accepted route;
+- frequency dynamics after faults with tunable governors, phase-shifting transformers, a
+  stability and a phase angle overlay and a Probe tool;
+- demand that grows and changes shape from 1950 to 2050; industries as customers;
+- electricity sales, fuel, maintenance, blackout penalties, a tariff you set and a
+  £2,000,000 loan; CO2, a carbon price from 2005 and CO2 targets; a reliability regulator
+  with fines and bonuses; statistics graphs and league tables;
+- public opposition to pylons, plants, pollution, blackouts and high prices; weather and storms;
 - three tutorials and a weak-region challenge (`scenario/`).
 
 ## Quick start

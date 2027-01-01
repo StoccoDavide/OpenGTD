@@ -57,12 +57,9 @@
 static void DoSelectCompanyManagerFace(Window *parent);
 static void ShowCompanyInfrastructure(CompanyID company);
 
-/** List of revenues. */
+/** List of revenues (OpenGTD: only electricity sales earn money; the vehicle revenue rows are hidden). */
 static const std::initializer_list<ExpensesType> _expenses_list_revenue = {
 	ExpensesType::TrainRevenue,
-	ExpensesType::RoadVehRevenue,
-	ExpensesType::AircraftRevenue,
-	ExpensesType::ShipRevenue,
 };
 
 /** List of operating expenses. */
@@ -75,10 +72,9 @@ static const std::initializer_list<ExpensesType> _expenses_list_operating_costs 
 	ExpensesType::LoanInterest,
 };
 
-/** List of capital expenses. */
+/** List of capital expenses (OpenGTD: there are no vehicles to buy, so no 'New Vehicles' row). */
 static const std::initializer_list<ExpensesType> _expenses_list_capital_costs = {
 	ExpensesType::Construction,
-	ExpensesType::NewVehicles,
 	ExpensesType::Other,
 };
 

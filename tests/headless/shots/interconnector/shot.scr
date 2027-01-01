@@ -1,0 +1,4 @@
+gtd_show closeall
+gtd_overlay wires
+gtd_show structure 1149
+schedule on-next-calendar-month scripts/shot2.scr

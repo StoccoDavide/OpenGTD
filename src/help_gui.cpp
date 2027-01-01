@@ -94,7 +94,48 @@ struct GameManualTextfileWindow : public TextfileWindow {
 			this->link_anchors.clear();
 			this->AfterLoadChangelog();
 		}
+		if (!this->filename.empty() && OPENGTD_MANUAL_FILENAME.ends_with(this->filename)) this->JoinMarkdownParagraphs();
 		this->TextfileWindow::AfterLoadText();
+	}
+
+	/**
+	 * Whether a markdown line starts a block of its own (heading, list item, table row, image, rule).
+	 * @param text The line.
+	 * @return True when the line must not be joined to the line before it.
+	 */
+	static bool IsMarkdownBlockStart(std::string_view text)
+	{
+		size_t start = text.find_first_not_of(' ');
+		if (start == std::string_view::npos) return true;
+		text.remove_prefix(start);
+		if (text.starts_with('#') || text.starts_with('|') || text.starts_with("- ") || text.starts_with("* ") || text.starts_with("![") || text.starts_with("---") || text.starts_with('>')) return true;
+		size_t digits = text.find_first_not_of("0123456789");
+		return digits != 0 && digits != std::string_view::npos && text.substr(digits).starts_with(". ");
+	}
+
+	/**
+	 * Join the hard wrapped lines of the paragraphs of a markdown file, so the window wraps them at its own width.
+	 * Headings, list items, table rows and code blocks keep their lines.
+	 */
+	void JoinMarkdownParagraphs()
+	{
+		std::vector<Line> joined;
+		bool code = false;
+		bool can_join = false; ///< The last joined line is paragraph text that may continue.
+		for (Line &line : this->lines) {
+			bool fence = line.text.starts_with("```");
+			if (fence) code = !code;
+			bool empty = line.text.find_first_not_of(' ') == std::string::npos;
+			if (can_join && !code && !fence && !empty && !IsMarkdownBlockStart(line.text)) {
+				joined.back().text += ' ';
+				joined.back().text += line.text.substr(line.text.find_first_not_of(' '));
+				continue;
+			}
+			std::string_view text = line.text;
+			can_join = !code && !fence && !empty && !text.starts_with('#') && !text.starts_with('|') && !text.starts_with("![") && !text.starts_with("---");
+			joined.push_back(std::move(line));
+		}
+		this->lines = std::move(joined);
 	}
 
 	/**
