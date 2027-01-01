@@ -476,6 +476,9 @@ include(InstallAndPackage)
 # OpenGTD: make the shipped scenarios available in the "Load Game" dialog of the build directory.
 file(GLOB OPENGTD_SCENARIOS "${CMAKE_SOURCE_DIR}/scenario/*.sav")
 file(COPY ${OPENGTD_SCENARIOS} DESTINATION "${CMAKE_BINARY_DIR}/save")
+# OpenGTD: the player manual opened by the help window and the grid toolbar ("docs/opengtd/MANUAL.md"
+# relative to the binary). configure_file re-copies it whenever it changes.
+configure_file("${CMAKE_SOURCE_DIR}/docs/opengtd/MANUAL.md" "${CMAKE_BINARY_DIR}/docs/opengtd/MANUAL.md" COPYONLY)
 
 # OpenGTD: headless game tests (need the OpenGFX base set in build/baseset, see tools/fetch_opengfx.sh).
 if(EXISTS "${CMAKE_BINARY_DIR}/baseset/opengfx-7.1.tar")

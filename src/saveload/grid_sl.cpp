@@ -157,6 +157,7 @@ static const SaveLoad _grid_global_desc[] = {
 	SaveLoad::Variable<VarFileType::U16>("tutorial_station", SLE_OBJECT_ADDRESS(GridGlobalState, tutorial_station), SaveLoadVersion::GridScenarios),
 	SaveLoad::Variable<VarFileType::I32>("tutorial_since", SLE_OBJECT_ADDRESS(GridGlobalState, tutorial_since), SaveLoadVersion::GridScenarios),
 	SaveLoad::Variable<VarFileType::U8>("weak_governor", SLE_OBJECT_ADDRESS(GridGlobalState, weak_governor), SaveLoadVersion::GridScenarios),
+	SaveLoad::Variable<VarFileType::U16>("tutorial_town2", SLE_OBJECT_ADDRESS(GridGlobalState, tutorial_town2), SaveLoadVersion::GridTutorials),
 };
 
 /** Global grid state. */

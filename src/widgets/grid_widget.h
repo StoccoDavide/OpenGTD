@@ -24,6 +24,7 @@ enum GridToolbarWidgets : WidgetID {
 	WID_GRT_DEMOLISH, ///< Demolish.
 	WID_GRT_OVERLAY, ///< Cycle the grid overlay mode.
 	WID_GRT_OVERVIEW, ///< Open the grid overview.
+	WID_GRT_HELP, ///< Open the OpenGTD manual.
 };
 
 /** Widgets of the #GridOverviewWindow class. */
