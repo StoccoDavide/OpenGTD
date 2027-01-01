@@ -46,6 +46,7 @@
 #include "grid_gui.h"
 #include "grid_line_types.h"
 #include "../graph_gui.h"
+#include "../company_gui.h"
 
 #include "../safeguards.h"
 
@@ -621,12 +622,15 @@ static TileIndex GridScenarioSubstation(std::string_view what)
 	return best;
 }
 
+void ShowIndustryViewWindow(IndustryID industry);
+
 /** @copydoc IConsoleCmdProc */
 static bool ConGridShow(std::span<std::string_view> argv)
 {
 	if (argv.size() < 2) {
-		IConsolePrint(CC_HELP, "Open a window of the game (used for screenshots of the manual). Usage: 'gtd_show toolbar|overview|story|goals|help|manual|scenario|closeall|structure <tile>|town [<id>]|substation town|town2|station|planner <from> <to>'.");
+		IConsolePrint(CC_HELP, "Open a window of the game (used for screenshots of the manual). Usage: 'gtd_show toolbar|overview|story|goals|help|manual|finances|industry|scenario|closeall|structure <tile>|object <pylon|substation|wind|solar|battery>|town [<id>]|substation town|town2|station|planner <from> <to>'.");
 		IConsolePrint(CC_HELP, "  'scenario' scrolls the map to the town of the running scenario. 'closeall' closes all windows that are not sticky.");
+		IConsolePrint(CC_HELP, "  'object' opens your structure of a type closest to the scenario town; 'industry' opens the power station of the scenario.");
 		IConsolePrint(CC_HELP, "  'substation' opens your substation closest to the scenario town, second town or power station; 'planner' plans a route between two of them.");
 		return true;
 	}
@@ -663,6 +667,29 @@ static bool ConGridShow(std::span<std::string_view> argv)
 		auto tile = ParseInteger(argv[2]);
 		if (!tile.has_value() || *tile >= Map::Size() || GetGridStructureType(TileIndex(*tile)) == INVALID_OBJECT_TYPE) return false;
 		ShowGridStructureWindow(TileIndex(*tile));
+	} else if (what == "object" && argv.size() == 3) {
+		/* The local company's structure of a type closest to the scenario town (or to tile 0). */
+		static const std::pair<std::string_view, ObjectType> types[] = {
+			{"pylon", OBJECT_PYLON}, {"substation", OBJECT_SUBSTATION}, {"wind", OBJECT_WIND_TURBINE}, {"solar", OBJECT_SOLAR_FARM}, {"battery", OBJECT_BATTERY},
+		};
+		auto type = std::ranges::find(types, argv[2], &std::pair<std::string_view, ObjectType>::first);
+		if (type == std::end(types)) return false;
+		const Town *t = Town::GetIfValid(_grid_state.tutorial_town);
+		TileIndex centre = t != nullptr ? t->xy : TileIndex{0};
+		TileIndex best = INVALID_TILE;
+		for (const Object *o : Object::Iterate()) {
+			if (o->type != type->second || GetTileOwner(o->location.tile) != _local_company) continue;
+			if (best == INVALID_TILE || DistanceMax(o->location.tile, centre) < DistanceMax(best, centre)) best = o->location.tile;
+		}
+		if (best == INVALID_TILE) return false;
+		ShowGridStructureWindow(best);
+		GridConsoleReport(fmt::format("GTD_SHOW object {} {}", argv[2], best.base()));
+	} else if (what == "industry" && argv.size() == 2) {
+		if (!Industry::IsValidID(_grid_state.tutorial_station)) return false;
+		ShowIndustryViewWindow(_grid_state.tutorial_station);
+	} else if (what == "finances" && argv.size() == 2) {
+		if (!Company::IsValidID(_local_company)) return false;
+		ShowCompanyFinances(_local_company);
 	} else if (what == "town" && argv.size() == 2) {
 		if (!Town::IsValidID(_grid_state.tutorial_town)) return false;
 		ShowTownViewWindow(_grid_state.tutorial_town);
