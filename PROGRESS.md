@@ -76,7 +76,7 @@ Unfinished work lives on branches; their worktrees are in `.claude/worktrees/` (
 For each: `git merge wip/<name>`, fix conflicts, rebuild, `ctest`, commit. Then delete the
 branch and `git worktree remove` its worktree.
 
-1. `wip/render-stats` - FINISHED on its branch (a merge was attempted and aborted on request: conflicts in DECISIONS.md, grid_console.cpp includes + new console cmds, grid_gui.cpp toolbar buttons HELP vs STATISTICS - keep both, english.txt blocks - keep both, saveload.h - GridTutorials=375 then GridStatistics=376, grid_widget.h - keep both widgets) (ctest 119/119 there): wires depth-sorted with
+1. (done) `wip/render-stats` merged into main (GridStatistics = 376).
    buildings (procedural viewport sprites), Grid statistics graph window with monthly history.
    Merge conflicts to expect: `DECISIONS.md`/`REPORT.md` moved to `docs/opengtd/dev/`;
    savegame version: it adds `GridStatistics = 375`, main already has `GridTutorials = 375`
