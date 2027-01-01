@@ -69,13 +69,8 @@ Pushing: this repo's `core.sshCommand` uses GitHub SSH on port 443 (port 22 is b
 
 ## TODO (in this order)
 
-1. **Distinct pylons and wires per line type** (user, 2027-01-02: "pylons are ugly with only one line").
-   Three-phase look: light = wooden pole, 3 conductors on a crossarm, low; standard = steel lattice
-   tower, 2 crossarms, 3 conductors (+ earth wire); heavy = tall double-circuit lattice, 6 conductors
-   + earth wire, wider; cable = no pylons, cable terminal/sealing-end structures and a buried trace.
-   Wires sag between attachment points of the right pylon type; spans that change type use the
-   pylon that fits both. Depth-sorted like now. Procedural/original sprites only (no TTD assets).
-   Check at all zoom levels with headless screenshots; update manual images.
+1. ~~**Distinct pylons and wires per line type**~~ done on branch `worktree-agent-a20974a4f6c925c23`
+   (decision 71, `src/grid/grid_line_draw.cpp`, `gtd_linescene`, manual section 6 images).
 2. **GitHub release build** `v0.1.0` (run 53190808050): fix failing platforms, rerun until the
    macOS DMG, Windows x86/x64/arm64 and Linux deb/rpm/tar.xz all build; then document downloads.
 3. **Small clean-ups:** town window still shows OpenTTD "Passengers/Mail" lines; company is named
