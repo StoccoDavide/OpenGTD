@@ -41,6 +41,35 @@ If GitHub answers "shallow update not allowed": `git fetch --unshallow upstream`
 The local `.claude/settings.local.json` denies `git push` for Claude; remove that rule if
 Claude should push.
 
+## Decisions from the user (2027-01-01) - design for the next rounds
+
+1. **Generation is player-built**: coal, gas, oil, hydro, nuclear, wind, solar as grid
+   structures with capex, fuel and O&M, unlocked by year. Map power-station industries optional.
+2. **Economy is historic, start 1950**: real costs scaled back with OpenTTD inflation;
+   technologies unlock by year (nuclear ~1960s, modern wind ~1980s+, utility solar ~2000s,
+   batteries ~2010s).
+3. **Claude may push `main`** after the full suite passes (user removes the
+   `Bash(git push *)` deny rule in `.claude/settings.local.json`; until then the user pushes).
+4. **Installers for macOS, Windows, Linux are built by CI** (`opengtd-release.yml`); after the
+   first push run it and fix failures.
+5. **Single player first**; no AI rivals for now (human multiplayer must still work).
+6. **Several line types** on one network (e.g. light, standard, heavy, underground cable) with
+   different capacity, reactance, cost and public acceptance.
+7. **Goals**: sandbox scores (company value, reliability, town growth) + **decarbonisation**
+   (CO2 tracked, targets and carbon prices over the years) + **reliability regulator** (fines
+   and bonuses for blackout hours and frequency quality).
+8. **English only** for now.
+9. **Fuel**: bought on a market with prices over time; plants near a coal mine or oil/gas well
+   get cheaper fuel automatically (no transport to build).
+10. **Demand from towns and industries**: supplied industries produce more, unsupplied decline.
+11. **Order**: finish the wip branches, push, run CI installers; then the new design features.
+12. **Realistic siting**: hydro only on rivers/slopes with a reservoir; nuclear and thermal need
+    cooling water and face strong opposition near towns.
+13. **Interconnectors at map edges**: import/export at a varying market price with capacity limit.
+14. **Demand per person grows by era** (appliances, electric heating, later EVs and heat pumps;
+    daily curve shape changes with the year).
+15. **Storage**: pumped hydro (height difference + water, early) and batteries (late).
+
 ## Next steps (in this order)
 
 Unfinished work lives on branches; their worktrees are in `.claude/worktrees/` (ignored).
@@ -65,9 +94,14 @@ branch and `git worktree remove` its worktree.
    (`src/tests/grid_object_convert.cpp`, `object_sl_grid.h`), multiplayer test
    `tools/mp_test.sh` (dedicated server + client, desync check) just started.
    To do: build, finish and run the MP test, add to `run_headless_tests.sh`.
-4. After merging: update `docs/opengtd/dev/REPORT.md` (what works / tested / not working),
+4. Push main and run the CI release workflow (decisions 3, 4).
+5. New design features, in this order: player-built plants with year unlocks and siting (1, 12),
+   1950-based prices and fuel market (2, 9), line types (6), industry demand (10),
+   demand by era (14), pumped hydro (15), interconnectors (13), CO2 and regulator (7).
+   Each as its own tested, committed step; versioned saves; headless tests.
+6. After merging: update `docs/opengtd/dev/REPORT.md` (what works / tested / not working),
    regenerate manual screenshots (`tools/make_manual_screenshots.sh`), push.
-5. Open issues noted by agents: stability overlay squares are tiny at normal zoom; town
+7. Open issues noted by agents: stability overlay squares are tiny at normal zoom; town
    window's "Causes" line is cut off at default height; installers for Windows/Linux never
    built (CI workflow prepared); macOS DMG built once before the last merges.
 
