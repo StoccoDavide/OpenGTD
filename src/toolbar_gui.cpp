@@ -1338,6 +1338,26 @@ static CallBackFunction ToolbarScenPlaceSign(Window *w)
 	return SelectSignTool();
 }
 
+/* --- OpenGTD power grid button menu --- */
+
+static CallBackFunction ToolbarPowerGridClick(Window *w)
+{
+	DropDownList list;
+	list.push_back(MakeDropDownListIconItem(SPR_IMG_TRANSMITTER, PAL_NONE, STR_LANDSCAPING_MENU_POWER_GRID, 0));
+	list.push_back(MakeDropDownListIconItem(SPR_IMG_GRAPHS, PAL_NONE, STR_LANDSCAPING_MENU_POWER_GRID_OVERVIEW, 1));
+	ShowDropDownList(w, std::move(list), 0, WID_TN_POWER_GRID, 140, GetToolbarDropDownOptions());
+	return CallBackFunction::None;
+}
+
+static CallBackFunction MenuClickPowerGrid(int index)
+{
+	switch (index) {
+		case 0: ShowGridToolbar(); break;
+		case 1: ShowGridOverviewWindow(); break;
+	}
+	return CallBackFunction::None;
+}
+
 static CallBackFunction ToolbarBtn_NULL(Window *)
 {
 	return CallBackFunction::None;
@@ -1376,6 +1396,8 @@ static MenuClickedProc * const _menu_clicked_procs[] = {
 	MenuClickMusicWindow, // 27
 	MenuClickNewspaper,   // 28
 	MenuClickHelp,        // 29
+	nullptr,                 // 30
+	MenuClickPowerGrid,   // 31
 };
 
 /** Full blown container to make it behave exactly as we want :) */
@@ -1549,7 +1571,7 @@ class NWidgetMainToolbarContainer : public NWidgetToolbarContainer {
 			WID_TN_RAILS,
 			WID_TN_ROADS,
 			WID_TN_WATER,
-			WID_TN_AIR,
+			WID_TN_POWER_GRID,
 			WID_TN_LANDSCAPE,
 			WID_TN_SWITCH_BAR,
 			/* lower toolbar */
@@ -1579,7 +1601,7 @@ class NWidgetMainToolbarContainer : public NWidgetToolbarContainer {
 			WID_TN_RAILS,
 			WID_TN_ROADS,
 			WID_TN_WATER,
-			WID_TN_AIR,
+			WID_TN_POWER_GRID,
 			WID_TN_LANDSCAPE,
 			WID_TN_ZOOM_IN,
 			WID_TN_ZOOM_OUT,
@@ -1613,7 +1635,7 @@ class NWidgetMainToolbarContainer : public NWidgetToolbarContainer {
 			WID_TN_RAILS,
 			WID_TN_ROADS,
 			WID_TN_WATER,
-			WID_TN_AIR,
+			WID_TN_POWER_GRID,
 			WID_TN_LANDSCAPE,
 			WID_TN_ZOOM_IN,
 			WID_TN_ZOOM_OUT,
@@ -1649,7 +1671,7 @@ class NWidgetMainToolbarContainer : public NWidgetToolbarContainer {
 			WID_TN_RAILS,
 			WID_TN_ROADS,
 			WID_TN_WATER,
-			WID_TN_AIR,
+			WID_TN_POWER_GRID,
 			WID_TN_LANDSCAPE,
 			WID_TN_ZOOM_IN,
 			WID_TN_ZOOM_OUT,
@@ -1687,7 +1709,7 @@ class NWidgetMainToolbarContainer : public NWidgetToolbarContainer {
 			WID_TN_RAILS,
 			WID_TN_ROADS,
 			WID_TN_WATER,
-			WID_TN_AIR,
+			WID_TN_POWER_GRID,
 			WID_TN_LANDSCAPE,
 			WID_TN_ZOOM_IN,
 			WID_TN_ZOOM_OUT,
@@ -1726,7 +1748,7 @@ class NWidgetMainToolbarContainer : public NWidgetToolbarContainer {
 			WID_TN_RAILS,
 			WID_TN_ROADS,
 			WID_TN_WATER,
-			WID_TN_AIR,
+			WID_TN_POWER_GRID,
 			WID_TN_LANDSCAPE,
 			WID_TN_MUSIC_SOUND,
 			WID_TN_ZOOM_IN,
@@ -1746,7 +1768,7 @@ class NWidgetMainToolbarContainer : public NWidgetToolbarContainer {
 			WID_TN_RAILS,
 			WID_TN_ROADS,
 			WID_TN_WATER,
-			WID_TN_AIR,
+			WID_TN_POWER_GRID,
 			WID_TN_LANDSCAPE,
 			WID_TN_HELP,
 			WID_TN_ZOOM_IN,
@@ -1767,7 +1789,7 @@ class NWidgetMainToolbarContainer : public NWidgetToolbarContainer {
 			WID_TN_RAILS,
 			WID_TN_ROADS,
 			WID_TN_WATER,
-			WID_TN_AIR,
+			WID_TN_POWER_GRID,
 			WID_TN_LANDSCAPE,
 			WID_TN_MUSIC_SOUND,
 			WID_TN_GOAL,
@@ -1788,7 +1810,7 @@ class NWidgetMainToolbarContainer : public NWidgetToolbarContainer {
 			WID_TN_RAILS,
 			WID_TN_ROADS,
 			WID_TN_WATER,
-			WID_TN_AIR,
+			WID_TN_POWER_GRID,
 			WID_TN_LANDSCAPE,
 			WID_TN_STORY,
 			WID_TN_HELP,
@@ -1818,6 +1840,7 @@ class NWidgetMainToolbarContainer : public NWidgetToolbarContainer {
 			WID_TN_AIRCRAFT,
 			WID_TN_ZOOM_IN,
 			WID_TN_ZOOM_OUT,
+			WID_TN_POWER_GRID,
 			WID_TN_RAILS,
 			WID_TN_ROADS,
 			WID_TN_TRAMS,
@@ -2006,6 +2029,7 @@ static ToolbarButtonProc * const _toolbar_button_procs[] = {
 	ToolbarNewspaperClick,
 	ToolbarHelpClick,
 	ToolbarSwitchClick,
+	ToolbarPowerGridClick,
 };
 
 /** Main toolbar. */
@@ -2032,7 +2056,7 @@ struct MainToolbarWindow : Window {
 		/* If spectator, disable all construction buttons
 		 * ie : Build road, rail, ships, airports and landscaping
 		 * Since enabled state is the default, just disable when needed */
-		this->SetWidgetsDisabledState(_local_company == COMPANY_SPECTATOR, WID_TN_RAILS, WID_TN_ROADS, WID_TN_TRAMS, WID_TN_WATER, WID_TN_AIR, WID_TN_LANDSCAPE);
+		this->SetWidgetsDisabledState(_local_company == COMPANY_SPECTATOR, WID_TN_RAILS, WID_TN_ROADS, WID_TN_TRAMS, WID_TN_WATER, WID_TN_AIR, WID_TN_LANDSCAPE, WID_TN_POWER_GRID);
 		/* disable company list drop downs, if there are no companies */
 		this->SetWidgetsDisabledState(Company::GetNumItems() == 0, WID_TN_STATIONS, WID_TN_FINANCES, WID_TN_TRAINS, WID_TN_ROADVEHS, WID_TN_SHIPS, WID_TN_AIRCRAFT);
 
@@ -2214,6 +2238,7 @@ static constexpr std::tuple<WidgetID, WidgetType, SpriteID> _toolbar_button_spri
 	{WID_TN_AIRCRAFT,     WWT_IMGBTN,     SPR_IMG_AIRPLANESLIST},
 	{WID_TN_ZOOM_IN,      WWT_PUSHIMGBTN, SPR_IMG_ZOOMIN},
 	{WID_TN_ZOOM_OUT,     WWT_PUSHIMGBTN, SPR_IMG_ZOOMOUT},
+	{WID_TN_POWER_GRID,   WWT_IMGBTN,     SPR_IMG_TRANSMITTER},
 	{WID_TN_RAILS,        WWT_IMGBTN,     SPR_IMG_BUILDRAIL},
 	{WID_TN_ROADS,        WWT_IMGBTN,     SPR_IMG_BUILDROAD},
 	{WID_TN_TRAMS,        WWT_IMGBTN,     SPR_IMG_BUILDTRAMS},
@@ -2253,7 +2278,7 @@ static std::unique_ptr<NWidgetBase> MakeMainToolbar()
 			case WID_TN_FINANCES:
 			case WID_TN_VEHICLE_START:
 			case WID_TN_ZOOM_IN:
-			case WID_TN_BUILDING_TOOLS_START:
+			case WID_TN_POWER_GRID:
 			case WID_TN_MUSIC_SOUND:
 				hor->Add(std::make_unique<NWidgetSpacer>(0, 0));
 				break;
