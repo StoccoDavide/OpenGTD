@@ -176,6 +176,12 @@ and the fines:
     (2029);
   - unreliable (12 months below 80 % served): `passive_1950` (1959), `neglect_2000` (2007),
     `ccgt_2000_15y` (2013, the grid the script never reinforces, see the limitation below).
+- **Not from this change**: the "After" table above was measured on an earlier `main`. Some
+  comparison runs differ for reasons these rules cannot cause at tariff 100 on maps without
+  industries (`coal_2005` now ends at 100 % reliability with +£1.3M net cash, was 83 % and
+  -£1.4M; `coal_2020` and `ccgt_2020` lose less before their revocation): they come from the
+  simulation changes merged into `main` since. Only the revocations and the regulator amounts
+  below are attributed to decisions 71-77.
 - **Fines**: the neglected grids pay much more to the regulator (`neglect_1950` £359k in its
   last year against £78k; `passive_2000` £733k against £169k; `coal_2000_15y` £2.26M against
   £0.52M), because every frequency event counts and the blackout fine grows with the minutes.

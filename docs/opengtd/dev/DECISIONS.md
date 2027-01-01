@@ -579,8 +579,9 @@ company alive in single player (`economy.cpp`, `CompanyCheckBankrupt`).
     companies keep OpenTTD's removal unchanged.
   - **Unreliable supply**: a month in which the company's grid serves less than 80 % of its
     demand is a strike; a better month removes one. A news warning at 6, revocation at 12.
-    A company whose grid serves nothing at all is not judged (a town substation built before
-    its plant would otherwise count).
+    The energy not supplied is the energy the company compensates its towns for (the blackout
+    penalty rule): a town substation not yet connected to generation is not a breach (test
+    `rules_orphan`).
 - **Effect**: the decision is game state (`GridCompanyState::licence`, saved since `GridRules`),
   made in the monthly loop on every client. The news "Supply licence revoked!" uses the company
   face like OpenTTD's bankruptcy. The local company in single player gets the end of game chart
@@ -617,11 +618,15 @@ as profitable as 100 %; opposition was resampled on the 1st of the month.
 - **Price cap** (RPI-X like, in the regulator table): 200 % from 1950, 180 % 1970, 160 % 1990,
   150 % 2010, 140 % 2030. Revenue above the cap (energy served x standard price x excess) is
   clawed back with 20 % surcharge into *Regulator*, with a news item.
-- **Measured** (`rules_tariff` / `rules_tariff300`, the econ setup at Low, year 1951): 100 %
-  profit £23,992; 300 % £12,016 (sales £153k instead of £125k x 3, fuel £16k, £4k clawed back a
-  month). At 300 % price opposition reaches 80 % (refusing) and the town stays at 11 houses in
-  three years, where at 100 % it grows from 11 to 21. 300 % is now worse than 100 %; the best
-  tariff is about 150-200 %, where the player trades profit against growth and opposition.
+- **Measured** (`rules_tariff*`, the econ setup at Low, year 1951, profit after £40k interest):
+  100 % £23,992; 150 % £51,957; 200 % £61,563; 300 % £12,016 (sales £153k instead of £125k x 3,
+  fuel £16k, £4k clawed back a month). Before this change 300 % was about 13 times 100 %. At 300 % price opposition reaches 80 % (refusing) and the town stays at 11 houses in
+  three years, where at 100 % it grows from 11 to 21 (150 %: 14 houses and 20 % price
+  opposition; 200 %: 12 houses and 40 %). 300 % is now worse than 100 %. The price cap (200 %
+  in 1950) is the most profitable tariff, 2.6 times 100 % in this thin-margin test (most of the
+  100 % profit goes to interest on the idle loan), against the 13 times before; what it costs is
+  town growth (the growth of the supplied towns stops) and opposition that blocks reinforcement
+  near the town. The cap falls to 140 % by 2030.
 
 ## 73. Map power stations have a purchase price
 ASSESSMENT_1 #8: a takeover cost £134k (substation and line) against £1.65M for an own 30 MW plant.
@@ -644,6 +649,11 @@ ASSESSMENT_1 (weak region: 134 collapses a month cost like 5).
 - Blackout minutes are fined 10 % per multiple of the standard by which they exceed it (was:
   at most 10 % at twice the standard), at most 40 %.
 - The reliability fines of a month are capped at 100 % of its revenue (at the standard tariff).
+- Measured on the shipped weak region, untouched (`scenario/opengtd_weak_region.sav`, 1950):
+  about 200 frequency events and 12,000-13,000 blackout minutes a month; the fine is now the
+  full month's revenue (about £9.7k, was at most 25 %, about £2.4k), a loss of about £16k a
+  month, and every month is a licence strike: an untouched weak region loses its licence after
+  about 13 months.
 - Unit test expectations changed: `GridRegulatorAmount(10000, 1000, 120, 1, 2)` was 1000 (10 %),
   now 4000 (40 %: 7.3 multiples over, capped), as intended by this decision; new checks for
   22 vs 7 events and the 100 % cap at 134 events.
@@ -676,5 +686,6 @@ ASSESSMENT_1 §4.6: towns never shrank.
 - A supplied town below 50 % reliability for more than 6 months in a row (`poor_months`, saved)
   loses one house per 50 (at least one) each month, the farthest from the centre first (a
   deterministic ring scan with `ClearTownHouse`, protected houses skipped through
-  `CanDeleteHouse`). Growth already stops below 70 % (service level 0).
+  `CanDeleteHouse`). Growth already stops below 70 % (service level 0). A town that got no
+  energy at all (substation not yet connected) does not count.
 - Test `rules_unreliable`: town 3 goes from 58 to 55 houses after its 7th poor month.

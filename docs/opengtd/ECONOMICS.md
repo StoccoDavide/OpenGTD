@@ -194,10 +194,11 @@ away.
   - loan interest: about £24k
 - **Result:** about £112k a year, a payback of about 11 years (under 2 years before the
   station had a price, decision 73). A mine-mouth plant saves a further £33k a year.
-- **Tariff:** at 150 % customers buy 85 % of the energy (revenue ×1.275, fuel ×0.85), about
-  £200k a year, but price opposition rises to 20 % and town growth slows; at 300 % they buy
-  40 %, the 1950 price cap of 200 % claws back the excess and the result falls below that of
-  100 % (decision 72).
+- **Tariff:** at 150 % customers buy 85 % of the energy (revenue ×1.275, fuel ×0.85), at
+  200 % 68 % (revenue ×1.36); price opposition rises to 20 % and 40 % and town growth slows.
+  At 300 % they buy 40 % and the 1950 price cap of 200 % claws back the excess. Measured on
+  the econ test grid (decision 72, profit after interest): 100 % £24k, 150 % £52k, 200 % £62k,
+  300 % £12k a year.
 
 **Building your own coal plant instead** (a map without a power station, test
 `plants_starter`): a 30 MW coal plant costs £1.5M, with substations and line about £1.65M.

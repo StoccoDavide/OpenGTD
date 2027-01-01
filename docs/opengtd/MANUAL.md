@@ -58,12 +58,13 @@ you through the same steps as below with goals and Story Book pages.
 1. **Find a town and a power station.** The Power Grid toolbar opens at game start. If
    you closed it, click the **Power grid** button (pylon icon) on the main toolbar.
    The map's power stations are the industries with the tall chimneys; they have no owner
-   yet. Taking one over is the cheapest way to start (section 7).
+   yet. Taking one over is the cheaper way to start (section 7).
 2. **Build a substation near the town centre** (toolbar: *Substation*). A substation
    supplies every town whose centre is at most **12 tiles** away.
 3. **Build a substation next to the power station.** The power station belongs to the
-   company whose substation is closest to it within **6 tiles**. You pay nothing for the
-   power station itself.
+   company whose substation is closest to it within **6 tiles**. This substation buys the
+   power station at its book value (about £750k for a new 40 MW station at the default *Low*
+   costs), so take the loan first (*Finances*, *Borrow*).
 4. **Connect the two substations.** Click *Line*, click the first substation, then click
    the land every few tiles: each click on empty land builds a pylon and strings a wire to
    it. A standard span is at most **10 tiles** long (other line types: section 6). End with
@@ -458,8 +459,9 @@ An interconnector is a tie to the grid of the neighbouring country beyond the ma
 - **Market price.** The neighbouring grids sell and buy at a market price that follows the
   fuel cost of an average coal plant of the year: cheap at night (below the coal cost) and
   dear in the evening peak (above it), dearer in winter, with a yearly and a daily
-  variation. The overview shows the price now; the substation window shows the flow and
-  the price of the last hour.
+  variation. The overview shows the market price now; the substation window shows the flow
+  and the price paid (import, with the scarcity factor below) or earned (export) in the last
+  hour.
 - **Import.** In the merit order the import comes before every fuel burning plant dearer
   than the market, and whatever is still missing is imported rather than shed.
 - **Export.** When not importing, the interconnector exports renewable and must-run surplus
