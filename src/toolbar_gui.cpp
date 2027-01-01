@@ -1338,6 +1338,26 @@ static CallBackFunction ToolbarScenPlaceSign(Window *w)
 	return SelectSignTool();
 }
 
+/* --- OpenGTD power grid button menu --- */
+
+static CallBackFunction ToolbarPowerGridClick(Window *w)
+{
+	DropDownList list;
+	list.push_back(MakeDropDownListIconItem(SPR_IMG_TRANSMITTER, PAL_NONE, STR_LANDSCAPING_MENU_POWER_GRID, 0));
+	list.push_back(MakeDropDownListIconItem(SPR_IMG_GRAPHS, PAL_NONE, STR_LANDSCAPING_MENU_POWER_GRID_OVERVIEW, 1));
+	ShowDropDownList(w, std::move(list), 0, WID_TN_POWER_GRID, 140, GetToolbarDropDownOptions());
+	return CallBackFunction::None;
+}
+
+static CallBackFunction MenuClickPowerGrid(int index)
+{
+	switch (index) {
+		case 0: ShowGridToolbar(); break;
+		case 1: ShowGridOverviewWindow(); break;
+	}
+	return CallBackFunction::None;
+}
+
 static CallBackFunction ToolbarBtn_NULL(Window *)
 {
 	return CallBackFunction::None;
@@ -1376,6 +1396,8 @@ static MenuClickedProc * const _menu_clicked_procs[] = {
 	MenuClickMusicWindow, // 27
 	MenuClickNewspaper,   // 28
 	MenuClickHelp,        // 29
+	nullptr,                 // 30
+	MenuClickPowerGrid,   // 31
 };
 
 /** Full blown container to make it behave exactly as we want :) */
@@ -1529,282 +1551,16 @@ class NWidgetMainToolbarContainer : public NWidgetToolbarContainer {
 	const WidgetID *GetButtonArrangement(uint &width, uint &arrangeable_count, uint &button_count, uint &spacer_count) const override
 	{
 		static const uint SMALLEST_ARRANGEMENT = 14;
-		static const uint BIGGEST_ARRANGEMENT  = 20;
 
-		/* The number of buttons of each row of the toolbar should match the number of items which we want to be visible.
-		 * The total number of buttons should be equal to arrangeable_count * 2.
-		 * No bad things happen, but we could see strange behaviours if we have buttons < (arrangeable_count * 2) like a
-		 * pause button appearing on the right of the lower toolbar and weird resizing of the widgets even if there is
-		 * enough space.
-		 */
-		static const WidgetID arrange14[] = {
-			WID_TN_PAUSE,
-			WID_TN_FAST_FORWARD,
-			WID_TN_TRAINS,
-			WID_TN_ROADVEHS,
-			WID_TN_SHIPS,
-			WID_TN_AIRCRAFT,
-			WID_TN_ZOOM_IN,
-			WID_TN_ZOOM_OUT,
-			WID_TN_RAILS,
-			WID_TN_ROADS,
-			WID_TN_WATER,
-			WID_TN_AIR,
-			WID_TN_LANDSCAPE,
-			WID_TN_SWITCH_BAR,
-			/* lower toolbar */
-			WID_TN_SETTINGS,
-			WID_TN_SAVE,
-			WID_TN_SMALL_MAP,
-			WID_TN_TOWNS,
-			WID_TN_SUBSIDIES,
-			WID_TN_STATIONS,
-			WID_TN_FINANCES,
-			WID_TN_COMPANIES,
-			WID_TN_GRAPHS,
-			WID_TN_INDUSTRIES,
-			WID_TN_MUSIC_SOUND,
-			WID_TN_MESSAGES,
-			WID_TN_HELP,
-			WID_TN_SWITCH_BAR,
-		};
-		static const WidgetID arrange15[] = {
-			WID_TN_PAUSE,
-			WID_TN_FAST_FORWARD,
-			WID_TN_SMALL_MAP,
-			WID_TN_TRAINS,
-			WID_TN_ROADVEHS,
-			WID_TN_SHIPS,
-			WID_TN_AIRCRAFT,
-			WID_TN_RAILS,
-			WID_TN_ROADS,
-			WID_TN_WATER,
-			WID_TN_AIR,
-			WID_TN_LANDSCAPE,
-			WID_TN_ZOOM_IN,
-			WID_TN_ZOOM_OUT,
-			WID_TN_SWITCH_BAR,
-			/* lower toolbar */
-			WID_TN_PAUSE,
-			WID_TN_SETTINGS,
-			WID_TN_SMALL_MAP,
-			WID_TN_SAVE,
-			WID_TN_TOWNS,
-			WID_TN_SUBSIDIES,
-			WID_TN_STATIONS,
-			WID_TN_FINANCES,
-			WID_TN_COMPANIES,
-			WID_TN_GRAPHS,
-			WID_TN_INDUSTRIES,
-			WID_TN_MUSIC_SOUND,
-			WID_TN_MESSAGES,
-			WID_TN_HELP,
-			WID_TN_SWITCH_BAR,
-		};
-		static const WidgetID arrange16[] = {
-			WID_TN_PAUSE,
-			WID_TN_FAST_FORWARD,
-			WID_TN_SETTINGS,
-			WID_TN_SMALL_MAP,
-			WID_TN_TRAINS,
-			WID_TN_ROADVEHS,
-			WID_TN_SHIPS,
-			WID_TN_AIRCRAFT,
-			WID_TN_RAILS,
-			WID_TN_ROADS,
-			WID_TN_WATER,
-			WID_TN_AIR,
-			WID_TN_LANDSCAPE,
-			WID_TN_ZOOM_IN,
-			WID_TN_ZOOM_OUT,
-			WID_TN_SWITCH_BAR,
-			/* lower toolbar */
-			WID_TN_PAUSE,
-			WID_TN_FAST_FORWARD,
-			WID_TN_SAVE,
-			WID_TN_TOWNS,
-			WID_TN_SUBSIDIES,
-			WID_TN_STATIONS,
-			WID_TN_FINANCES,
-			WID_TN_COMPANIES,
-			WID_TN_GRAPHS,
-			WID_TN_INDUSTRIES,
-			WID_TN_MUSIC_SOUND,
-			WID_TN_MESSAGES,
-			WID_TN_HELP,
-			WID_TN_ZOOM_IN,
-			WID_TN_ZOOM_OUT,
-			WID_TN_SWITCH_BAR,
-		};
-		static const WidgetID arrange17[] = {
-			WID_TN_PAUSE,
-			WID_TN_FAST_FORWARD,
-			WID_TN_SETTINGS,
-			WID_TN_SMALL_MAP,
-			WID_TN_SUBSIDIES,
-			WID_TN_TRAINS,
-			WID_TN_ROADVEHS,
-			WID_TN_SHIPS,
-			WID_TN_AIRCRAFT,
-			WID_TN_RAILS,
-			WID_TN_ROADS,
-			WID_TN_WATER,
-			WID_TN_AIR,
-			WID_TN_LANDSCAPE,
-			WID_TN_ZOOM_IN,
-			WID_TN_ZOOM_OUT,
-			WID_TN_SWITCH_BAR,
-			/* lower toolbar */
-			WID_TN_PAUSE,
-			WID_TN_FAST_FORWARD,
-			WID_TN_SAVE,
-			WID_TN_SMALL_MAP,
-			WID_TN_SUBSIDIES,
-			WID_TN_TOWNS,
-			WID_TN_STATIONS,
-			WID_TN_FINANCES,
-			WID_TN_COMPANIES,
-			WID_TN_GRAPHS,
-			WID_TN_INDUSTRIES,
-			WID_TN_MUSIC_SOUND,
-			WID_TN_MESSAGES,
-			WID_TN_HELP,
-			WID_TN_ZOOM_IN,
-			WID_TN_ZOOM_OUT,
-			WID_TN_SWITCH_BAR,
-		};
-		static const WidgetID arrange18[] = {
-			WID_TN_PAUSE,
-			WID_TN_FAST_FORWARD,
-			WID_TN_SETTINGS,
-			WID_TN_SMALL_MAP,
-			WID_TN_TOWNS,
-			WID_TN_SUBSIDIES,
-			WID_TN_STATIONS,
-			WID_TN_FINANCES,
-			WID_TN_COMPANIES,
-			WID_TN_INDUSTRIES,
-			WID_TN_RAILS,
-			WID_TN_ROADS,
-			WID_TN_WATER,
-			WID_TN_AIR,
-			WID_TN_LANDSCAPE,
-			WID_TN_ZOOM_IN,
-			WID_TN_ZOOM_OUT,
-			WID_TN_SWITCH_BAR,
-			/* lower toolbar */
-			WID_TN_PAUSE,
-			WID_TN_FAST_FORWARD,
-			WID_TN_SAVE,
-			WID_TN_SMALL_MAP,
-			WID_TN_TOWNS,
-			WID_TN_SUBSIDIES,
-			WID_TN_STATIONS,
-			WID_TN_GRAPHS,
-			WID_TN_TRAINS,
-			WID_TN_ROADVEHS,
-			WID_TN_SHIPS,
-			WID_TN_AIRCRAFT,
-			WID_TN_MUSIC_SOUND,
-			WID_TN_MESSAGES,
-			WID_TN_HELP,
-			WID_TN_ZOOM_IN,
-			WID_TN_ZOOM_OUT,
-			WID_TN_SWITCH_BAR,
-		};
-		static const WidgetID arrange19[] = {
-			WID_TN_PAUSE,
-			WID_TN_FAST_FORWARD,
-			WID_TN_SETTINGS,
-			WID_TN_SMALL_MAP,
-			WID_TN_TOWNS,
-			WID_TN_SUBSIDIES,
-			WID_TN_TRAINS,
-			WID_TN_ROADVEHS,
-			WID_TN_SHIPS,
-			WID_TN_AIRCRAFT,
-			WID_TN_RAILS,
-			WID_TN_ROADS,
-			WID_TN_WATER,
-			WID_TN_AIR,
-			WID_TN_LANDSCAPE,
-			WID_TN_MUSIC_SOUND,
-			WID_TN_ZOOM_IN,
-			WID_TN_ZOOM_OUT,
-			WID_TN_SWITCH_BAR,
-			/* lower toolbar */
-			WID_TN_PAUSE,
-			WID_TN_FAST_FORWARD,
-			WID_TN_SAVE,
-			WID_TN_SMALL_MAP,
-			WID_TN_STATIONS,
-			WID_TN_FINANCES,
-			WID_TN_COMPANIES,
-			WID_TN_GRAPHS,
-			WID_TN_INDUSTRIES,
-			WID_TN_MESSAGES,
-			WID_TN_RAILS,
-			WID_TN_ROADS,
-			WID_TN_WATER,
-			WID_TN_AIR,
-			WID_TN_LANDSCAPE,
-			WID_TN_HELP,
-			WID_TN_ZOOM_IN,
-			WID_TN_ZOOM_OUT,
-			WID_TN_SWITCH_BAR,
-		};
-		static const WidgetID arrange20[] = {
-			WID_TN_PAUSE,
-			WID_TN_FAST_FORWARD,
-			WID_TN_SETTINGS,
-			WID_TN_SMALL_MAP,
-			WID_TN_TOWNS,
-			WID_TN_SUBSIDIES,
-			WID_TN_TRAINS,
-			WID_TN_ROADVEHS,
-			WID_TN_SHIPS,
-			WID_TN_AIRCRAFT,
-			WID_TN_RAILS,
-			WID_TN_ROADS,
-			WID_TN_WATER,
-			WID_TN_AIR,
-			WID_TN_LANDSCAPE,
-			WID_TN_MUSIC_SOUND,
-			WID_TN_GOAL,
-			WID_TN_ZOOM_IN,
-			WID_TN_ZOOM_OUT,
-			WID_TN_SWITCH_BAR,
-			/* lower toolbar */
-			WID_TN_PAUSE,
-			WID_TN_FAST_FORWARD,
-			WID_TN_SAVE,
-			WID_TN_SMALL_MAP,
-			WID_TN_STATIONS,
-			WID_TN_FINANCES,
-			WID_TN_COMPANIES,
-			WID_TN_GRAPHS,
-			WID_TN_INDUSTRIES,
-			WID_TN_MESSAGES,
-			WID_TN_RAILS,
-			WID_TN_ROADS,
-			WID_TN_WATER,
-			WID_TN_AIR,
-			WID_TN_LANDSCAPE,
-			WID_TN_STORY,
-			WID_TN_HELP,
-			WID_TN_ZOOM_IN,
-			WID_TN_ZOOM_OUT,
-			WID_TN_SWITCH_BAR,
-		};
-		static const WidgetID arrange_all[] = {
+		/* OpenGTD: the player only builds the power grid; towns and industries develop on their own.
+		 * Transport construction and vehicle buttons are therefore not shown. */
+		static const WidgetID arrange_grid[] = {
 			WID_TN_PAUSE,
 			WID_TN_FAST_FORWARD,
 			WID_TN_SETTINGS,
 			WID_TN_SAVE,
 			WID_TN_SMALL_MAP,
 			WID_TN_TOWNS,
-			WID_TN_SUBSIDIES,
-			WID_TN_STATIONS,
 			WID_TN_FINANCES,
 			WID_TN_COMPANIES,
 			WID_TN_STORY,
@@ -1812,38 +1568,55 @@ class NWidgetMainToolbarContainer : public NWidgetToolbarContainer {
 			WID_TN_GRAPHS,
 			WID_TN_LEAGUE,
 			WID_TN_INDUSTRIES,
-			WID_TN_TRAINS,
-			WID_TN_ROADVEHS,
-			WID_TN_SHIPS,
-			WID_TN_AIRCRAFT,
 			WID_TN_ZOOM_IN,
 			WID_TN_ZOOM_OUT,
-			WID_TN_RAILS,
-			WID_TN_ROADS,
-			WID_TN_TRAMS,
-			WID_TN_WATER,
-			WID_TN_AIR,
+			WID_TN_POWER_GRID,
 			WID_TN_LANDSCAPE,
 			WID_TN_MUSIC_SOUND,
 			WID_TN_MESSAGES,
-			WID_TN_HELP
+			WID_TN_HELP,
 		};
-
-		/* If at least BIGGEST_ARRANGEMENT fit, just spread all the buttons nicely */
-		uint full_buttons = std::max(CeilDiv(width, this->smallest_x), SMALLEST_ARRANGEMENT);
-		if (full_buttons > BIGGEST_ARRANGEMENT) {
+		static constexpr uint GRID_COUNT = lengthof(arrange_grid);
+		uint fit = std::max(CeilDiv(width, this->smallest_x), SMALLEST_ARRANGEMENT);
+		if (fit >= GRID_COUNT) {
 			_toolbar_mode = ToolbarMode::Normal;
-			button_count = arrangeable_count = lengthof(arrange_all);
-			spacer_count = this->spacers;
-			return arrange_all;
+			button_count = arrangeable_count = GRID_COUNT;
+			spacer_count = this->CountSpacersBefore(arrange_grid, arrangeable_count);
+			return arrange_grid;
 		}
+		/* Split toolbar: first part plus switch button, then the rest plus switch button. */
+		static std::array<WidgetID, GRID_COUNT + 2> split{};
+		uint first = fit - 1;
+		if (_toolbar_mode != ToolbarMode::Lower) {
+			_toolbar_mode = ToolbarMode::Upper;
+			std::copy_n(arrange_grid, first, split.begin());
+			split[first] = WID_TN_SWITCH_BAR;
+			button_count = arrangeable_count = first + 1;
+		} else {
+			uint rest = GRID_COUNT - first;
+			std::copy_n(arrange_grid + first, rest, split.begin());
+			split[rest] = WID_TN_SWITCH_BAR;
+			button_count = arrangeable_count = rest + 1;
+		}
+		spacer_count = this->CountSpacersBefore(split.data(), arrangeable_count);
+		return split.data();
+	}
 
-		/* Introduce the split toolbar */
-		static const WidgetID * const arrangements[] = { arrange14, arrange15, arrange16, arrange17, arrange18, arrange19, arrange20 };
-
-		button_count = arrangeable_count = full_buttons;
-		spacer_count = this->spacers;
-		return arrangements[full_buttons - SMALLEST_ARRANGEMENT] + ((_toolbar_mode == ToolbarMode::Lower) ? full_buttons : 0);
+	/**
+	 * Count the spacers that precede the buttons of an arrangement, i.e. the spacers that will get space.
+	 * @param arrangement Buttons of the arrangement.
+	 * @param count Number of buttons.
+	 * @return Number of used spacers.
+	 */
+	uint CountSpacersBefore(const WidgetID *arrangement, uint count) const
+	{
+		uint spacers = 0;
+		for (size_t i = 1; i + 1 < this->children.size(); i++) {
+			if (this->children[i - 1]->type != NWID_SPACER) continue;
+			const NWidgetCore *nwc = dynamic_cast<const NWidgetCore *>(this->children[i].get());
+			if (nwc != nullptr && std::find(arrangement, arrangement + count, nwc->GetIndex()) != arrangement + count) spacers++;
+		}
+		return std::max(spacers, 1U);
 	}
 };
 
@@ -2006,6 +1779,7 @@ static ToolbarButtonProc * const _toolbar_button_procs[] = {
 	ToolbarNewspaperClick,
 	ToolbarHelpClick,
 	ToolbarSwitchClick,
+	ToolbarPowerGridClick,
 };
 
 /** Main toolbar. */
@@ -2032,7 +1806,7 @@ struct MainToolbarWindow : Window {
 		/* If spectator, disable all construction buttons
 		 * ie : Build road, rail, ships, airports and landscaping
 		 * Since enabled state is the default, just disable when needed */
-		this->SetWidgetsDisabledState(_local_company == COMPANY_SPECTATOR, WID_TN_RAILS, WID_TN_ROADS, WID_TN_TRAMS, WID_TN_WATER, WID_TN_AIR, WID_TN_LANDSCAPE);
+		this->SetWidgetsDisabledState(_local_company == COMPANY_SPECTATOR, WID_TN_RAILS, WID_TN_ROADS, WID_TN_TRAMS, WID_TN_WATER, WID_TN_AIR, WID_TN_LANDSCAPE, WID_TN_POWER_GRID);
 		/* disable company list drop downs, if there are no companies */
 		this->SetWidgetsDisabledState(Company::GetNumItems() == 0, WID_TN_STATIONS, WID_TN_FINANCES, WID_TN_TRAINS, WID_TN_ROADVEHS, WID_TN_SHIPS, WID_TN_AIRCRAFT);
 
@@ -2064,8 +1838,6 @@ struct MainToolbarWindow : Window {
 			case MTHK_LOADGAME: ShowSaveLoadDialog(AbstractFileType::Savegame, SaveLoadOperation::Load); break;
 			case MTHK_SMALLMAP: ShowSmallMap(); break;
 			case MTHK_TOWNDIRECTORY: ShowTownDirectory(); break;
-			case MTHK_SUBSIDIES: ShowSubsidiesList(); break;
-			case MTHK_STATIONS: ShowCompanyStations(_local_company); break;
 			case MTHK_FINANCES: ShowCompanyFinances(_local_company); break;
 			case MTHK_COMPANIES: ShowCompany(_local_company); break;
 			case MTHK_STORY: ShowStoryBook(_local_company); break;
@@ -2073,17 +1845,8 @@ struct MainToolbarWindow : Window {
 			case MTHK_GRAPHS: ShowOperatingProfitGraph(); break;
 			case MTHK_LEAGUE: ShowFirstLeagueTable(); break;
 			case MTHK_INDUSTRIES: ShowBuildIndustryWindow(); break;
-			case MTHK_TRAIN_LIST: ShowVehicleListWindow(_local_company, VehicleType::Train); break;
-			case MTHK_ROADVEH_LIST: ShowVehicleListWindow(_local_company, VehicleType::Road); break;
-			case MTHK_SHIP_LIST: ShowVehicleListWindow(_local_company, VehicleType::Ship); break;
-			case MTHK_AIRCRAFT_LIST: ShowVehicleListWindow(_local_company, VehicleType::Aircraft); break;
 			case MTHK_ZOOM_IN: ToolbarZoomInClick(this); break;
 			case MTHK_ZOOM_OUT: ToolbarZoomOutClick(this); break;
-			case MTHK_BUILD_RAIL: ShowBuildRailToolbar(_last_built_railtype); break;
-			case MTHK_BUILD_ROAD: ShowBuildRoadToolbar(_last_built_roadtype); break;
-			case MTHK_BUILD_TRAM: ShowBuildRoadToolbar(_last_built_tramtype); break;
-			case MTHK_BUILD_DOCKS: ShowBuildDocksToolbar(); break;
-			case MTHK_BUILD_AIRPORT: ShowBuildAirToolbar(); break;
 			case MTHK_BUILD_TREES: ShowBuildTreesToolbar(); break;
 			case MTHK_MUSIC: ShowMusicWindow(); break;
 			case MTHK_SCRIPT_DEBUG: ShowScriptDebugWindow(); break;
@@ -2214,6 +1977,7 @@ static constexpr std::tuple<WidgetID, WidgetType, SpriteID> _toolbar_button_spri
 	{WID_TN_AIRCRAFT,     WWT_IMGBTN,     SPR_IMG_AIRPLANESLIST},
 	{WID_TN_ZOOM_IN,      WWT_PUSHIMGBTN, SPR_IMG_ZOOMIN},
 	{WID_TN_ZOOM_OUT,     WWT_PUSHIMGBTN, SPR_IMG_ZOOMOUT},
+	{WID_TN_POWER_GRID,   WWT_IMGBTN,     SPR_IMG_TRANSMITTER},
 	{WID_TN_RAILS,        WWT_IMGBTN,     SPR_IMG_BUILDRAIL},
 	{WID_TN_ROADS,        WWT_IMGBTN,     SPR_IMG_BUILDROAD},
 	{WID_TN_TRAMS,        WWT_IMGBTN,     SPR_IMG_BUILDTRAMS},
@@ -2253,7 +2017,7 @@ static std::unique_ptr<NWidgetBase> MakeMainToolbar()
 			case WID_TN_FINANCES:
 			case WID_TN_VEHICLE_START:
 			case WID_TN_ZOOM_IN:
-			case WID_TN_BUILDING_TOOLS_START:
+			case WID_TN_POWER_GRID:
 			case WID_TN_MUSIC_SOUND:
 				hor->Add(std::make_unique<NWidgetSpacer>(0, 0));
 				break;

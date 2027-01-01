@@ -73,6 +73,14 @@ H2=$(grep GTD_HASH "$L" | tail -1 | sed 's/.*GTD_HASH //' | cut -d' ' -f1)
 [ -n "$H2" ] || { echo "FAIL no hash from old save run"; FAIL=1; H2=missing; }
 L=$(run oldsave_rt 1 1 "$S/hash.scr" -g "$ROOT/run/tests/oldsave/save/oldsave_converted.sav"); check "converted old save round trip" "GTD_HASH $H2" "$L"
 
+# Society: towns grow on their own when they receive reliable power (no transport needed).
+LG=$(run growth_grid 30000 4242 tests/headless/sim -g)
+LN=$(run growth_nogrid 30000 4242 tests/headless/nogrid -g)
+PG=$(grep "GTD_TOWNPOP 3 " "$LG" | tail -1 | sed -E 's/.*houses=([0-9]+).*/\1/')
+PN=$(grep "GTD_TOWNPOP 3 " "$LN" | tail -1 | sed -E 's/.*houses=([0-9]+).*/\1/')
+if [ -n "$PG" ] && [ -n "$PN" ] && [ "$PG" -gt "$PN" ]; then echo "PASS powered town grows faster ($PG vs $PN houses)"; else echo "FAIL powered town grows faster (grid=$PG nogrid=$PN houses)"; FAIL=1; fi
+check "powered town has full service level" "GTD_TOWNPOP 3 .*service=5" "$LG"
+
 # Determinism and resume.
 if tools/test_determinism.sh 4242 12000 > run/tests/determinism.log 2>&1; then echo "PASS determinism and resume"; else echo "FAIL determinism and resume"; cat run/tests/determinism.log; FAIL=1; fi
 
