@@ -10,7 +10,7 @@ Every package contains everything needed to play:
 - the OpenGFX 7.1 base graphics (GPLv2; its license and readme are in `docs/opengfx/`);
 - the scenarios "OpenGTD tutorial" and "OpenGTD weak region", which you open from the
   main menu with **Play Scenario**;
-- the documentation (`README.md`, `INSTALL.md`, `REPORT.md`, `docs/opengtd/`).
+- the documentation (`README.md`, `INSTALL.md`, `docs/opengtd/` (manual, project report and decisions)).
 
 No sound or music sets are included. The game runs silently unless you download
 OpenSFX/OpenMSX from the in-game **Check Online Content** window.

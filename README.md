@@ -33,7 +33,7 @@ Story Book pages and goals.
 - **Player manual**: [docs/opengtd/MANUAL.md](docs/opengtd/MANUAL.md) (also in game: *Help &
   manuals* > *OpenGTD manual*, or *?* on the Power Grid toolbar).
 - **Installing and building**: [INSTALL.md](INSTALL.md).
-- State of the project and tests: `REPORT.md`; design decisions: `DECISIONS.md`.
+- State of the project and tests: [docs/opengtd/dev/REPORT.md](docs/opengtd/dev/REPORT.md); design decisions: [docs/opengtd/dev/DECISIONS.md](docs/opengtd/dev/DECISIONS.md); how to resume development: [PROGRESS.md](PROGRESS.md).
 
 OpenGTD is licensed under the GNU General Public License version 2, like OpenTTD; all
 OpenTTD copyright notices and credits are kept (see `COPYING.md` and `CREDITS.md`).
