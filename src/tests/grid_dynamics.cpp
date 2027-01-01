@@ -12,6 +12,7 @@
 #include "../3rdparty/catch2/catch.hpp"
 
 #include "../grid/grid_dynamics.h"
+#include "../grid/grid_plant_types.h"
 
 #include <cmath>
 #include <numbers>
@@ -356,6 +357,61 @@ TEST_CASE("GridDynamics - high gain with dead time is unstable", "[grid]")
 	/* The same gain without dead time, and the same dead time with low gain, are fine. */
 	CHECK_FALSE(GovernorLoop(50, 0).unstable);
 	CHECK_FALSE(GovernorLoop(5, 50).unstable);
+}
+
+/**
+ * A load step on an island of default tuned plants, built like the hourly simulation builds its
+ * machines (grid_sim.cpp: H = 4 s, damper windings 2 per unit, governor lag 0.5 s, h = 0.02 s).
+ * @param types Technologies on the island, one unit each, all on bus 0 feeding the load on bus 1.
+ * @param gain_factor Multiple of the default governor gain.
+ * @param delay Governor delay in tenths of a second.
+ * @return The simulation result.
+ */
+static GridDynResult DefaultGovernorIsland(std::vector<GridPlantType> types, double gain_factor, int delay)
+{
+	std::vector<GridDynMachine> machines;
+	double total = 0;
+	for (GridPlantType type : types) {
+		double cap = GetGridPlantTypeInfo(type).capacity;
+		GridDynMachine m = Machine(0, cap * 8 / 314, cap * 2 / 314, cap * 0.7);
+		m.Pmax = F(cap);
+		m.K = F(D(GridPlantDefaultGovernorGain(type)) * gain_factor / (2 * std::numbers::pi));
+		m.T = F(0.5);
+		m.delay_steps = delay * 5;
+		machines.push_back(m);
+		total += cap;
+	}
+	std::vector<GridDynBranch> branches = {{0, 1, F(total * 10), true, false}};
+	/* The load rises by 10 % of the capacity within the hour. */
+	std::vector<Fix> before = {0, F(total * 0.7)};
+	std::vector<Fix> after = {0, F(total * 0.8)};
+	GridDynConfig cfg;
+	cfg.h = F(0.02);
+	cfg.steps = 750;
+	cfg.record_every = 25;
+	cfg.load_damping = F(total * 0.8 * 3 / 628);
+	return GridSimulateDynamics(2, branches, machines, before, after, cfg);
+}
+
+TEST_CASE("GridDynamics - default governor of new plants is stable for every unit size", "[grid]")
+{
+	/* 30 MW/Hz per 80 MW and 0.2 s: a 150 MW nuclear plant gets 56 MW/Hz (gain x delay about 11,
+	 * above the manual's rule of thumb of 6 for the 80 MW map plants), but its inertia is larger in
+	 * the same proportion, so it is as stable as an 80 MW plant at 30 MW/Hz (decision 70). */
+	CHECK(FixToInt(GridPlantDefaultGovernorGain(GridPlantType::Nuclear)) == 56);
+	CHECK(FixToInt(GridPlantDefaultGovernorGain(GridPlantType::Coal)) == 11);
+	for (GridPlantType type : { GridPlantType::Coal, GridPlantType::Oil, GridPlantType::GasOCGT, GridPlantType::GasCCGT, GridPlantType::Hydro, GridPlantType::Nuclear }) {
+		INFO("technology " << GetGridPlantTypeInfo(type).console_name);
+		GridDynResult res = DefaultGovernorIsland({ type }, 1, GRID_DEFAULT_GOV_DELAY);
+		CHECK_FALSE(res.unstable);
+		/* The governor holds the frequency well above the load shedding threshold (-0.8 Hz). */
+		CHECK(D(res.nadir) > -0.8);
+	}
+	/* Mixed islands of default tuned plants. */
+	CHECK_FALSE(DefaultGovernorIsland({ GridPlantType::Nuclear, GridPlantType::Coal }, 1, GRID_DEFAULT_GOV_DELAY).unstable);
+	CHECK_FALSE(DefaultGovernorIsland({ GridPlantType::Nuclear, GridPlantType::Nuclear, GridPlantType::GasOCGT }, 1, GRID_DEFAULT_GOV_DELAY).unstable);
+	/* The same island does collapse when the player raises gain and delay far enough. */
+	CHECK(DefaultGovernorIsland({ GridPlantType::Nuclear }, 4, 6).unstable);
 }
 
 TEST_CASE("GridDynamics - islanded load is disconnected", "[grid]")

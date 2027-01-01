@@ -674,9 +674,11 @@ adds the neighbouring grid as a very large, stiff machine (section 8).
   synchronism: a **collapse** (news: "Grid collapse"), a blackout of the whole island for
   that hour.
 - Load shedding events and collapses count for the regulator (section 12).
-- **Rule of thumb**: keep *gain x delay* below about 6 (MW/Hz x s), for example 30 MW/Hz
-  with 0.2 s, or 60 MW/Hz with 0.1 s. Measured in the two shipped regions (map power
-  stations):
+- **Rule of thumb**: keep *gain x delay* below about 6 (MW/Hz x s) per 80 MW of plant
+  capacity, for example 30 MW/Hz with 0.2 s, or 60 MW/Hz with 0.1 s. A larger plant has a
+  heavier rotor and tolerates a gain larger in proportion: the default 56 MW/Hz with 0.2 s of
+  a 150 MW nuclear plant is as safe as 30 MW/Hz on an 80 MW plant. Measured in the two
+  shipped regions (map power stations of about 80 MW):
 
   | gain (MW/Hz) | delay 0 s | 0.1 s | 0.2 s | 0.3 s |
   |---|---|---|---|---|

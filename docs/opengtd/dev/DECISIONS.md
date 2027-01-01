@@ -542,3 +542,29 @@ docs/opengtd/BALANCE.md. Changes (tables and two small functions):
   bonus for a reliable grid gives back about £7k. The thin margin itself is the test design: it
   borrows the full £2M and spends £134k, paying £40k a year of interest on idle money. Both are
   intended; the test is unchanged.
+
+## 70. Balance follow-up: default governor, merit order and fuel cost checks
+- **Default governor kept** (`GridPlantDefaultGovernorGain`: 30 MW/Hz per 80 MW, at least 5, with
+  0.2 s). The swing model scales inertia (H = 4 s) and damping with the capacity, so the gain per MW,
+  not gain x delay, decides stability: a 150 MW nuclear plant at 56 MW/Hz (gain x delay about 11)
+  behaves like an 80 MW plant at 30 MW/Hz. A unit test builds islands of default tuned plants of every
+  thermal technology (and mixed islands) as the hourly simulation does, applies a load step of 10 %
+  of the capacity (a daily ramp that runs the swing simulation) and checks no collapse and a nadir
+  above the load shedding threshold; the same nuclear island with 4 times the gain and 0.6 s does
+  collapse. A 1975 nuclear balance run with a £30M loan had no frequency event in 5 years. No cap is
+  needed. The manual's rule of thumb (gain x delay below 6) is stated per 80 MW of plant capacity.
+- **Carbon in the merit order checked end to end**: `gtd_planttest dispatch [ocgt|ccgt]` builds coal
+  next to the chosen gas plant; the headless check `plants_merit` (2030, combined cycle) requires
+  coal's fuel alone to be cheaper (`fuel_cheap=coal`) and the combined cycle first with the carbon
+  price (`cheap=ccgt`), plus the usual dispatch checks (the dearer plant only when the cheaper is at
+  its ramp-limited maximum). The test town may peak at 1.2 times the larger of the two plants (the
+  default OCGT run is unchanged: coal is the larger).
+- **Minimum stable output**: kept as in decision 69 (the table shows only the floors the dispatch
+  enforces: nuclear 70 %, hydro 20 %; coal, oil and combined cycle 0 %). Enforcing a minimum without
+  unit commitment would force every coal unit to run at night even when a cheaper unit could carry
+  the load, which is neither realistic nor simpler.
+- **Fuel cost**: the unit test of decision 69 covers every fuel (coal, oil, gas, uranium), efficiency
+  and year 1950-2050 (positive, below £500 per MWh in 2020s pounds).
+- **ECONOMICS.md** states that the interconnector market follows coal fuel plus its carbon price.
+- The balance matrix (BALANCE.md) was rerun after the interconnector change and the merge of main:
+  identical results.

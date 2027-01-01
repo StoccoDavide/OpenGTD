@@ -53,7 +53,11 @@ supplied towns, peak against firm capacity, generation, wind and solar energy an
 
 The headless suite (`tools/run_headless_tests.sh`, "balance") checks the two ends in about 20 s:
 the 1950 and 2020 `auto` starts (seed 4242, 5 years) build their grid, never have negative
-money, serve at least 99 % of the demand and have an operating profit in year 5.
+money, serve at least 99 % of the demand and have an operating profit in year 5. The
+`plants_merit` check builds coal and a combined cycle in 2030, when coal's fuel alone is cheaper,
+and checks that the combined cycle runs first (carbon price in the merit order). Unit tests
+check the fuel cost per MWh of every fuel in every year 1950-2050 and the stability of the
+default governor of every plant size (decision 70).
 
 ## Results
 
@@ -89,6 +93,9 @@ the last year before construction; "peak / firm MW" is the last year.
 | wind_1990 | 1xccgt +2w | 1860000 | -1749938 | -1749938 | 1995 | -680719 | 1567105 | 210888 | 0 | 1751605 | 141039 | 74.9% | 6174 | 157 / 185 |
 
 ### After (this branch)
+
+Rerun with `tools/balance_matrix.sh 10` after the interconnector price change and the merge of
+main (dbb78ff): identical to the table below.
 
 | Run | Plant at start | Spent | Net cash (money - loan) at end | Lowest money | Payback year | Operating profit last year | Sales last year | Fuel | Carbon | Penalties | Regulator | Reliability last year | Population | Peak / firm MW |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
@@ -148,6 +155,9 @@ What changed:
   money, and nothing was left to follow the growth. (Before, the same run failed in the script:
   no substation site in a town.) a 150 MW nuclear plant (£16.9M at Low) does not fit
   the default loan in any era (`nuclear_1975` fails to build). Both are for grown companies.
+  With a £30M maximum loan the same 1975 nuclear grid (`OPENGTD_EXTRA_CFG` with
+  `max_loan = 30000000`, 5 years) builds, serves 99.9-100 % and has no frequency event with its
+  default governor (56 MW/Hz, 0.2 s), although its daily load ramps run the swing simulation.
 
 Limitation of the scripted player: it never reinforces lines. Once the peak of one substation
 passes about 240 MW, standard lines (200 MW) start to trip (`ccgt_2000_15y` and `ccgt_2020`

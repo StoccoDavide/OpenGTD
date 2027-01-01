@@ -252,6 +252,19 @@ uint GridPlantLearningFactor(GridPlantType type, int32_t year)
 }
 
 /**
+ * Default governor gain of a newly built synchronous plant: 30 MW/Hz per 80 MW (as the map power
+ * stations), at least 5 MW/Hz. Inertia and damping scale with the capacity (grid_sim.cpp), so the
+ * gain per MW, and thus the stability with the default delay of 0.2 s, is the same for every unit
+ * size: a 150 MW nuclear plant at 56 MW/Hz behaves like an 80 MW plant at 30 MW/Hz (decision 70).
+ * @param type Technology.
+ * @return Gain in MW/Hz.
+ */
+Fix GridPlantDefaultGovernorGain(GridPlantType type)
+{
+	return std::max<Fix>(FixFromInt(5), FixFromRatio(30 * GetGridPlantTypeInfo(type).capacity, 80));
+}
+
+/**
  * Build cost of a player-built plant: capex per MW times the capacity, on the scale of the price table.
  * @param type Technology.
  * @return Cost including inflation and the construction cost setting.

@@ -40,8 +40,8 @@ void GridPlantSetupNew(GridPlant *p)
 	if (info.kind == GridPlantKind::Battery) p->soc = GridPlantEnergyCapacity(p->type) / 2;
 	if (p->type == GridPlantType::Hydro) p->soc = GridPlantEnergyCapacity(p->type);
 	if (info.kind == GridPlantKind::Thermal) {
-		p->gov_gain = std::max<Fix>(FixFromInt(5), FixFromRatio(30 * info.capacity, 80));
-		p->gov_delay = 2;
+		p->gov_gain = GridPlantDefaultGovernorGain(p->type);
+		p->gov_delay = GRID_DEFAULT_GOV_DELAY;
 	}
 }
 

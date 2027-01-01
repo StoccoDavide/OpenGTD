@@ -282,17 +282,21 @@ static std::string GridPlantYearTest()
  * Build a player-owned generation park without any power station industry and check the
  * dispatch: cheap plants first, pumped hydro charging at night and generating at the peak, hydro
  * limited by its daily water.
+ * @param gas_type Gas technology next to the coal plant: the open cycle gas turbine, or the
+ *                 combined cycle, which is dearer than coal on fuel alone but cheaper with a high
+ *                 carbon price (decision 69).
  * @return Empty string on success, else the failure reason.
  */
-static std::string GridPlantDispatchTest()
+static std::string GridPlantDispatchTest(GridPlantType gas_type)
 {
 	std::vector<TileIndex> industry_plants;
 	for (const Industry *ind : Industry::Iterate()) {
 		if (GridIsPowerStation(ind)) industry_plants.push_back(ind->location.tile);
 	}
-	/* The largest town whose peak demand of today (demand by era) is at most 1.2 times the coal plant:
-	 * the coal plant covers the night with room for pumping, the gas turbine tops up the peaks. */
-	const Fix max_peak = FixFromInt(GetGridPlantTypeInfo(GridPlantType::Coal).capacity) * 6 / 5;
+	/* The largest town whose peak demand of today (demand by era) is at most 1.2 times the larger of
+	 * the coal and the gas plant: the cheaper plant covers the night with room for pumping, the
+	 * dearer one and pumped hydro top up the peaks. */
+	const Fix max_peak = FixFromInt(std::max(GetGridPlantTypeInfo(GridPlantType::Coal).capacity, GetGridPlantTypeInfo(gas_type).capacity)) * 6 / 5;
 	const Town *town = nullptr;
 	for (const Town *t : Town::Iterate()) {
 		if (FixMul(GridTownPeakDemand(t), GridDemandDailyPeakNow()) > max_peak) continue;
@@ -307,7 +311,7 @@ static std::string GridPlantDispatchTest()
 	TileIndex sub = GridConsoleBuildNear(pumped, OBJECT_SUBSTATION, 3);
 	if (sub == INVALID_TILE) return "no substation next to the pumped hydro site";
 	TileIndex tiles[3] = { pumped, INVALID_TILE, INVALID_TILE };
-	GridPlantType types[3] = { GridPlantType::PumpedHydro, GridPlantType::Coal, GridPlantType::GasOCGT };
+	GridPlantType types[3] = { GridPlantType::PumpedHydro, GridPlantType::Coal, gas_type };
 	for (int i = 1; i < 3; i++) {
 		tiles[i] = GridTestFindSite(types[i], sub, GRID_PLANT_CONNECT_RADIUS, {});
 		if (tiles[i] == INVALID_TILE) return fmt::format("no site for {} at the substation", GetGridPlantTypeInfo(types[i]).console_name);
@@ -330,13 +334,16 @@ static std::string GridPlantDispatchTest()
 		if (p->IsIndustryPlant() && p->owner == _local_company) return "an industry power station joined the test grid";
 	}
 
-	/* The cheaper of coal and the gas turbine by merit order cost (fuel plus carbon price): coal
-	 * before the carbon price, the gas turbine in 2020 (decision 69). */
+	/* The cheaper of coal and the gas plant by merit order cost (fuel plus carbon price): coal
+	 * before the carbon price, the gas turbine in 2020, the combined cycle when the carbon price is
+	 * high although its fuel alone costs more than coal's (2030, decision 69). */
 	const bool coal_cheaper = GridPlantMarginalCost(p_coal) <= GridPlantMarginalCost(p_gas);
 	GridPlant *p_cheap = coal_cheaper ? p_coal : p_gas;
 	GridPlant *p_dear = coal_cheaper ? p_gas : p_coal;
-	GridConsoleReport(fmt::format("GTD_PLANTTEST_COST coal_per_100mwh={} ocgt_per_100mwh={} cheap={}", FixToInt(GridPlantMarginalCost(p_coal) * 100),
-		FixToInt(GridPlantMarginalCost(p_gas) * 100), GetGridPlantTypeInfo(p_cheap->type).console_name));
+	std::string_view gas_name = GetGridPlantTypeInfo(gas_type).console_name;
+	GridConsoleReport(fmt::format("GTD_PLANTTEST_COST coal_per_100mwh={} {}_per_100mwh={} fuel_cheap={} cheap={}", FixToInt(GridPlantMarginalCost(p_coal) * 100),
+		gas_name, FixToInt(GridPlantMarginalCost(p_gas) * 100), GridPlantFuelCost(p_coal) <= GridPlantFuelCost(p_gas) ? "coal" : gas_name,
+		GetGridPlantTypeInfo(p_cheap->type).console_name));
 
 	/* Two days: the first warms up the ramps, the second is checked. */
 	bool charged_night = false, generated_peak = false, dear_before_cheap = false, cheap_used = false;
@@ -349,8 +356,8 @@ static std::string GridPlantDispatchTest()
 		for (uint hour = 0; hour < GRID_HOURS_PER_DAY; hour++) {
 			cheap_max = cheap_limit();
 			GridRunHour(hour);
-			GridConsoleReport(fmt::format("GTD_PLANTTEST_HOUR day={} hour={} coal={} ocgt={} pumped={} pumped_soc={}", day, hour,
-				FixToInt(p_coal->output), FixToInt(p_gas->output), FixToInt(p_pumped->output), FixToInt(p_pumped->soc)));
+			GridConsoleReport(fmt::format("GTD_PLANTTEST_HOUR day={} hour={} coal={} {}={} pumped={} pumped_soc={}", day, hour,
+				FixToInt(p_coal->output), gas_name, FixToInt(p_gas->output), FixToInt(p_pumped->output), FixToInt(p_pumped->soc)));
 			if (day == 0) continue;
 			if (p_cheap->output > 0) cheap_used = true;
 			if (p_dear->output > 0 && p_cheap->output < cheap_max) dear_before_cheap = true;
@@ -371,14 +378,14 @@ static std::string GridPlantDispatchTest()
 	for (uint hour = 8; hour < 14; hour++) {
 		cheap_max = cheap_limit();
 		GridRunHour(hour);
-		GridConsoleReport(fmt::format("GTD_PLANTTEST_HIGH hour={} coal={} ocgt={}", hour, FixToInt(p_coal->output), FixToInt(p_gas->output)));
+		GridConsoleReport(fmt::format("GTD_PLANTTEST_HIGH hour={} coal={} {}={}", hour, FixToInt(p_coal->output), gas_name, FixToInt(p_gas->output)));
 		if (p_dear->output > 0 && p_cheap->output == cheap_cap) dear_needed = true;
 		if (p_dear->output > 0 && p_cheap->output < cheap_max) dear_before_cheap = true;
 	}
 	_grid_test_demand_scale = old_scale;
 	if (dear_before_cheap) return "the dearer plant ran while the cheaper one had spare capacity (high demand)";
 	if (!dear_needed) return "the dearer plant did not cover the extra demand";
-	GridConsoleReport(fmt::format("GTD_PLANTTEST_GRID town={} sub={} town_sub={} pumped={} coal={} ocgt={}", town->index.base(), sub.base(), town_sub.base(), tiles[0].base(), tiles[1].base(), tiles[2].base()));
+	GridConsoleReport(fmt::format("GTD_PLANTTEST_GRID town={} sub={} town_sub={} pumped={} coal={} {}={}", town->index.base(), sub.base(), town_sub.base(), tiles[0].base(), tiles[1].base(), gas_name, tiles[2].base()));
 	return {};
 }
 
@@ -801,8 +808,8 @@ static bool ConGridBalanceReport(std::span<std::string_view> argv)
 /** @copydoc IConsoleCmdProc */
 static bool ConGridPlantTest(std::span<std::string_view> argv)
 {
-	if (argv.size() != 2) {
-		IConsolePrint(CC_HELP, "Test player-built power plants (headless tests). Usage: 'gtd_planttest <siting|year|dispatch|showcase|starter>'.");
+	if (argv.size() != 2 && !(argv.size() == 3 && argv[1] == "dispatch")) {
+		IConsolePrint(CC_HELP, "Test player-built power plants (headless tests). Usage: 'gtd_planttest <siting|year|dispatch [ocgt|ccgt]|showcase|starter>'.");
 		return true;
 	}
 	if (!Company::IsValidID(_local_company)) return false;
@@ -821,7 +828,12 @@ static bool ConGridPlantTest(std::span<std::string_view> argv)
 	} else if (argv[1] == "year") {
 		result = GridPlantYearTest();
 	} else if (argv[1] == "dispatch") {
-		result = GridPlantDispatchTest();
+		GridPlantType gas = argv.size() == 3 ? GridPlantTypeFromName(argv[2]) : GridPlantType::GasOCGT;
+		if (gas != GridPlantType::GasOCGT && gas != GridPlantType::GasCCGT) {
+			cur_company.Restore();
+			return false;
+		}
+		result = GridPlantDispatchTest(gas);
 	} else if (argv[1] == "showcase") {
 		result = GridPlantShowcase();
 	} else {

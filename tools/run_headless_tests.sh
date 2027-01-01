@@ -176,6 +176,10 @@ L=$(run plants 12000 4242 tests/headless/plants -g -t 2020); check "plants: chea
 LAST=$(grep "GTD_TOWN " "$L" | tail -1)
 if grep -q "type=industry" "$L"; then echo "FAIL plants: map without power station industries"; FAIL=1; else case "$LAST" in *supplier=0\ *served=[1-9]*reliability=1000\ *) echo "PASS plants: town supplied without power station industries";; *) echo "FAIL plants: town supplied without power station industries: $LAST"; FAIL=1;; esac; fi
 grep GTD_HASH "$L" | sed 's/.*GTD_HASH/GTD_HASH/' > run/tests/plants1.hashes
+# Carbon price in the merit order (decision 69): in 2030 coal's fuel alone is cheaper than the
+# combined cycle's, but with the carbon price the combined cycle runs first and coal only tops up.
+L=$(run plants_merit 5 4242 tests/headless/plants_merit -g -t 2030); check "plants: high carbon price puts gas before coal in the merit order" "GTD_PLANTTEST_COST .* fuel_cheap=coal cheap=ccgt" "$L"
+check "plants: merit order dispatch with coal and combined cycle in 2030" "GTD_PLANTTEST dispatch PASS" "$L"
 L2=$(run plants_again 12000 4242 tests/headless/plants -g -t 2020)
 unset OPENGTD_EXTRA_CFG
 grep GTD_HASH "$L2" | sed 's/.*GTD_HASH/GTD_HASH/' > run/tests/plants2.hashes

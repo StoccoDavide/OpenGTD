@@ -56,6 +56,9 @@ bool GridPlantYearRulesApply();
 bool GridIsPlantTypeAvailable(GridPlantType type);
 Money GridPlantBuildCost(GridPlantType type);
 uint GridPlantLearningFactor(GridPlantType type, int32_t year);
+Fix GridPlantDefaultGovernorGain(GridPlantType type);
+
+static constexpr uint8_t GRID_DEFAULT_GOV_DELAY = 2; ///< Default governor delay of a new plant in tenths of a second.
 Fix GridPlantMonthlyMaintenance(ObjectType object);
 Fix GridPlantEnergyCapacity(GridPlantType type);
 uint GridPlantStructureOpposition(ObjectType object);

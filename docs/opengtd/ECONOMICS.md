@@ -141,8 +141,9 @@ All game prices above are before OpenTTD inflation.
 
 ### Neighbouring grid market
 
-The market price of the interconnectors follows the reference coal cost of the year (the
-average new steam plant, no local discount): 1.8 × that cost × a daily profile (0.40 at night
+The market price of the interconnectors follows the reference cost of coal generation of the
+year: the coal bought by the average new steam plant (no local discount) plus, from 2005, the
+carbon price of its CO2 (0.95 t per MWh; the neighbouring grids pay it too): 1.8 × that cost × a daily profile (0.40 at night
 to 1.40 at the evening peak), a seasonal factor (0.88 to 1.2), a yearly factor (0.85 to 1.15)
 and a daily variation (0.9 to 1.1). So it is below the fuel cost of a coal plant at night and
 above it by day, in every year. Imports are booked as fuel, exports as sales.
