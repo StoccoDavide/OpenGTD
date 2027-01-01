@@ -2296,10 +2296,10 @@ struct GridStatisticsGraphWindow : BaseGraphWindow {
 	{
 		switch (widget) {
 			case WID_GRAPH_MATRIX: {
+				/* As wide as the longest label of all pages, but only as many rows as the shown page has. */
 				Dimension d{};
-				size_t rows = 0;
+				size_t rows = PAGES[this->page].series.size();
 				for (const Page &p : PAGES) {
-					rows = std::max(rows, p.series.size());
 					for (const Series &s : p.series) d = maxdim(d, GetStringBoundingBox(s.label, FontSize::Small));
 				}
 				d.width += this->legend_width + WidgetDimensions::scaled.hsep_normal + WidgetDimensions::scaled.framerect.Horizontal();
@@ -2322,6 +2322,12 @@ struct GridStatisticsGraphWindow : BaseGraphWindow {
 				size = maxdim(size, d);
 				break;
 			}
+
+			case WID_GRAPH_GRAPH:
+				BaseGraphWindow::UpdateWidgetSize(widget, size, padding, fill, resize);
+				/* Two years of month labels make the graph wider than small screens; keep the legend and the resize box on the screen. */
+				size.width = std::min<uint>(size.width, std::max<int>(ScaleGUITrad(495), _screen.width - ScaleGUITrad(170)));
+				break;
 
 			default:
 				BaseGraphWindow::UpdateWidgetSize(widget, size, padding, fill, resize);
@@ -2492,7 +2498,13 @@ struct GridStatisticsGraphWindow : BaseGraphWindow {
 			for (int i = 0; i < nums; i++) {
 				/* Oldest month on the left. */
 				GridMonthStats st;
-				dataset.values[i] = this->GetMonth(nums - 1 - i, st) ? std::min(s.value(st), INVALID_DATAPOINT - 1) : INVALID_DATAPOINT;
+				if (!this->GetMonth(nums - 1 - i, st)) {
+					dataset.values[i] = INVALID_DATAPOINT;
+					continue;
+				}
+				/* Keep undefined values (e.g. no CO2 target yet) undefined instead of plotting them as huge numbers. */
+				OverflowSafeInt64 value = s.value(st);
+				dataset.values[i] = value == INVALID_DATAPOINT ? INVALID_DATAPOINT : std::min(value, INVALID_DATAPOINT - 1);
 			}
 		}
 		this->SetDirty();

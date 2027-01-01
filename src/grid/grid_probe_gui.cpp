@@ -501,7 +501,8 @@ void DrawGridPhaseOverlay(const Viewport &vp, const DrawPixelInfo *dpi)
 		int dx = b.x - a.x, dy = b.y - a.y;
 		int len = static_cast<int>(IntSqrt(static_cast<uint32_t>(dx * dx + dy * dy)));
 		if (len < 4) continue;
-		int size = 4 * unit + 2;
+		/* At least a few GUI pixels, so the arrows stay readable when zoomed out. */
+		int size = std::max(ScaleGUITrad(6), 4 * unit + 2);
 		/* Tip ahead of the middle, two wings behind it. */
 		int tx = mid.x + dx * size / len, ty = mid.y + dy * size / len;
 		int bx = mid.x - dx * size / len, by = mid.y - dy * size / len;
@@ -521,14 +522,17 @@ void DrawGridPhaseOverlay(const Viewport &vp, const DrawPixelInfo *dpi)
 		Point pt = GridProbeProject(vp, pb.tile, 24);
 		if (!visible(pt)) continue;
 		int64_t deg = GridAngleDeciDegrees(pb.theta);
-		int size = 3 * unit + 1;
+		int size = std::max(ScaleGUITrad(4), 3 * unit + 1);
 		GfxFillRect(pt.x - size - 1, pt.y - size - 1, pt.x + size + 1, pt.y + size + 1, shadow);
 		GfxFillRect(pt.x - size, pt.y - size, pt.x + size, pt.y + size, GetColourGradient(GridAngleColour(deg), Shade::Normal));
 		if (labels) {
 			bool is_ref = p.islands[pb.island].slack == static_cast<uint32_t>(&pb - p.buses.data());
-			int h = GetCharacterHeight(FontSize::Small);
-			DrawString(pt.x + size + 3, pt.x + size + 3 + ScaleGUITrad(80), pt.y - h / 2,
-				GetString(is_ref ? STR_GRID_PROBE_OVERLAY_REFERENCE : STR_GRID_PROBE_OVERLAY_ANGLE, GridFormatAngle(pb.theta)), TextColour::White, AlignmentH::Start, false, FontSize::Small);
+			int h = GetCharacterHeight(FontSize::Normal);
+			std::string label = GetString(is_ref ? STR_GRID_PROBE_OVERLAY_REFERENCE : STR_GRID_PROBE_OVERLAY_ANGLE, GridFormatAngle(pb.theta));
+			int left = pt.x + size + ScaleGUITrad(3);
+			/* A dark shadow keeps the white label readable over grass, fields and water. */
+			DrawString(left + 1, left + 1 + ScaleGUITrad(120), pt.y - h / 2 + 1, label, TextColour::Black, AlignmentH::Start, false, FontSize::Normal);
+			DrawString(left, left + ScaleGUITrad(120), pt.y - h / 2, label, TextColour::White, AlignmentH::Start, false, FontSize::Normal);
 		}
 	}
 }
