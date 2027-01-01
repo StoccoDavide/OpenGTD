@@ -28,7 +28,7 @@ L=$(run sim 4000 4242 tests/headless/sim -g); check "grid serves town" "GTD_TOWN
 check "electricity sales booked" "GTD_LEDGER company=0 tariff=100 sales=[1-9]" "$L"
 # Power stations run without any player transport: their fuel is bought on the market and booked.
 check "market fuel bought for generation" "GTD_REPORT .*fuel_delivered=0 fuel_from_stock=0 fuel_bought=[1-9]" "$L"
-check "market fuel booked in the ledger" "GTD_LEDGER company=0 .*last_fuel=[1-9]" "$L"
+check "market fuel booked in the ledger" "GTD_LEDGER company=0 tariff=[0-9]* sales=[0-9]* fuel=[1-9]" "$L"
 
 # Solar, battery and wind on a renewable island over half a year, with a forced storm.
 L=$(run renew 13800 4242 tests/headless/renew -g)
