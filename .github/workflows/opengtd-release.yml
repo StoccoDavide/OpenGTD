@@ -13,6 +13,13 @@ on:
   push:
     tags:
     - '*'
+    # Also run when this workflow changes on main, so fixes to packaging can be checked without a tag.
+    branches:
+    - main
+    paths:
+    - '.github/workflows/opengtd-release.yml'
+    - 'cmake/InstallAndPackage.cmake'
+    - 'cmake/Package*.cmake'
 
 permissions:
   contents: read
@@ -96,7 +103,8 @@ jobs:
     - name: Test arm64
       run: |
         cd build-arm64
-        ctest -j $(sysctl -n hw.logicalcpu) --timeout 120
+        set -o pipefail
+        ( ctest -j $(sysctl -n hw.logicalcpu) --timeout 120 --output-on-failure ) 2>&1 | tee /tmp/test-arm64.log || { echo "::error title=test-arm64 failed::$(tail -n 80 /tmp/test-arm64.log | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"; exit 1; }
 
     - name: Build x64
       run: |
@@ -378,12 +386,14 @@ jobs:
     - name: Test
       run: |
         cd build
-        ctest -j $(nproc) --timeout 120
+        set -o pipefail
+        ( ctest -j $(nproc) --timeout 120 --output-on-failure ) 2>&1 | tee /tmp/test-generic.log || { echo "::error title=test-generic failed::$(tail -n 80 /tmp/test-generic.log | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"; exit 1; }
 
     - name: Create bundles
       run: |
         cd build
-        cpack
+        set -o pipefail
+        ( cpack ) 2>&1 | tee /tmp/cpack-generic.log || { echo "::error title=cpack-generic failed::$(tail -n 80 /tmp/cpack-generic.log | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"; exit 1; }
 
     - name: Store bundles
       uses: actions/upload-artifact@v7
@@ -518,9 +528,12 @@ jobs:
         else
           rpm -qlp opengtd-*.rpm | tee contents.txt
         fi
-        grep -q "share/opengtd/baseset/opengfx-7.1.tar" contents.txt
-        grep -q "share/opengtd/scenario/opengtd_tutorial.scn" contents.txt
-        grep -q "share/applications/opengtd.desktop" contents.txt
+        for f in "share/opengtd/baseset/opengfx-7.1.tar" "share/opengtd/scenario/opengtd_tutorial.scn" "share/applications/opengtd.desktop"; do
+          if ! grep -q "$f" contents.txt; then
+            echo "::error title=missing in ${{ matrix.name }} package::$f not found. Package contents:%0A$(grep -v '/usr/share/doc\|/lang/\|/ai/\|/game/' contents.txt | head -n 120 | awk '{printf "%s%%0A", $0}')"
+            exit 1
+          fi
+        done
         rm contents.txt
 
     - name: Store bundles
