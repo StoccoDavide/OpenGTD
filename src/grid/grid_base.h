@@ -99,6 +99,8 @@ enum class GridScenario : uint8_t {
 	None, ///< Free play.
 	Tutorial, ///< Tutorial with goals.
 	WeakRegion, ///< Weak and unstable remote region.
+	TutorialStability, ///< Tutorial "Stability and governors".
+	TutorialEconomy, ///< Tutorial "Economy and public opinion".
 };
 
 /** Global grid state that must be saved for deterministic continuation. */
@@ -117,6 +119,7 @@ struct GridGlobalState {
 	IndustryID tutorial_station = IndustryID::Invalid(); ///< Power station of the scenario.
 	int32_t tutorial_since = 0; ///< Economy date the current step started.
 	uint8_t weak_governor = 0; ///< Weak region: governor detuning still to be applied.
+	TownID tutorial_town2 = TownID::Invalid(); ///< Second town of a tutorial (economy tutorial).
 };
 
 uint32_t GridRandom(uint32_t limit);

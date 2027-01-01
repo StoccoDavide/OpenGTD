@@ -35,13 +35,27 @@ L=$(run dyn_bad 5000 4242 tests/headless/dyn_bad -g); check "badly tuned governo
 L=$(run plan 20 4242 tests/headless/plan -g); check "route planner" "GTD_PLANTEST PASS" "$L"
 
 # Step 9: scenarios.
-L=$(run tutorial 9000 4242 tests/headless/tutorial -g); check "tutorial completes" "steps_done=5" "$L"
+L=$(run tutorial 9000 4242 tests/headless/tutorial -g); check "tutorial completes" "steps=6 steps_done=6 story_pages=8 " "$L"
+# Tutorial "Stability and governors": retuned governors finish it; untouched governors keep collapsing the region.
+L=$(run tutorial_stability 9000 4242 tests/headless/tutorial_stability -g); check "stability tutorial completes" "steps=3 steps_done=3 story_pages=5 " "$L"
+L=$(run stability_untouched 9000 4242 tests/headless/stability_untouched -g)
+LAST=$(grep "GTD_SCENARIO_STATE" "$L" | tail -1); LASTR=$(grep "GTD_REPORT" "$L" | tail -1)
+case "$LAST" in *steps_done=1\ *) case "$LASTR" in *collapses=[5-9][0-9][0-9]\ *) echo "PASS untuned stability tutorial keeps collapsing";; *) echo "FAIL untuned stability tutorial keeps collapsing: $LASTR"; FAIL=1;; esac;; *) echo "FAIL untuned stability tutorial stuck at step 2: $LAST"; FAIL=1;; esac
+# Tutorial "Economy and public opinion".
+L=$(run tutorial_economy 12000 4242 tests/headless/tutorial_economy -g); check "economy tutorial completes" "steps=4 steps_done=4 story_pages=6 " "$L"
 L=$(run weak_fixed 9000 4242 tests/headless/weak_fixed -g)
 LAST=$(grep "GTD_TOWN 26" "$L" | tail -1)
 case "$LAST" in *reliability=1000*) echo "PASS weak region recovers after retuning";; *) echo "FAIL weak region recovers after retuning: $LAST"; FAIL=1;; esac
 printf 'gtd_report\n' > "$S/report.scr"
 L=$(run load_tutorial 30 1 "$S/report.scr" -g "$ROOT/scenario/opengtd_tutorial.sav"); check "tutorial scenario loads" "scenario=1 step=0" "$L"
-L=$(run load_weak 30 1 "$S/report.scr" -g "$ROOT/scenario/opengtd_weak_region.sav"); check "weak scenario loads" "scenario=2" "$L"
+L=$(run load_weak 30 1 "$S/report.scr" -g "$ROOT/scenario/opengtd_weak_region.sav"); check "weak scenario loads" "scenario=2 step=0" "$L"
+L=$(run load_stability 30 1 "$S/report.scr" -g "$ROOT/scenario/opengtd_tutorial_stability.sav"); check "stability tutorial scenario loads" "scenario=3 step=0" "$L"
+L=$(run load_economy 30 1 "$S/report.scr" -g "$ROOT/scenario/opengtd_tutorial_economy.sav"); check "economy tutorial scenario loads" "scenario=4 step=0" "$L"
+# The shipped tutorial scenarios can be played to the end (the autoplay acts like a player, through commands).
+L=$(run play_tutorial 9000 1 tests/headless/play_scenario -g "$ROOT/scenario/opengtd_tutorial.sav"); check "shipped tutorial completes" "scenario=1 step=6 steps=6 steps_done=6 story_pages=8 " "$L"
+L=$(run play_stability 9000 1 tests/headless/play_scenario -g "$ROOT/scenario/opengtd_tutorial_stability.sav"); check "shipped stability tutorial completes" "scenario=3 step=3 steps=3 steps_done=3 story_pages=5 " "$L"
+L=$(run play_economy 12000 1 tests/headless/play_scenario -g "$ROOT/scenario/opengtd_tutorial_economy.sav"); check "shipped economy tutorial completes" "scenario=4 step=4 steps=4 steps_done=4 story_pages=6 " "$L"
+L=$(run play_weak 2300 1 tests/headless/play_scenario -g "$ROOT/scenario/opengtd_weak_region.sav"); check "weak region shows its story page" "scenario=2 step=0 steps=0 steps_done=0 story_pages=1 " "$L"
 
 # Meshed grid built by the planner, with test-only reduced ratings: overload trips and cascades.
 L=$(run stress 12000 4242 tests/headless/stress -g); check "overload trips in game" "trips=[1-9]" "$L"

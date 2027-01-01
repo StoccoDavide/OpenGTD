@@ -699,6 +699,7 @@ static void GridRunDynamics(uint hour, const std::vector<GridFlowBranch> &pre_br
 			}
 			if (res.unstable) _grid_stats.collapses++; else _grid_stats.ufls++;
 			Owner owner = t.bus_owner[island.front()];
+			GridScenarioOnFrequencyEvent(owner);
 			if (owner == _local_company) {
 				const Town *town = ClosestTownFromTile(t.bus_tiles[island.front()], UINT_MAX);
 				if (town != nullptr) {

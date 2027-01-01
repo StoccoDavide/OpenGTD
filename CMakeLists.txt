@@ -481,6 +481,9 @@ foreach(OPENGTD_SCENARIO IN LISTS OPENGTD_SCENARIOS)
     get_filename_component(OPENGTD_SCENARIO_NAME "${OPENGTD_SCENARIO}" NAME_WE)
     configure_file("${OPENGTD_SCENARIO}" "${CMAKE_BINARY_DIR}/scenario/${OPENGTD_SCENARIO_NAME}.scn" COPYONLY)
 endforeach()
+# OpenGTD: the player manual opened by the help window and the grid toolbar ("docs/opengtd/MANUAL.md"
+# relative to the binary). configure_file re-copies it whenever it changes.
+configure_file("${CMAKE_SOURCE_DIR}/docs/opengtd/MANUAL.md" "${CMAKE_BINARY_DIR}/docs/opengtd/MANUAL.md" COPYONLY)
 
 # OpenGTD: headless game tests (need the OpenGFX base set in build/baseset, see tools/fetch_opengfx.sh).
 # The test is a POSIX shell script, so it is not registered on Windows.

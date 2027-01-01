@@ -40,7 +40,7 @@ static constexpr uint16_t GRID_OPPOSITION_REFUSE = 600; ///< Opposition (permill
  * @param t Town.
  * @return Radius in tiles.
  */
-static uint GridTownConcernRadius(const Town *t)
+uint GridTownConcernRadius(const Town *t)
 {
 	return IntSqrt(t->cache.squared_town_zone_radius[0]) + 4;
 }

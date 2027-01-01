@@ -38,6 +38,7 @@
 #include "../core/backup_type.hpp"
 #include "grid_sim.h"
 #include "../newgrf_object.h"
+#include "../help_gui.h"
 
 #include "../table/strings.h"
 #include "../table/sprites.h"
@@ -372,6 +373,10 @@ struct GridToolbarWindow : Window {
 				ShowGridOverviewWindow();
 				break;
 
+			case WID_GRT_HELP:
+				ShowOpenGTDManual();
+				break;
+
 			default: break;
 		}
 	}
@@ -527,6 +532,7 @@ static constexpr std::initializer_list<NWidgetPart> _nested_grid_toolbar_widgets
 		NWidget(WWT_IMGBTN, Colours::DarkGreen, WID_GRT_DEMOLISH), SetToolbarMinimalSize(1), SetFill(0, 1), SetSpriteTip(SPR_IMG_DYNAMITE, STR_TOOLTIP_DEMOLISH_BUILDINGS_ETC),
 		NWidget(WWT_PUSHTXTBTN, Colours::DarkGreen, WID_GRT_OVERLAY), SetFill(0, 1), SetToolTip(STR_GRID_TOOLBAR_OVERLAY_TOOLTIP),
 		NWidget(WWT_PUSHTXTBTN, Colours::DarkGreen, WID_GRT_OVERVIEW), SetFill(0, 1), SetStringTip(STR_GRID_TOOLBAR_OVERVIEW, STR_GRID_TOOLBAR_OVERVIEW_TOOLTIP),
+		NWidget(WWT_PUSHTXTBTN, Colours::DarkGreen, WID_GRT_HELP), SetFill(0, 1), SetStringTip(STR_GRID_TOOLBAR_HELP, STR_GRID_TOOLBAR_HELP_TOOLTIP),
 	EndContainer(),
 };
 

@@ -27,6 +27,7 @@ static const std::string CHANGELOG_FILENAME = "changelog.md";
 static const std::string KNOWN_BUGS_FILENAME = "known-bugs.md";
 static const std::string LICENSE_FILENAME = "COPYING.md";
 static const std::string FONTS_FILENAME = "fonts.md";
+static const std::string OPENGTD_MANUAL_FILENAME = "opengtd/MANUAL.md"; ///< OpenGTD player manual, in the docs directory.
 
 static const std::string WEBSITE_LINK = "https://www.openttd.org/";
 static const std::string WIKI_LINK = "https://wiki.openttd.org/";
@@ -132,6 +133,7 @@ struct HelpWindow : public Window {
 		this->EnableTextfileButton(KNOWN_BUGS_FILENAME, Subdirectory::Base, WID_HW_KNOWN_BUGS);
 		this->EnableTextfileButton(LICENSE_FILENAME, Subdirectory::Base, WID_HW_LICENSE);
 		this->EnableTextfileButton(FONTS_FILENAME, Subdirectory::Docs, WID_HW_FONTS);
+		this->EnableTextfileButton(OPENGTD_MANUAL_FILENAME, Subdirectory::Docs, WID_HW_OPENGTD_MANUAL);
 	}
 
 	void OnClick([[maybe_unused]] Point pt, WidgetID widget, [[maybe_unused]] int click_count) override
@@ -151,6 +153,9 @@ struct HelpWindow : public Window {
 				break;
 			case WID_HW_FONTS:
 				new GameManualTextfileWindow(FONTS_FILENAME, Subdirectory::Docs);
+				break;
+			case WID_HW_OPENGTD_MANUAL:
+				ShowOpenGTDManual();
 				break;
 			case WID_HW_WEBSITE:
 				OpenBrowser(WEBSITE_LINK);
@@ -195,6 +200,7 @@ static constexpr std::initializer_list<NWidgetPart> _nested_helpwin_widgets = {
 				NWidget(WWT_PUSHTXTBTN, Colours::Green, WID_HW_KNOWN_BUGS),SetStringTip(STR_HELP_WINDOW_KNOWN_BUGS), SetMinimalSize(128, 12), SetFill(1, 0),
 				NWidget(WWT_PUSHTXTBTN, Colours::Green, WID_HW_LICENSE), SetStringTip(STR_HELP_WINDOW_LICENSE), SetMinimalSize(128, 12), SetFill(1, 0),
 				NWidget(WWT_PUSHTXTBTN, Colours::Green, WID_HW_FONTS), SetStringTip(STR_HELP_WINDOW_FONTS), SetMinimalSize(128, 12), SetFill(1, 0),
+				NWidget(WWT_PUSHTXTBTN, Colours::Green, WID_HW_OPENGTD_MANUAL), SetStringTip(STR_HELP_WINDOW_OPENGTD_MANUAL, STR_HELP_WINDOW_OPENGTD_MANUAL_TOOLTIP), SetMinimalSize(128, 12), SetFill(1, 0),
 			EndContainer(),
 		EndContainer(),
 	EndContainer(),
@@ -207,6 +213,12 @@ static WindowDesc _helpwin_desc(
 	{},
 	_nested_helpwin_widgets
 );
+
+/** Open the OpenGTD player manual (docs/opengtd/MANUAL.md) in a text file window. */
+void ShowOpenGTDManual()
+{
+	new GameManualTextfileWindow(OPENGTD_MANUAL_FILENAME, Subdirectory::Docs);
+}
 
 void ShowHelpWindow()
 {
