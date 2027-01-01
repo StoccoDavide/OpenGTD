@@ -312,7 +312,8 @@ static void GridRebuildTopology()
 
 	for (GridPlant *p : GridPlant::Iterate()) {
 		TileIndex sub = GridFindPlantSubstation(p);
-		if (p->IsIndustryPlant()) p->owner = sub != INVALID_TILE ? GetTileOwner(sub) : p->owner;
+		/* Without a substation in range nobody runs (and pays for) the power station. */
+		if (p->IsIndustryPlant()) p->owner = sub != INVALID_TILE ? GetTileOwner(sub) : INVALID_OWNER;
 		if (sub != INVALID_TILE) t.bus_plants[t.bus_of_tile[sub]].push_back(p->index);
 	}
 

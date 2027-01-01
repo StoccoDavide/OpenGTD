@@ -251,6 +251,46 @@ static std::string GridRegressReadOnlyCompany()
 	return {};
 }
 
+/**
+ * A power station industry loses its owner when the owner's substation next to it is demolished,
+ * so the company pays no more maintenance for it.
+ * @return Empty string on success, else the failure reason.
+ */
+static std::string GridRegressThermalOrphan()
+{
+	CompanyID c = _current_company;
+	Company::Get(c)->money = INT64_MAX / 4;
+	uint hour = _grid_state.last_hour < GRID_HOURS_PER_DAY ? _grid_state.last_hour : 0;
+	GridRunHour(hour);
+	for (const Object *o : Object::Iterate()) {
+		if (IsGridObjectType(o->type)) return "the map already has grid structures";
+	}
+	TileIndex sub = INVALID_TILE;
+	GridPlantID id = GridPlantID::Invalid();
+	for (const GridPlant *p : GridPlant::Iterate()) {
+		if (!p->IsIndustryPlant()) continue;
+		const Industry *ind = Industry::Get(p->industry);
+		sub = GridConsoleBuildNear(TileAddXY(ind->location.tile, ind->location.w / 2, ind->location.h / 2), OBJECT_SUBSTATION, 4);
+		if (sub == INVALID_TILE) continue;
+		id = p->index;
+		break;
+	}
+	if (sub == INVALID_TILE) return "could not build a substation next to a power station";
+	GridRunHour(hour);
+	if (GridPlant::Get(id)->owner != c) return "power station not taken over by the company";
+
+	if (Command<Commands::LandscapeClear>::Do(DoCommandFlag::Execute, sub).Failed()) return "could not demolish the substation";
+	GridRunHour(hour);
+	if (GridPlant::Get(id)->owner != INVALID_OWNER) return fmt::format("power station still owned by company {} without a substation", GridPlant::Get(id)->owner.base());
+
+	/* The monthly bookkeeping charges no maintenance any more. */
+	GridOnMonthEconomy();
+	Money maintenance = GridFindCompanyState(c).last_money[to_underlying(GridLedger::Maintenance)];
+	GridConsoleReport(fmt::format("GTD_REGRESS thermal_orphan plant={} maintenance={}", id.base(), static_cast<int64_t>(maintenance)));
+	if (maintenance != 0) return "maintenance charged for a power station without a substation";
+	return {};
+}
+
 /** A regression test case. */
 struct GridRegressCase {
 	std::string_view name; ///< Name on the console.
@@ -263,6 +303,7 @@ static const GridRegressCase _grid_regress_cases[] = {
 	{ "thermal_reuse", GridRegressThermalReuse },
 	{ "governor_load", GridRegressGovernorLoad },
 	{ "readonly_company", GridRegressReadOnlyCompany },
+	{ "thermal_orphan", GridRegressThermalOrphan },
 };
 
 /** @copydoc IConsoleCmdProc */
