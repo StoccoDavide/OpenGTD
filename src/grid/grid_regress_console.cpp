@@ -18,6 +18,7 @@
 #include "../object_cmd.h"
 #include "../landscape_cmd.h"
 #include "../town.h"
+#include "../industry.h"
 #include "../map_func.h"
 #include "../tile_map.h"
 #include "grid.h"
@@ -143,6 +144,33 @@ static std::string GridRegressStalePlant()
 	return {};
 }
 
+/**
+ * A thermal plant whose industry id now belongs to an industry that is not a power station
+ * (the power station closed and the id was reused) must be removed at the next topology rebuild.
+ * @return Empty string on success, else the failure reason.
+ */
+static std::string GridRegressThermalReuse()
+{
+	GridRunHour(_grid_state.last_hour < GRID_HOURS_PER_DAY ? _grid_state.last_hour : 0);
+	GridPlant *plant = nullptr;
+	for (GridPlant *p : GridPlant::Iterate()) {
+		if (p->IsIndustryPlant()) plant = p;
+	}
+	if (plant == nullptr) return "no thermal plant";
+	const Industry *other = nullptr;
+	for (const Industry *ind : Industry::Iterate()) {
+		if (!GridIsPowerStation(ind)) other = ind;
+	}
+	if (other == nullptr) return "no other industry";
+	/* Simulate the reuse of the industry id. */
+	plant->industry = other->index;
+	GridRunHour(_grid_state.last_hour < GRID_HOURS_PER_DAY ? _grid_state.last_hour : 0);
+	for (const GridPlant *p : GridPlant::Iterate()) {
+		if (p->IsIndustryPlant() && !GridIsPowerStation(Industry::Get(p->industry))) return fmt::format("thermal plant {} kept for industry {} which is not a power station", p->index.base(), p->industry.base());
+	}
+	return {};
+}
+
 /** A regression test case. */
 struct GridRegressCase {
 	std::string_view name; ///< Name on the console.
@@ -152,6 +180,7 @@ struct GridRegressCase {
 static const GridRegressCase _grid_regress_cases[] = {
 	{ "route_opposition", GridRegressRouteOpposition },
 	{ "stale_plant", GridRegressStalePlant },
+	{ "thermal_reuse", GridRegressThermalReuse },
 };
 
 /** @copydoc IConsoleCmdProc */

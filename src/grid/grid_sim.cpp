@@ -262,7 +262,7 @@ static void GridRebuildTopology()
 	std::set<IndustryID> have_plant;
 	for (GridPlant *p : GridPlant::Iterate()) {
 		if (!p->IsIndustryPlant()) continue;
-		if (!Industry::IsValidID(p->industry) || have_plant.contains(p->industry)) {
+		if (!Industry::IsValidID(p->industry) || !GridIsPowerStation(Industry::Get(p->industry)) || have_plant.contains(p->industry)) {
 			delete p;
 			continue;
 		}
