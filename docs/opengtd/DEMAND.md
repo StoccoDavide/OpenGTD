@@ -77,14 +77,14 @@ Lighting, appliances and vehicles have no seasonal factor (1000). The climate mu
 heating and heat pumps by 1.0 (temperate, toyland), 1.5 (sub-arctic) or 0.1 (sub-tropical),
 and air conditioning by 1.0, 0.3 or 2.5.
 
-### Resulting peaks (from `gtd_demand`, temperate, per inhabitant, 1950 peak = 1000)
+### Resulting curves (measured with `gtd_demand`, per inhabitant, 1950 peak = 1000)
 
-| Month | Peak | Peak hour | Daily average |
-|---|---:|---:|---:|
-| January 1950 | 1000 | 18:00 | 782 |
-| January 1970 | see `gtd_demand 1970 1` | | |
-
-The table above is filled from the game in section 6.
+| Month | Climate | Peak | Peak hour | Daily average |
+|---|---|---:|---:|---:|
+| January 1950 | temperate | 1000 | 18:00 | 780 |
+| January 2020 | temperate | 2444 | 18:00 | 1891 |
+| January 2050 | temperate | 3070 | 20:00 | 2359 |
+| July 2050 | sub-tropical | 3317 | 15:00 | 2553 |
 
 So the player sees, for the same town, a 1950 grid with evening peaks from lighting; from
 the 1960s a growing base load and winter peaks (electric heating); summer afternoon peaks
@@ -201,7 +201,3 @@ window has a page "Blackout minutes per customer".
 
 They are shown in the overview window and in three league tables ("Power companies: ...",
 opened from the league table menu), updated monthly.
-
-## 6. Measured curves
-
-See the end of this file (filled from `gtd_demand`).
