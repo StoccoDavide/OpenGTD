@@ -244,16 +244,17 @@ check "regulator fines a company with blackouts" "GTD_REGULATOR company=0 last_s
 check "sandbox scores and league tables" "GTD_SCORES company=0 value=[1-9][0-9]* reliability=[0-9]* population=[1-9][0-9]* growth=-*[0-9]* league_tables=3 league_elements=3" "$LG"
 
 # Balance (docs/opengtd/BALANCE.md): a reasonable player who starts in 1950 (coal) or 2020 (gas, wind
-# and solar) with the default loan stays solvent, serves its towns reliably and has an operating
+# and solar) with the default loan never has negative money (checked every month), serves its towns reliably and has an operating
 # profit (before construction) in its fifth year.
 tools/balance.sh bal_1950 1950 4242 5 auto > run/tests/bal_1950.txt 2>&1 &
 tools/balance.sh bal_2020 2020 4242 5 auto > run/tests/bal_2020.txt 2>&1 &
 wait
 for Y in 1950 2020; do
 	R=$(awk '/GTD_BALANCE (PASS|FAIL)/ { build = $2 }
-	/GTD_BALANCE_YEAR/ { for (i = 2; i <= NF; i++) { split($i, kv, "="); v[kv[1]] = kv[2] } n++; if (v["money"] + 0 < 0) neg++ }
+	/GTD_BALANCE_YEAR/ && FILENAME ~ /\.log$/ { for (i = 2; i <= NF; i++) { split($i, kv, "="); if (kv[1] == "money" && kv[2] + 0 < 0) neg++ } next }
+	/GTD_BALANCE_YEAR/ { for (i = 2; i <= NF; i++) { split($i, kv, "="); v[kv[1]] = kv[2] } n++ }
 	END { op = v["total"] + v["construction"]; ok = build == "PASS" && n >= 6 && neg == 0 && op > 0 && v["reliability"] >= 990
-		printf "%s build=%s years=%d negative_money_years=%d last_operating_profit=%s last_reliability=%s money=%s loan=%s\n", ok ? "OK" : "BAD", build, n - 1, neg, op, v["reliability"], v["money"], v["loan"] }' "run/tests/bal_$Y.txt")
+		printf "%s build=%s years=%d negative_money_months=%d last_operating_profit=%s last_reliability=%s money=%s loan=%s\n", ok ? "OK" : "BAD", build, n - 1, neg, op, v["reliability"], v["money"], v["loan"] }' "run/tests/bal_$Y.log" "run/tests/bal_$Y.txt")
 	case "$R" in OK*) echo "PASS balance: $Y start stays solvent and profitable in year 5 (${R#OK })";; *) echo "FAIL balance: $Y start stays solvent and profitable in year 5 (${R#BAD })"; FAIL=1;; esac
 done
 
