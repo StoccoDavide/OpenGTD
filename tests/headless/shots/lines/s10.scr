@@ -1,4 +1,5 @@
 gtd_show closeall
-gtd_overlay off
-zoomto 2
+gtd_overlay wires
+zoomto 1
+gtd_linescene focus 9
 gtd_after_days 1 scripts/t10.scr

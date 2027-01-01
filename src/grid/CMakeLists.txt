@@ -21,6 +21,7 @@ add_files(
     grid_gui.h
     grid_interconnector.cpp
     grid_interconnector.h
+    grid_line_draw.cpp
     grid_line_types.cpp
     grid_linetype_console.cpp
     grid_line_types.h

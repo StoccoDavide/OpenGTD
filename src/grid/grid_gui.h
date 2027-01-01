@@ -41,6 +41,10 @@ void DrawGridViewportOverlay(const Viewport &vp, const DrawPixelInfo *dpi);
 void ViewportAddGridWires(const DrawPixelInfo *dpi);
 struct TileInfo;
 void DrawGridStructureTile(const TileInfo *ti, ObjectType type);
+
+/* grid_line_draw.cpp */
+void ViewportPrepareGridDraw();
+void DrawGridLineStructureTile(const TileInfo *ti, ObjectType type);
 void GridGuiOnStep();
 
 /* grid_probe_gui.cpp */

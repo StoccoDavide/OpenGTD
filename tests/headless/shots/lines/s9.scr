@@ -1,4 +1,5 @@
 gtd_show closeall
-gtd_overlay stability
-zoomto 2
+gtd_overlay wires
+zoomto 1
+gtd_linescene focus 7
 gtd_after_days 1 scripts/t9.scr

@@ -23,6 +23,7 @@
 #include "../town.h"
 #include "../map_func.h"
 #include "../viewport_func.h"
+#include "../core/string_consumer.hpp"
 #include "../tile_map.h"
 #include "grid.h"
 #include "grid_cmd.h"
@@ -561,6 +562,9 @@ static bool ConGridLineTypes(std::span<std::string_view> argv)
 	return true;
 }
 
+/** Structures of the last line scene, the substation first (client side, for the screenshot scripts). */
+static std::vector<TileIndex> _grid_scene_tiles;
+
 /**
  * Build a scene of every line type around the largest town for screenshots: lines leaving a substation in
  * several directions, changes of type at shared pylons, a cable with sealing ends and a line over the houses.
@@ -579,6 +583,7 @@ static std::string GridLineSceneInner()
 
 	TileIndex sub = GridConsoleBuildNear(town->xy, OBJECT_SUBSTATION, 6);
 	if (sub == INVALID_TILE) return "GTD_LINESCENE FAIL no substation";
+	_grid_scene_tiles = { sub };
 
 	/** One leg of the scene: structures at offsets from the substation and the type of the span to each. */
 	struct Step {
@@ -615,6 +620,7 @@ static std::string GridLineSceneInner()
 				failed += fmt::format(" span{}.{}", l, i);
 			}
 			prev = built;
+			_grid_scene_tiles.push_back(built);
 		}
 	}
 	TileIndex centre = TileAddWrap(sub, 6, 3);
@@ -626,7 +632,19 @@ static std::string GridLineSceneInner()
 static bool ConGridLineScene(std::span<std::string_view> argv)
 {
 	if (argv.empty()) {
-		IConsolePrint(CC_HELP, "Build every line type around the largest town and centre the main view on it (for screenshots). Usage: 'gtd_linescene'.");
+		IConsolePrint(CC_HELP, "Build every line type around the largest town and centre the main view on it (for screenshots). Usage: 'gtd_linescene [focus <n>|centre]'.");
+		IConsolePrint(CC_HELP, "  'focus <n>' centres the view on the n-th structure of the scene (0 = the substation).");
+		return true;
+	}
+	if (argv.size() == 3 && argv[1] == "focus") {
+		if (argv[2] == "centre" && !_grid_scene_tiles.empty()) {
+			TileIndex centre = TileAddWrap(_grid_scene_tiles[0], 6, 3);
+			ScrollMainWindowToTile(centre != INVALID_TILE ? centre : _grid_scene_tiles[0], true);
+			return true;
+		}
+		auto n = ParseInteger<uint>(argv[2]);
+		if (!n.has_value() || *n >= _grid_scene_tiles.size()) return false;
+		ScrollMainWindowToTile(_grid_scene_tiles[*n], true);
 		return true;
 	}
 	std::string result = "GTD_LINESCENE FAIL no local company";

@@ -36,10 +36,10 @@ struct GridLineTypeSpec {
 	uint16_t opposition; ///< Visual opposition of its pylons in permille of a standard line.
 	uint16_t storm; ///< Fault chance per hour inside a storm in units of 1/40000 (1000 = one in 40).
 	uint8_t max_span; ///< Longest span in tiles.
-	uint8_t wire_height; ///< Height of the wires above a pylon in world pixels (0 = underground).
-	uint8_t wire_width; ///< Drawn thickness of the wires (1 = standard).
-	uint8_t circuits; ///< Number of drawn circuits (parallel wires).
-	Colours colour; ///< Wire colour in the neutral overlay.
+	uint8_t wire_height; ///< Height of the top of its pylon in world pixels (0 = underground); the pylon shapes are in grid_line_draw.cpp.
+	uint8_t wire_width; ///< Drawn thickness of the conductors (1 = standard).
+	uint8_t circuits; ///< Number of three-phase circuits (three conductors each).
+	Colours colour; ///< Colour of the conductors (or of the cable trace) in the neutral overlay.
 };
 
 static constexpr uint GRID_CABLE_MAX_RUN = 40; ///< Longest continuous run of underground cable between two buses, in tiles (charging current).

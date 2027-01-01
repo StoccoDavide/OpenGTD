@@ -1,1 +1,2 @@
-screenshot viewport no_con lines_off
+screenshot viewport no_con lines_in2x_light_diagonal
+gtd_after_days 1 scripts/s11.scr
