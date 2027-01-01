@@ -1911,6 +1911,7 @@ void ViewportDoDraw(const Viewport &vp, int left, int top, int right, int bottom
 	_vd.dpi.dst_ptr = BlitterFactory::GetCurrentBlitter()->MoveTo(_cur_dpi->dst_ptr, x - _cur_dpi->left, y - _cur_dpi->top);
 	AutoRestoreBackup dpi_backup(_cur_dpi, &_vd.dpi);
 
+	ViewportPrepareGridDraw(); // OpenGTD: spans per structure tile for the pylons and wires.
 	ViewportAddLandscape();
 	ViewportAddGridWires(&_vd.dpi); // OpenGTD: power line wires, depth sorted with the other sprites.
 	ViewportAddVehicles(&_vd.dpi);

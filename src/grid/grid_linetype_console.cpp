@@ -22,6 +22,8 @@
 #include "../industry.h"
 #include "../town.h"
 #include "../map_func.h"
+#include "../viewport_func.h"
+#include "../core/string_consumer.hpp"
 #include "../tile_map.h"
 #include "grid.h"
 #include "grid_cmd.h"
@@ -560,9 +562,105 @@ static bool ConGridLineTypes(std::span<std::string_view> argv)
 	return true;
 }
 
+/** Structures of the last line scene, the substation first (client side, for the screenshot scripts). */
+static std::vector<TileIndex> _grid_scene_tiles;
+
+/**
+ * Build a scene of every line type around the largest town for screenshots: lines leaving a substation in
+ * several directions, changes of type at shared pylons, a cable with sealing ends and a line over the houses.
+ * @return Report line.
+ */
+static std::string GridLineSceneInner()
+{
+	Company::Get(_local_company)->money = INT64_MAX / 4;
+	const Town *town = nullptr;
+	for (const Town *t : Town::Iterate()) {
+		/* The scene reaches about 20 tiles from the town centre. */
+		if (DistanceFromEdge(t->xy) < 24) continue;
+		if (town == nullptr || t->cache.population > town->cache.population) town = t;
+	}
+	if (town == nullptr) return "GTD_LINESCENE FAIL no town";
+
+	TileIndex sub = GridConsoleBuildNear(town->xy, OBJECT_SUBSTATION, 6);
+	if (sub == INVALID_TILE) return "GTD_LINESCENE FAIL no substation";
+	_grid_scene_tiles = { sub };
+
+	/** One leg of the scene: structures at offsets from the substation and the type of the span to each. */
+	struct Step {
+		int dx; ///< X offset from the substation.
+		int dy; ///< Y offset from the substation.
+		GridLineType type; ///< Type of the span from the previous structure.
+		ObjectType object; ///< Structure to build.
+	};
+	using enum GridLineType;
+	static const std::vector<std::vector<Step>> legs = {
+		/* Along X: light, then standard and heavy to a substation, changing type at shared pylons. */
+		{ { 5, 0, Light, OBJECT_PYLON }, { 12, 0, Standard, OBJECT_PYLON }, { 19, 0, Heavy, OBJECT_SUBSTATION } },
+		/* Along Y: heavy double circuit, then underground cable to a substation. */
+		{ { 0, 7, Heavy, OBJECT_PYLON }, { 0, 12, Cable, OBJECT_PYLON }, { 0, 17, Cable, OBJECT_SUBSTATION } },
+		/* Diagonals: a standard line and a light line. */
+		{ { 5, 5, Standard, OBJECT_PYLON }, { 10, 10, Standard, OBJECT_PYLON } },
+		{ { 5, -5, Light, OBJECT_PYLON }, { 9, -9, Light, OBJECT_PYLON } },
+	};
+	uint spans = 0;
+	std::string failed;
+	for (size_t l = 0; l < legs.size(); l++) {
+		TileIndex prev = sub;
+		for (size_t i = 0; i < legs[l].size(); i++) {
+			const Step &step = legs[l][i];
+			TileIndex t = TileAddWrap(sub, step.dx, step.dy);
+			TileIndex built = t == INVALID_TILE ? INVALID_TILE : GridConsoleBuildNear(t, step.object, 3);
+			if (built == INVALID_TILE) {
+				failed += fmt::format(" structure{}.{}", l, i);
+				break;
+			}
+			if (Command<Commands::BuildPowerLine>::Do(DoCommandFlag::Execute, prev, built, step.type).Succeeded()) {
+				spans++;
+			} else {
+				failed += fmt::format(" span{}.{}", l, i);
+			}
+			prev = built;
+			_grid_scene_tiles.push_back(built);
+		}
+	}
+	TileIndex centre = TileAddWrap(sub, 6, 3);
+	ScrollMainWindowToTile(centre != INVALID_TILE ? centre : sub, true);
+	return fmt::format("GTD_LINESCENE town={} sub={} spans={} failed:{}", town->index.base(), sub.base(), spans, failed.empty() ? " none" : failed);
+}
+
+/** @copydoc IConsoleCmdProc */
+static bool ConGridLineScene(std::span<std::string_view> argv)
+{
+	if (argv.empty()) {
+		IConsolePrint(CC_HELP, "Build every line type around the largest town and centre the main view on it (for screenshots). Usage: 'gtd_linescene [focus <n>|centre]'.");
+		IConsolePrint(CC_HELP, "  'focus <n>' centres the view on the n-th structure of the scene (0 = the substation).");
+		return true;
+	}
+	if (argv.size() == 3 && argv[1] == "focus") {
+		if (argv[2] == "centre" && !_grid_scene_tiles.empty()) {
+			TileIndex centre = TileAddWrap(_grid_scene_tiles[0], 6, 3);
+			ScrollMainWindowToTile(centre != INVALID_TILE ? centre : _grid_scene_tiles[0], true);
+			return true;
+		}
+		auto n = ParseInteger<uint>(argv[2]);
+		if (!n.has_value() || *n >= _grid_scene_tiles.size()) return false;
+		ScrollMainWindowToTile(_grid_scene_tiles[*n], true);
+		return true;
+	}
+	std::string result = "GTD_LINESCENE FAIL no local company";
+	if (Company::IsValidID(_local_company)) {
+		Backup<CompanyID> cur_company(_current_company, _local_company);
+		result = GridLineSceneInner();
+		cur_company.Restore();
+	}
+	GridConsoleReport(result);
+	return true;
+}
+
 /** Register the console commands of the line types and interconnectors. */
 void GridLineTypesRegisterConsoleCommands()
 {
+	IConsole::CmdRegister("gtd_linescene", ConGridLineScene, ConHookGridNoNetwork);
 	IConsole::CmdRegister("gtd_linetest", ConGridLineTest, ConHookGridNoNetwork);
 	IConsole::CmdRegister("gtd_ictest", ConGridInterconnectorTest, ConHookGridNoNetwork);
 	IConsole::CmdRegister("gtd_linetypes", ConGridLineTypes);

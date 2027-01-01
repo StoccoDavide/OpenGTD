@@ -27,11 +27,6 @@ static const DrawTileSeqStruct _object_owned_land_seq[] = {
 	{   8,  8,  0,  1,  1,  6, {SPR_BOUGHT_LAND    | (1 << PALETTE_MODIFIER_COLOUR), PAL_NONE}},
 };
 
-/* OpenGTD: high voltage pylon, reusing the lattice transmitter tower of the base set. */
-static const DrawTileSeqStruct _object_pylon_seq[] = {
-	{   7,  7,  0,  2,  2, 70, {SPR_TRANSMITTER, PAL_NONE}},
-};
-
 /* OpenGTD: substation, reusing the transformer tile of the power station industry. */
 static const DrawTileSeqStruct _object_substation_seq[] = {
 	{   0,  0,  0, 16, 16, 20, {SPR_IT_POWER_PLANT_TRANSFORMERS, PAL_NONE}},
@@ -57,7 +52,8 @@ extern const DrawTileSpriteSpan _objects[] = {
 	{ { SPR_CONCRETE_GROUND,         PAL_NONE }, _object_statue_seq      },
 	{ { SPR_FLAT_BARE_LAND,          PAL_NONE }, _object_owned_land_seq  },
 	{ {}, {} }, // OBJECT_HQ is drawn from _object_hq
-	{ { SPR_FLAT_2_THIRD_GRASS_TILE, PAL_NONE }, _object_pylon_seq },
+	/* OpenGTD: pylons are drawn procedurally per line type by DrawGridLineStructureTile (grid_line_draw.cpp). */
+	{ { SPR_FLAT_2_THIRD_GRASS_TILE, PAL_NONE }, {} },
 	{ { SPR_CONCRETE_GROUND,         PAL_NONE }, _object_substation_seq },
 	/* OpenGTD: wind turbines, solar farms and batteries only draw their ground here; the structure
 	 * itself is drawn procedurally by DrawGridStructureTile (no base set sprite exists). */

@@ -144,7 +144,7 @@ Recorded in full in PROGRESS.md ("Decisions from the user"): player-built genera
 The viewport gained "procedural sprites" (`AddSortableProceduralToDraw`): a draw procedure plus a 3D bounding box that is sorted with the normal parent sprites and drawn in sort order. Every span is cut at each tile border (and once more inside each tile to follow the sag); each piece gets a thin bounding box inside its tile, so buildings, pylons and vehicles in front of a wire hide it and wires above buildings stay visible. The pieces are added once per drawn viewport area from `ViewportDoDraw` (like vehicles) instead of from every tile draw procedure, which gives the same result with one hook. Terrain is drawn before all sprites in OpenTTD, so hills never hide a wire (same as any OpenTTD object). The wire colours of the overlay modes (neutral, loading, tripped = red dashed) are unchanged; "hidden" still hides wires. Stability markers, planner previews and the line tool rubber band stay on-top overlays, as they are UI markers.
 
 ## 39. Wind turbines, solar farms and batteries are drawn procedurally from the tile draw procedure
-No OpenGFX sprite exists for them, so they stay procedural (no new sprite files) but are drawn as depth sorted procedural sprites from `DrawTile_Object`, with shaded boxes, company colour details (tower band, inverter, container stripes) and rotating blades (turbine tiles are redrawn every 4 ticks). They are now also shown when the grid overlay is hidden and respect the "structures invisible" transparency option. Pylons and substations keep their OpenGFX sprites (transmitter tower, power station transformers).
+No OpenGFX sprite exists for them, so they stay procedural (no new sprite files) but are drawn as depth sorted procedural sprites from `DrawTile_Object`, with shaded boxes, company colour details (tower band, inverter, container stripes) and rotating blades (turbine tiles are redrawn every 4 ticks). They are now also shown when the grid overlay is hidden and respect the "structures invisible" transparency option. Substations keep their OpenGFX sprite (power station transformers); pylons were the OpenGFX transmitter tower until decision 71 drew them per line type.
 
 ## 40. Grid statistics are monthly aggregates per company, saved (GridStatistics)
 Each company's grid state keeps the running month and the last 24 months: demand, served energy, generation per plant kind, lowest frequency deviation of the month's dynamic events, income, costs and population/houses of supplied towns. They are updated by the deterministic hourly step (fixed point) and closed in the monthly economy, included in the grid state hash and saved in the GCMP chunk from savegame version GridStatistics (375). The whole-map view sums all companies. Hourly history over the last days was not kept: it would cost 24x the state for little gameplay value. The "Grid statistics" window reuses BaseGraphWindow (graph_gui.cpp) with a company selector and pages (energy, reliability, frequency nadir, income and costs, supplied towns) and is opened from the grid toolbar and the overview window. Its strings are in a block marked `# ## OpenGTD statistics` at the end of english.txt (a line starting with exactly "##" is a strgen pragma and breaks the build, hence the leading "# ").
@@ -607,3 +607,55 @@ docs/opengtd/BALANCE.md. Changes (tables and two small functions):
 - The null video driver gets `endscript=<file>` (runs `scripts/<file>` after the last tick),
   because the main menu has no calendar for `schedule`; it is used for the main menu screenshots
   (`tests/headless/shots/menu`), and `gtd_show about` opens the About window for screenshots.
+## 72. Pylons and conductors drawn per line type (procedural, three-phase)
+The OpenGFX transmitter tower (one sprite for every line type, one wire per span) is replaced by
+procedural drawings in `src/grid/grid_line_draw.cpp`; no sprite files, no original TTD art, no saved
+state (the look is derived from the spans, whose type is already saved).
+- **One geometry table** (`GridTowerShape`) gives the height of each structure and where every
+  conductor and the earth wire hang; the pylon drawing and the wires use the same table, so every
+  conductor ends at its insulator. Light: wooden pole, 22 world pixels, one crossarm fixed to the
+  side of the pole with three pin insulators side by side, no earth wire. Standard: single circuit lattice tower,
+  46 px, body up to a waist, a two-legged head with one wide crossarm (middle phase in the window),
+  earth wire peak. Heavy: double circuit lattice tower, 66 px, three crossarms on each side, twin
+  bundles (a spacer under each string when zoomed in), earth wire on top. Substations get a steel
+  gantry per overhead line (at the side of the tile facing the line, above the transformer sprite
+  in the sort order); cables end at a sealing end (frame with three terminals) beside the pylon or
+  in the substation. A pylon with only cables is a joint bay with a marker post, no tower.
+- **A pylon draws the heaviest overhead type that ends on it** (light < standard < heavy); a
+  lighter span hangs from that tower (a single circuit on a double circuit tower uses the left
+  side of the span). The crossarms are across the line: the bisector of the two spans of a
+  pass-through pylon, else the mean axis of its overhead spans (doubled angles). Conductor k hangs
+  on the same side of the span at both ends (the crossarm vector is flipped per end), so
+  conductors never cross in a straight line.
+- **Conductors** are drawn from the same depth sorted wire pieces as before (decision 38): one piece
+  per half tile draws all conductors of the span, each its own parabola between its two insulators
+  with the sag of the span (3 + length world px), so the number of sorted sprites did not grow.
+  The bounding box and the drawn extent cover all conductors. Cables are a dashed trace that
+  follows the ground (height sampled along the span), only when the overlay shows wires.
+- **Level of detail** (zoom of the viewport): normal and closer: all conductors, earth wire,
+  insulators and lattice bracing; 2x and 4x in: heavy conductors as twin bundles; 2x out: two
+  conductors per span (one for light lines), no bracing, no earth wire; 4x and 8x out: one line per
+  span at the mean height of its conductors, tower silhouettes only, one cut per tile.
+- **Colours** are realistic, not company colours: galvanised grey steel, brown wood, white
+  insulators; conductors light grey (standard, heavy), near black (light), orange trace (cable).
+  The overlay modes colour all conductors of a span (loading colours, dashed red when tripped);
+  the earth wire stays grey. The line type is recognised by its pylons, no longer by wire colour.
+- **Drawing cache**: the spans per tile are kept in a sorted vector that is rebuilt only when a
+  signature of the spans (ids, ends, types) changes, checked once per viewport draw
+  (`ViewportPrepareGridDraw`), and the pylon layouts are cached per tile until then; a pylon no
+  longer scans all spans (`GetGridSpansAt`) when it is drawn.
+- `gtd_linescene` builds every line type around a town (changes of type at shared pylons, a cable
+  with sealing ends, diagonals); `tests/headless/shots/lines` takes screenshots at every zoom level
+  and overlay (`gtd_linescene focus <n>` centres the view on a structure).
+
+- Before/after (old transmitter sprite on the left): `docs/opengtd/img/linetypes_compare_normal.png`
+  (normal zoom, hilly map), `linetypes_compare_closeup.png` (2x in, standard meets heavy),
+  `linetypes_compare_town.png` (a light and a standard line at the edge of a town),
+  `linetypes_compare_far.png` (2x out). Giant screenshot of the `gtd_stressbuild` grid (540
+  standard spans, 256x256, BMP, best of 3, per screenshot): overlay off 3.78 s before (transmitter
+  sprites) / 4.33 s after (procedural pylons); wires 6.53 s before / 6.19 s after, i.e. pylons and
+  all conductors cost no more than the old single wire (the span cache replaced per-draw work).
+- Known limit: a wire piece is sorted by the bounding box of the span's centre line; the outer
+  conductors hang up to 9 world px beside it, so on diagonal lines a tall building on the
+  neighbouring tile may hide them slightly wrongly. Interconnector tie lines end on a double
+  circuit gantry of their substation (one circuit per level, at most two drawn).

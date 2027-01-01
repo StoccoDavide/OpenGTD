@@ -1,0 +1,5 @@
+gtd_show closeall
+gtd_overlay phase
+zoomto 2
+gtd_linescene focus centre
+gtd_after_days 1 scripts/t15.scr

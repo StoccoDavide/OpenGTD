@@ -27,9 +27,9 @@
  */
 static const GridLineTypeSpec _grid_line_types[] = {
 	/*  name                        MW   react  cost  maint  opp  storm span height width circuits colour */
-	{ STR_GRID_LINE_TYPE_LIGHT,     90,  1500,   14,    6,  500, 1400,   8,   38,    1,      1, Colours::Brown },
-	{ STR_GRID_LINE_TYPE_STANDARD, 200,  1000,   25,   10, 1000, 1000,  10,   52,    1,      1, Colours::Grey },
-	{ STR_GRID_LINE_TYPE_HEAVY,    500,   450,   60,   22, 1800,  600,  10,   64,    2,      2, Colours::DarkBlue },
+	{ STR_GRID_LINE_TYPE_LIGHT,     90,  1500,   14,    6,  500, 1400,   8,   22,    1,      1, Colours::Grey },
+	{ STR_GRID_LINE_TYPE_STANDARD, 200,  1000,   25,   10, 1000, 1000,  10,   46,    1,      1, Colours::Grey },
+	{ STR_GRID_LINE_TYPE_HEAVY,    500,   450,   60,   22, 1800,  600,  10,   66,    1,      2, Colours::Grey },
 	{ STR_GRID_LINE_TYPE_CABLE,    260,   350,  160,   30,    0,    0,   6,    0,    1,      1, Colours::Orange },
 };
 static_assert(std::size(_grid_line_types) == to_underlying(GridLineType::End));

@@ -1,0 +1,5 @@
+gtd_show closeall
+gtd_overlay wires
+zoomto 1
+gtd_linescene focus 5
+gtd_after_days 1 scripts/t6.scr

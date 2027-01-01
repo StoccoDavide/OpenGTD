@@ -65,7 +65,7 @@ static bool _grid_line_tool_active = false;
 static GridLineType _grid_line_type = GridLineType::Standard;
 
 static constexpr int GRID_WIRE_HEIGHT = 52; ///< Height above ground at which wires hang from a pylon, in world pixels.
-static constexpr int GRID_SUBSTATION_WIRE_HEIGHT = 14; ///< Height above ground at which wires attach to a substation.
+static constexpr int GRID_SUBSTATION_WIRE_HEIGHT = 12; ///< Height above ground at which wires attach to a substation gantry (grid_line_draw.cpp).
 
 /**
  * Project a point above a tile centre to window coordinates of a viewport.
@@ -122,26 +122,6 @@ static bool GridIsVisible(Point a, Point b, const DrawPixelInfo *dpi, int margin
 	int left = dpi->left - margin, right = dpi->left + dpi->width + margin;
 	int top = dpi->top - margin, bottom = dpi->top + dpi->height + margin;
 	return !((a.x < left && b.x < left) || (a.x > right && b.x > right) || (a.y < top && b.y < top) || (a.y > bottom && b.y > bottom));
-}
-
-/**
- * Colour of a span in the current overlay mode.
- * @param s Span.
- * @return Colour.
- */
-static PixelColour GridSpanColour(const GridSpan *s)
-{
-	if (!s->IsInService()) return GetColourGradient(Colours::Red, Shade::Normal);
-	if (_grid_overlay_mode != GridOverlayMode::Loading) {
-		if (s->line_type == GridLineType::Standard) return PC_BLACK;
-		return GetColourGradient(GetGridLineTypeSpec(s->line_type).colour, Shade::Dark);
-	}
-
-	int percent = GridGetSpanLoadingPercent(s);
-	if (percent < 50) return GetColourGradient(Colours::Green, Shade::Light);
-	if (percent < 80) return GetColourGradient(Colours::Yellow, Shade::Normal);
-	if (percent < 100) return GetColourGradient(Colours::Orange, Shade::Normal);
-	return GetColourGradient(Colours::Red, Shade::Lighter);
 }
 
 /**
@@ -402,6 +382,10 @@ static void DrawGridStructurePiece(const ViewportProceduralSprite &ps, ZoomLevel
  */
 void DrawGridStructureTile(const TileInfo *ti, ObjectType type)
 {
+	if (type == OBJECT_PYLON || type == OBJECT_SUBSTATION) {
+		DrawGridLineStructureTile(ti, type);
+		return;
+	}
 	if (!GridIsProceduralStructure(type)) return;
 
 	Owner owner = GetTileOwner(ti->tile);
@@ -440,144 +424,6 @@ static const IntervalTimer<TimerGameTick> _grid_turbine_animation({TimerGameTick
 		if (o->type == OBJECT_WIND_TURBINE) MarkTileDirtyByTile(o->location.tile);
 	}
 });
-
-/**
- * World coordinates where the wires of a span attach to a structure.
- * @param tile Structure tile.
- * @param type Line type of the span.
- * @return World coordinates.
- */
-static Coord3D<int32_t> GridWireAttachPoint(TileIndex tile, GridLineType type)
-{
-	return { static_cast<int32_t>(TileX(tile) * TILE_SIZE + TILE_SIZE / 2), static_cast<int32_t>(TileY(tile) * TILE_SIZE + TILE_SIZE / 2), GetTileMaxPixelZ(tile) + std::max(1, GridWireHeight(tile, type)) };
-}
-
-static constexpr int GRID_WIRE_SUBPIXELS = 16; ///< Wire piece ends are stored in 1/16 world pixels, so that the wire has no steps when zoomed in.
-
-/**
- * Drawing position of a wire piece end.
- * @param p World coordinates in 1/#GRID_WIRE_SUBPIXELS world pixels.
- * @param zoom Zoom level.
- * @return Drawing position.
- */
-static Point GridWirePoint(const Coord3D<int32_t> &p, ZoomLevel zoom)
-{
-	Point pt = RemapCoords(p.x, p.y, p.z);
-	return { UnScaleByZoom(pt.x / GRID_WIRE_SUBPIXELS, zoom), UnScaleByZoom(pt.y / GRID_WIRE_SUBPIXELS, zoom) };
-}
-
-/**
- * Draw procedure of a piece of wire.
- * @param ps The piece: ends a and b (in 1/#GRID_WIRE_SUBPIXELS world pixels); param holds the colour in bits 0-7,
- *           the dash length in bits 8-15, the wire thickness in bits 16-19 and the number of circuits in bits 20-23.
- * @param zoom Zoom level.
- */
-static void DrawGridWirePiece(const ViewportProceduralSprite &ps, ZoomLevel zoom)
-{
-	Point a = GridWirePoint(ps.a, zoom);
-	Point b = GridWirePoint(ps.b, zoom);
-	uint thickness = std::max<uint>(1, GB(ps.param, 16, 4));
-	uint circuits = std::max<uint>(1, GB(ps.param, 20, 4));
-	int width = std::max(1, UnScaleByZoom(static_cast<int>(ZOOM_BASE * thickness) / 2, zoom));
-	PixelColour colour{static_cast<uint8_t>(GB(ps.param, 0, 8))};
-	/* A double circuit hangs on both arms of the pylon: two wires a few world pixels apart. */
-	int spread = UnScaleByZoom(static_cast<int>(ZOOM_BASE) * 3, zoom);
-	for (uint c = 0; c < circuits; c++) {
-		int dy = circuits == 1 ? 0 : (static_cast<int>(c) * 2 - 1) * spread / 2;
-		GfxDrawLine(a.x, a.y + dy, b.x, b.y + dy, colour, width, GB(ps.param, 8, 8));
-	}
-}
-
-/**
- * Add the wires of all power line spans to the viewport being drawn, cut into pieces per tile,
- * so they are depth sorted with buildings, vehicles and structures like any sprite.
- * Called from ViewportDoDraw after the landscape has been added.
- * @param dpi Area being drawn, in viewport coordinates.
- */
-void ViewportAddGridWires(const DrawPixelInfo *dpi)
-{
-	if (_grid_overlay_mode == GridOverlayMode::Off) return;
-
-	const int margin = static_cast<int>(ZOOM_BASE) * 4;
-	struct WireRun {
-		TileIndex tile_a; ///< First end.
-		TileIndex tile_b; ///< Second end.
-		GridLineType type; ///< Drawn like this line type.
-		PixelColour colour; ///< Colour.
-		uint dash; ///< Dash length, 0 for solid.
-		uint circuits; ///< Number of drawn circuits.
-		uint length; ///< Length in tiles.
-	};
-	std::vector<WireRun> runs;
-	for (const GridSpan *s : GridSpan::Iterate()) {
-		const GridLineTypeSpec &spec = GetGridLineTypeSpec(s->line_type);
-		uint dash = !s->IsInService() ? 3 : (spec.wire_height == 0 ? 2 : 0);
-		runs.push_back({ s->tile_a, s->tile_b, s->line_type, GridSpanColour(s), dash, spec.circuits, s->GetLength() });
-	}
-	/* Interconnectors: a heavy tie line from the substation to the map edge, one circuit per level. */
-	for (const auto &[tile, ic] : _grid_interconnectors) {
-		TileIndex edge = GridInterconnectorEdgeTile(tile);
-		if (edge == tile) continue;
-		runs.push_back({ tile, edge, GridLineType::Heavy, GetColourGradient(Colours::Purple, Shade::Dark), 0, ic.level, std::max(1u, DistanceMax(tile, edge)) });
-	}
-
-	for (const WireRun &s : runs) {
-		const GridLineTypeSpec &spec = GetGridLineTypeSpec(s.type);
-		bool underground = spec.wire_height == 0;
-		Coord3D<int32_t> a = GridWireAttachPoint(s.tile_a, s.type);
-		Coord3D<int32_t> b = GridWireAttachPoint(s.tile_b, s.type);
-		/* Sag in the middle of the span, in world pixels; cables follow the ground as a dashed trace. */
-		int sag = underground ? 0 : 3 + static_cast<int>(s.length);
-
-		/* Skip spans outside the drawing area. */
-		Point pa = RemapCoords(a.x, a.y, a.z);
-		Point pb = RemapCoords(b.x, b.y, b.z);
-		if (std::max(pa.x, pb.x) + margin < dpi->left || std::min(pa.x, pb.x) - margin >= dpi->left + dpi->width) continue;
-		if (std::max(pa.y, pb.y) + (sag + 4) * static_cast<int>(ZOOM_BASE) < dpi->top || std::min(pa.y, pb.y) - margin >= dpi->top + dpi->height) continue;
-
-		/* Cut at every tile border, and once more inside every tile to follow the sag. */
-		std::vector<double> cuts = { 0.0, 1.0 };
-		auto add_borders = [&cuts](int from, int to) {
-			if (from == to) return;
-			int lo = std::min(from, to), hi = std::max(from, to);
-			for (int c = (lo / static_cast<int>(TILE_SIZE) + 1) * static_cast<int>(TILE_SIZE); c < hi; c += TILE_SIZE) {
-				cuts.push_back(static_cast<double>(c - from) / (to - from));
-			}
-		};
-		add_borders(a.x, b.x);
-		add_borders(a.y, b.y);
-		std::sort(cuts.begin(), cuts.end());
-		size_t borders = cuts.size();
-		for (size_t i = 0; i + 1 < borders; i++) cuts.push_back((cuts[i] + cuts[i + 1]) / 2);
-		std::sort(cuts.begin(), cuts.end());
-
-		/* Point of the wire, in 1/GRID_WIRE_SUBPIXELS world pixels. */
-		auto point = [&](double t) {
-			return Coord3D<int32_t>{
-				static_cast<int32_t>(std::lround((a.x + (b.x - a.x) * t) * GRID_WIRE_SUBPIXELS)),
-				static_cast<int32_t>(std::lround((a.y + (b.y - a.y) * t) * GRID_WIRE_SUBPIXELS)),
-				static_cast<int32_t>(std::lround((a.z + (b.z - a.z) * t - 4 * sag * t * (1 - t)) * GRID_WIRE_SUBPIXELS))};
-		};
-
-		uint32_t param = s.colour.p | s.dash << 8 | spec.wire_width << 16 | s.circuits << 20;
-		for (size_t i = 0; i + 1 < cuts.size(); i++) {
-			if (cuts[i + 1] - cuts[i] < 1e-6) continue;
-			Coord3D<int32_t> p = point(cuts[i]);
-			Coord3D<int32_t> q = point(cuts[i + 1]);
-			/* The bounding box (in world pixels) of the piece stays within its tile. */
-			Coord3D<int32_t> mid = point((cuts[i] + cuts[i + 1]) / 2);
-			const int32_t ts = static_cast<int32_t>(TILE_SIZE);
-			int32_t tx = (mid.x / GRID_WIRE_SUBPIXELS) & ~(ts - 1), ty = (mid.y / GRID_WIRE_SUBPIXELS) & ~(ts - 1);
-			auto world = [](int32_t v) { return v / GRID_WIRE_SUBPIXELS; };
-			Coord3D<int32_t> bb_min{ Clamp(world(std::min(p.x, q.x)), tx, tx + ts - 1), Clamp(world(std::min(p.y, q.y)), ty, ty + ts - 1), world(std::min(p.z, q.z)) - 1 };
-			Coord3D<int32_t> bb_max{ Clamp(world(std::max(p.x, q.x)), tx, tx + ts - 1), Clamp(world(std::max(p.y, q.y)), ty, ty + ts - 1), world(std::max(p.z, q.z)) + 1 };
-			Point sp = RemapCoords(world(p.x), world(p.y), world(p.z));
-			Point sq = RemapCoords(world(q.x), world(q.y), world(q.z));
-			Rect screen{ std::min(sp.x, sq.x) - margin, std::min(sp.y, sq.y) - margin, std::max(sp.x, sq.x) + margin, std::max(sp.y, sq.y) + margin };
-			AddSortableProceduralToDraw({ &DrawGridWirePiece, p, q, param }, bb_min, bb_max, screen);
-		}
-	}
-}
 
 static void DrawGridPlannerPreview(const Viewport &vp, const DrawPixelInfo *dpi);
 
