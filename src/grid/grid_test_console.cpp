@@ -307,9 +307,9 @@ static std::string GridNetBuild(std::string_view stage)
 			if (o->type == OBJECT_PYLON && pylon == INVALID_TILE) pylon = t;
 		}
 		if (s1 == INVALID_TILE || s2 == INVALID_TILE) return fmt::format("substations missing (money {})", Company::Get(_local_company)->money);
-		Command<Commands::BuildPowerRoute>::Post(s1, s2, GridRouteProfile::Balanced);
+		Command<Commands::BuildPowerRoute>::Post(s1, s2, GridRouteProfile::Balanced, GridLineType::Standard);
 		if (pylon != INVALID_TILE) {
-			Command<Commands::BuildPowerLine>::Post(s2, pylon);
+			Command<Commands::BuildPowerLine>::Post(s2, pylon, GridLineType::Light);
 			Command<Commands::SetPhaseShift>::Post(s2, pylon, 50);
 		}
 		Command<Commands::SetGovernor>::Post(s1, 45, 3);
