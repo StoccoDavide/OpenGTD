@@ -75,6 +75,7 @@ void GridAccountBusHour(uint32_t bus, Owner owner, Fix served);
 void GridOnMonthEconomy();
 void GridAccountUnserved(Owner owner, Fix unserved);
 Fix GridGetTariff(CompanyID c);
+Fix GridReferencePrice();
 GridCompanyState &GridGetCompanyState(CompanyID c);
 void GridBuildEconomyLines(CompanyID company, std::vector<std::string> &lines);
 void GridOnFuelDelivered(Industry *ind, CargoType cargo, uint amount);
@@ -87,7 +88,6 @@ uint16_t GridAdjustTownGrowthRate(const Town *t, uint16_t rate);
 CommandCost GridCheckOpposition(TileIndex tile, uint &extra);
 uint GridTownConcernRadius(const Town *t);
 void GridBuildTownLines(const Town *t, std::vector<std::string> &lines);
-void GridOnIndustryMonth(Industry *ind, int powered);
 
 /* grid_scenario.cpp */
 void GridScenarioHour();

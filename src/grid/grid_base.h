@@ -120,6 +120,10 @@ struct GridGlobalState {
 	int32_t tutorial_since = 0; ///< Economy date the current step started.
 	uint8_t weak_governor = 0; ///< Weak region: governor detuning still to be applied.
 	TownID tutorial_town2 = TownID::Invalid(); ///< Second town of a tutorial (economy tutorial).
+	uint8_t carbon_step = 0; ///< Number of CO2 targets announced so far.
+	uint8_t carbon_news = 0; ///< Carbon price announcements made so far.
+	uint8_t regulator_step = 0; ///< Reliability standards announced so far.
+	std::array<uint8_t, 3> league_tables = { 0xFF, 0xFF, 0xFF }; ///< League tables of the sandbox scores (value, reliability, town growth); 0xFF = none.
 };
 
 uint32_t GridRandom(uint32_t limit);
@@ -131,6 +135,8 @@ enum class GridLedger : uint8_t {
 	Fuel, ///< Bought fuel.
 	Maintenance, ///< Maintenance of structures, lines and plants.
 	Penalties, ///< Penalties for unserved demand.
+	Carbon, ///< Carbon price of the CO2 emitted.
+	Regulator, ///< Fines (positive) and bonuses (negative) of the reliability regulator.
 	End, ///< End marker.
 };
 
@@ -147,6 +153,10 @@ struct GridMonthStats {
 	Money costs = 0; ///< Fuel, maintenance and penalties.
 	uint32_t population = 0; ///< Population of the towns supplied at the end of the month.
 	uint32_t houses = 0; ///< Houses of the towns supplied at the end of the month.
+	Fix co2 = 0; ///< CO2 emitted by the company's plants (t).
+	uint16_t saidi = 0; ///< Blackout minutes per supplied inhabitant (population weighted town blackout hours).
+	uint16_t ufls = 0; ///< Under-frequency load shedding events.
+	uint16_t collapses = 0; ///< Island collapses.
 };
 
 struct GridCompanyState {
@@ -159,12 +169,17 @@ struct GridCompanyState {
 	GridMonthStats cur_stats{}; ///< Statistics of the current month.
 	std::array<GridMonthStats, GRID_STATS_MONTHS> old_stats{}; ///< Statistics of the past months, newest first.
 	uint8_t num_old_stats = 0; ///< Number of valid entries in #old_stats.
+	int8_t regulator_verdict = 0; ///< Last verdict of the regulator: -1 fined, 0 neutral or not evaluated, 1 rewarded.
+	uint16_t carbon_goal = 0xFFFF; ///< Goal of the current CO2 target (0xFFFF = none).
 };
 
 /** Per-industry power supply statistics. */
 struct GridIndustryState {
 	Fix month_demand = 0; ///< Energy demanded this month (MWh).
 	Fix month_served = 0; ///< Energy served this month (MWh).
+	CompanyID supplier = INVALID_OWNER; ///< Company whose substation supplies the industry, or INVALID_OWNER.
+	int16_t last_powered = -1; ///< Served energy share of the last month in permille, -1 = not connected.
+	uint16_t power_factor = 1000; ///< Production factor caused by the power supply, permille.
 };
 
 extern std::map<TownID, GridTownState> _grid_towns;

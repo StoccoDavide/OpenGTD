@@ -158,6 +158,10 @@ static const SaveLoad _grid_global_desc[] = {
 	SaveLoad::Variable<VarFileType::I32>("tutorial_since", SLE_OBJECT_ADDRESS(GridGlobalState, tutorial_since), SaveLoadVersion::GridScenarios),
 	SaveLoad::Variable<VarFileType::U8>("weak_governor", SLE_OBJECT_ADDRESS(GridGlobalState, weak_governor), SaveLoadVersion::GridScenarios),
 	SaveLoad::Variable<VarFileType::U16>("tutorial_town2", SLE_OBJECT_ADDRESS(GridGlobalState, tutorial_town2), SaveLoadVersion::GridTutorials),
+	SaveLoad::Variable<VarFileType::U8>("carbon_step", SLE_OBJECT_ADDRESS(GridGlobalState, carbon_step), SaveLoadVersion::GridDemandCarbon),
+	SaveLoad::Variable<VarFileType::U8>("carbon_news", SLE_OBJECT_ADDRESS(GridGlobalState, carbon_news), SaveLoadVersion::GridDemandCarbon),
+	SaveLoad::Variable<VarFileType::U8>("regulator_step", SLE_OBJECT_ADDRESS(GridGlobalState, regulator_step), SaveLoadVersion::GridDemandCarbon),
+	SaveLoad::Array<VarFileType::U8, 3>("league_tables", SLE_OBJECT_ADDRESS(GridGlobalState, league_tables), SaveLoadVersion::GridDemandCarbon),
 };
 
 /** Global grid state. */
@@ -182,6 +186,33 @@ struct GRDSChunkHandler : ChunkHandler {
 /** Saveable copy of a company ledger with its key. */
 struct GridCompanyStateSL : GridCompanyState {
 	CompanyID company = CompanyID::Invalid(); ///< Company of this ledger.
+
+	/* The first four ledger categories are saved as arrays of 4 since GridEconomy; the categories added later are saved separately. */
+	static constexpr size_t OLD_LEDGER = 4; ///< Ledger categories saved in the original arrays.
+	static constexpr size_t EXT_LEDGER = to_underlying(GridLedger::End) - OLD_LEDGER; ///< Ledger categories saved in the extension arrays.
+	std::array<Fix, EXT_LEDGER> ext_pending{}; ///< Copy of #pending beyond the original categories.
+	std::array<Money, EXT_LEDGER> ext_month_money{}; ///< Copy of #month_money beyond the original categories.
+	std::array<Money, EXT_LEDGER> ext_last_money{}; ///< Copy of #last_money beyond the original categories.
+
+	/** Copy the extension categories into the save copies. */
+	void SplitLedger()
+	{
+		for (size_t i = 0; i < EXT_LEDGER; i++) {
+			this->ext_pending[i] = this->pending[OLD_LEDGER + i];
+			this->ext_month_money[i] = this->month_money[OLD_LEDGER + i];
+			this->ext_last_money[i] = this->last_money[OLD_LEDGER + i];
+		}
+	}
+
+	/** Copy the loaded extension categories back into the ledger. */
+	void JoinLedger()
+	{
+		for (size_t i = 0; i < EXT_LEDGER; i++) {
+			this->pending[OLD_LEDGER + i] = this->ext_pending[i];
+			this->month_money[OLD_LEDGER + i] = this->ext_month_money[i];
+			this->last_money[OLD_LEDGER + i] = this->ext_last_money[i];
+		}
+	}
 };
 
 /** Statistics of the current month of a company's grid. */
@@ -196,6 +227,10 @@ public:
 		SaveLoad::Variable<VarFileType::I64>("costs", SLE_OBJECT_ADDRESS(GridMonthStats, costs), SaveLoadVersion::GridStatistics),
 		SaveLoad::Variable<VarFileType::U32>("population", SLE_OBJECT_ADDRESS(GridMonthStats, population), SaveLoadVersion::GridStatistics),
 		SaveLoad::Variable<VarFileType::U32>("houses", SLE_OBJECT_ADDRESS(GridMonthStats, houses), SaveLoadVersion::GridStatistics),
+		SaveLoad::Variable<VarFileType::I64>("co2", SLE_OBJECT_ADDRESS(GridMonthStats, co2), SaveLoadVersion::GridDemandCarbon),
+		SaveLoad::Variable<VarFileType::U16>("saidi", SLE_OBJECT_ADDRESS(GridMonthStats, saidi), SaveLoadVersion::GridDemandCarbon),
+		SaveLoad::Variable<VarFileType::U16>("ufls", SLE_OBJECT_ADDRESS(GridMonthStats, ufls), SaveLoadVersion::GridDemandCarbon),
+		SaveLoad::Variable<VarFileType::U16>("collapses", SLE_OBJECT_ADDRESS(GridMonthStats, collapses), SaveLoadVersion::GridDemandCarbon),
 	};
 	static inline const SaveLoadCompatTable compat_description = {};
 
@@ -240,6 +275,11 @@ static const SaveLoad _grid_company_desc[] = {
 	SaveLoad::Variable<VarFileType::I64>("last_energy", SLE_OBJECT_ADDRESS(GridCompanyStateSL, last_energy), SaveLoadVersion::GridEconomy),
 	SaveLoad::Struct<SlGridCompanyStats>("stats", SaveLoadVersion::GridStatistics),
 	SaveLoad::StructList<SlGridCompanyOldStats>("old_stats", SaveLoadVersion::GridStatistics),
+	SaveLoad::Array<VarFileType::I64, GridCompanyStateSL::EXT_LEDGER>("ext_pending", SLE_OBJECT_ADDRESS(GridCompanyStateSL, ext_pending), SaveLoadVersion::GridDemandCarbon),
+	SaveLoad::Array<VarFileType::I64, GridCompanyStateSL::EXT_LEDGER>("ext_month_money", SLE_OBJECT_ADDRESS(GridCompanyStateSL, ext_month_money), SaveLoadVersion::GridDemandCarbon),
+	SaveLoad::Array<VarFileType::I64, GridCompanyStateSL::EXT_LEDGER>("ext_last_money", SLE_OBJECT_ADDRESS(GridCompanyStateSL, ext_last_money), SaveLoadVersion::GridDemandCarbon),
+	SaveLoad::Variable<VarFileType::I8>("regulator_verdict", SLE_OBJECT_ADDRESS(GridCompanyStateSL, regulator_verdict), SaveLoadVersion::GridDemandCarbon),
+	SaveLoad::Variable<VarFileType::U16>("carbon_goal", SLE_OBJECT_ADDRESS(GridCompanyStateSL, carbon_goal), SaveLoadVersion::GridDemandCarbon),
 };
 
 /** Per-company grid ledger. */
@@ -254,6 +294,7 @@ struct GCMPChunkHandler : ChunkHandler {
 			GridCompanyStateSL sl;
 			static_cast<GridCompanyState &>(sl) = cs;
 			sl.company = cid;
+			sl.SplitLedger();
 			SlSetArrayIndex(i++);
 			SlObject(&sl, _grid_company_desc);
 		}
@@ -266,6 +307,7 @@ struct GCMPChunkHandler : ChunkHandler {
 		while (SlIterateArray() != -1) {
 			GridCompanyStateSL sl;
 			SlObject(&sl, slt);
+			sl.JoinLedger();
 			_grid_companies[sl.company] = sl;
 		}
 	}
@@ -280,6 +322,9 @@ static const SaveLoad _grid_industry_desc[] = {
 	SaveLoad::Variable<VarFileType::U16>("industry", SLE_OBJECT_ADDRESS(GridIndustryStateSL, industry), SaveLoadVersion::GridSociety),
 	SaveLoad::Variable<VarFileType::I64>("month_demand", SLE_OBJECT_ADDRESS(GridIndustryStateSL, month_demand), SaveLoadVersion::GridSociety),
 	SaveLoad::Variable<VarFileType::I64>("month_served", SLE_OBJECT_ADDRESS(GridIndustryStateSL, month_served), SaveLoadVersion::GridSociety),
+	SaveLoad::Variable<VarFileType::U8>("supplier", SLE_OBJECT_ADDRESS(GridIndustryStateSL, supplier), SaveLoadVersion::GridDemandCarbon),
+	SaveLoad::Variable<VarFileType::I16>("last_powered", SLE_OBJECT_ADDRESS(GridIndustryStateSL, last_powered), SaveLoadVersion::GridDemandCarbon),
+	SaveLoad::Variable<VarFileType::U16>("power_factor", SLE_OBJECT_ADDRESS(GridIndustryStateSL, power_factor), SaveLoadVersion::GridDemandCarbon),
 };
 
 /** Per-industry grid state. */

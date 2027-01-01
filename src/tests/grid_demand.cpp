@@ -1,0 +1,141 @@
+/*
+ * This file is part of OpenGTD, a fork of OpenTTD.
+ * OpenGTD is free software; you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, version 2.
+ * OpenGTD is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ * See the GNU General Public License for more details. You should have received a copy of the GNU General Public License along with OpenGTD. If not, see <https://www.gnu.org/licenses/old-licenses/gpl-2.0>.
+ */
+
+/** @file grid_demand.cpp Test the demand by era, the industry production drift, the carbon price and the regulator formula. */
+
+#include "../stdafx.h"
+
+#include "../3rdparty/catch2/catch.hpp"
+
+#include "../grid/grid_type.h"
+#include "../grid/grid_demand.h"
+#include "../grid/grid_carbon.h"
+
+#include "../safeguards.h"
+
+/** The calibrated demand curve of the original game (permille of the peak). */
+static const uint16_t _original_curve[GRID_HOURS_PER_DAY] = {
+	600, 560, 540, 530, 540, 600, 720, 850, 900, 880, 860, 850,
+	850, 840, 830, 840, 880, 950, 1000, 980, 920, 820, 720, 650,
+};
+
+TEST_CASE("GridDemand - 1950 to January 1955 reproduce the original curve exactly", "[grid]")
+{
+	for (int32_t year : { 1900, 1950, 1953, 1954, 1955 }) {
+		for (uint month = 0; month < (year == 1955 ? 1u : 12u); month++) {
+			for (uint climate = 0; climate < GRID_DEMAND_CLIMATES; climate++) {
+				for (uint hour = 0; hour < GRID_HOURS_PER_DAY; hour++) {
+					CHECK(GridDemandCurveAt(year, month, hour, climate) == FixFromRatio(_original_curve[hour], 1000));
+				}
+			}
+		}
+		CHECK(GridIndustryEraFactor(year, 0) == 1000);
+	}
+}
+
+TEST_CASE("GridDemand - demand per inhabitant grows by era", "[grid]")
+{
+	Fix previous = 0;
+	for (int32_t year : { 1950, 1970, 1990, 2020, 2050 }) {
+		Fix peak = GridDemandDailyPeakAt(year, 0, 0);
+		CHECK(peak > previous);
+		previous = peak;
+	}
+	/* Daily energy per inhabitant 2020 vs 1950. */
+	Fix e1950 = 0, e2020 = 0;
+	for (uint h = 0; h < GRID_HOURS_PER_DAY; h++) {
+		e1950 += GridDemandCurveAt(1950, 6, h, 0);
+		e2020 += GridDemandCurveAt(2020, 6, h, 0);
+	}
+	CHECK(e2020 > e1950 * 2);
+	/* Interpolation by month is monotonous between two nodes. */
+	for (uint month = 1; month < 12; month++) {
+		CHECK(GridDemandComponentWeight(GridDemandComponent::Appliances, 1965, month) >= GridDemandComponentWeight(GridDemandComponent::Appliances, 1965, month - 1));
+	}
+}
+
+TEST_CASE("GridDemand - seasons and the peak hour", "[grid]")
+{
+	uint hour;
+	GridDemandDailyPeakAt(1950, 0, 0, &hour);
+	CHECK(hour == 18); // lighting: evening peak
+	GridDemandDailyPeakAt(2050, 0, 0, &hour);
+	CHECK(hour == 20); // electric vehicles move the winter peak later
+	GridDemandDailyPeakAt(2050, 6, 2, &hour);
+	CHECK(hour >= 13);
+	CHECK(hour <= 16); // air conditioning: afternoon peak in a hot summer
+	/* Electric heating: winter above summer from the 1970s in a temperate climate. */
+	CHECK(GridDemandDailyPeakAt(1980, 0, 0) > GridDemandDailyPeakAt(1980, 6, 0));
+	/* A sub-arctic winter needs more than a temperate one. */
+	CHECK(GridDemandDailyPeakAt(1980, 0, 1) > GridDemandDailyPeakAt(1980, 0, 0));
+}
+
+TEST_CASE("GridDemand - industry production drift", "[grid]")
+{
+	/* Reliably supplied: up 2.5% per month up to 200%. */
+	CHECK(GridIndustryNextFactor(1000, 1000) == 1025);
+	CHECK(GridIndustryNextFactor(1000, 980) == 1025);
+	CHECK(GridIndustryNextFactor(GRID_INDUSTRY_FACTOR_MAX, 1000) == GRID_INDUSTRY_FACTOR_MAX);
+	/* Partly supplied: steady. */
+	CHECK(GridIndustryNextFactor(1200, 900) == 1200);
+	/* Badly supplied: down 2%; unconnected: down 0.5%; never below 50%. */
+	CHECK(GridIndustryNextFactor(1000, 500) == 980);
+	CHECK(GridIndustryNextFactor(1000, -1) == 995);
+	CHECK(GridIndustryNextFactor(GRID_INDUSTRY_FACTOR_MIN, -1) == GRID_INDUSTRY_FACTOR_MIN);
+	/* 40 supplied months double the production. */
+	uint16_t f = 1000;
+	for (int i = 0; i < 40; i++) f = GridIndustryNextFactor(f, 1000);
+	CHECK(f == 2000);
+	/* Original industry types: power stations have no demand, a steel mill uses more than a farm. */
+	CHECK(GridIndustryTypeDemand(1) == 0);
+	CHECK(GridIndustryTypeDemand(8) > GridIndustryTypeDemand(9));
+}
+
+TEST_CASE("GridCarbon - intensity and carbon price", "[grid]")
+{
+	CHECK(GridPlantCO2Intensity(GridPlantKind::Thermal) == GRID_CO2_COAL);
+	CHECK(GridPlantCO2Intensity(GridPlantKind::Wind) == 0);
+	CHECK(GridPlantCO2Intensity(GridPlantKind::Solar) == 0);
+	CHECK(GridPlantCO2Intensity(GridPlantKind::Battery) == 0);
+	CHECK(GRID_CO2_GAS < GRID_CO2_OIL);
+	CHECK(GRID_CO2_OIL < GRID_CO2_COAL);
+	CHECK(GridPlantIsStorage(GridPlantKind::Battery));
+	CHECK_FALSE(GridPlantIsStorage(GridPlantKind::Thermal));
+
+	CHECK(GridCarbonPricePermille(1950, 0) == 0);
+	CHECK(GridCarbonPricePermille(2004, 11) == 0);
+	CHECK(GridCarbonPricePermille(2005, 0) > 0);
+	CHECK(GridCarbonPricePermille(2030, 0) > GridCarbonPricePermille(2018, 0));
+	CHECK(GridCarbonPricePermille(2100, 0) == GridCarbonPricePermille(2050, 0));
+
+	/* Targets tighten. */
+	for (uint i = 1; GridCarbonTargetAt(i) != nullptr; i++) {
+		CHECK(GridCarbonTargetAt(i)->intensity < GridCarbonTargetAt(i - 1)->intensity);
+		CHECK(GridCarbonTargetAt(i)->announce >= GridCarbonTargetAt(i - 1)->announce);
+	}
+}
+
+TEST_CASE("GridRegulator - fines, bonuses and standards", "[grid]")
+{
+	const Fix revenue = FixFromInt(10000);
+	/* Twice the allowed blackout minutes or worse: 10% of the revenue. */
+	CHECK(GridRegulatorAmount(revenue, 240, 120, 1, 2) == FixFromInt(1000));
+	CHECK(GridRegulatorAmount(revenue, 1000, 120, 1, 2) == FixFromInt(1000));
+	/* Half over the standard: 5%. */
+	CHECK(GridRegulatorAmount(revenue, 180, 120, 1, 2) == FixFromInt(500));
+	/* No blackouts and no frequency events: 4% + 1% bonus. */
+	CHECK(GridRegulatorAmount(revenue, 0, 120, 0, 2) == -FixFromInt(500));
+	/* Frequency events over the standard: 3% each. */
+	CHECK(GridRegulatorAmount(revenue, 120, 120, 4, 2) == FixFromInt(600));
+	/* No revenue, nothing to pay. */
+	CHECK(GridRegulatorAmount(0, 1000, 120, 10, 0) == 0);
+
+	/* Standards tighten over the years. */
+	CHECK(GridRegulatorSaidiTarget(1950, 0) > GridRegulatorSaidiTarget(1980, 0));
+	CHECK(GridRegulatorSaidiTarget(1980, 0) > GridRegulatorSaidiTarget(2020, 0));
+	CHECK(GridRegulatorEventsAllowed(1950) > GridRegulatorEventsAllowed(2020));
+}

@@ -6292,3 +6292,55 @@ STR_GRID_STATS_Y_MHZ                                            :{COMMA} mHz
 STR_GRID_STATS_PAGE_TOWNS                                       :Supplied towns
 STR_GRID_STATS_SERIES_POPULATION                                :Population
 STR_GRID_STATS_SERIES_HOUSES                                    :Houses
+
+# ## OpenGTD demand, carbon and regulator
+STR_GRID_LEDGER_CARBON                                          :Carbon price
+STR_GRID_LEDGER_REGULATOR                                       :Regulator fines and bonuses
+STR_INDUSTRY_VIEW_GRID_SUPPLY                                   :{BLACK}Electricity: supplied by {COMPANY}, demand {NUM}.{NUM} MW
+STR_INDUSTRY_VIEW_GRID_SERVED                                   :{BLACK}Power served last month: {NUM}.{NUM}%
+STR_INDUSTRY_VIEW_GRID_NO_SUPPLY                                :{BLACK}Electricity: not connected (needs a substation within {NUM} tiles, demand {NUM}.{NUM} MW)
+STR_INDUSTRY_VIEW_GRID_FACTOR                                   :{BLACK}Production from power supply: {NUM}% of normal, {STRING}
+STR_INDUSTRY_VIEW_GRID_TREND_UP                                 :{GREEN}rising 2.5% per month (at least 98% served, up to 200%)
+STR_INDUSTRY_VIEW_GRID_TREND_STEADY                             :{YELLOW}steady (80-98% served)
+STR_INDUSTRY_VIEW_GRID_TREND_DOWN                               :{RED}falling 2% per month (less than 80% served, down to 50%)
+STR_INDUSTRY_VIEW_GRID_TREND_UNCONNECTED                        :{RED}falling 0.5% per month without power (down to 50%)
+STR_GRID_OVERVIEW_DEMAND_ERA                                    :Demand per inhabitant in {NUM}: peak {NUM}% of 1950 at {NUM}:00, daily average {NUM}% of 1950
+STR_GRID_OVERVIEW_CARBON                                        :CO2: {NUM} t this month, {NUM} t last month ({NUM} kg/MWh over 12 months)
+STR_GRID_OVERVIEW_CARBON_PRICE                                  :Carbon price: {CURRENCY_LONG} per 100 t CO2, paid this month {CURRENCY_LONG}
+STR_GRID_OVERVIEW_CARBON_PRICE_NONE                             :Carbon price: none yet (carbon pricing starts in {NUM})
+STR_GRID_OVERVIEW_CARBON_TARGET                                 :CO2 target: below {NUM} kg/MWh over the 12 months before January {NUM}
+STR_GRID_OVERVIEW_CARBON_TARGET_NONE                            :CO2 target: none yet (the next target is announced in {NUM})
+STR_GRID_OVERVIEW_REGULATOR_STANDARD                            :Regulator standard: at most {NUM} blackout minutes per customer and {NUM} frequency events per month
+STR_GRID_OVERVIEW_REGULATOR_LAST                                :Regulator last month: {NUM} blackout minutes per customer, {NUM} frequency events: {STRING} {CURRENCY_LONG}
+STR_GRID_OVERVIEW_REGULATOR_FINED                               :{RED}fined
+STR_GRID_OVERVIEW_REGULATOR_REWARDED                            :{GREEN}bonus
+STR_GRID_OVERVIEW_REGULATOR_NEUTRAL                             :no fine or bonus
+STR_GRID_OVERVIEW_SCORES                                        :Scores: company value {CURRENCY_LONG}, reliability (12 months) {NUM}.{NUM}%, supplied population {NUM} ({NUM} in 12 months)
+STR_GRID_CARBON_GOAL                                            :Cut the CO2 intensity of your generation below {NUM} kg/MWh by January {NUM}
+STR_GRID_CARBON_GOAL_PROGRESS                                   :{NUM} kg/MWh
+STR_GRID_CARBON_GOAL_NO_GENERATION                              :no generation yet
+STR_GRID_CARBON_GOAL_MET                                        :Met ({NUM} kg/MWh)
+STR_GRID_CARBON_GOAL_MISSED                                     :Missed ({NUM} kg/MWh)
+STR_NEWS_GRID_CARBON_PRICE_START                                :{BIG_FONT}{BLACK}Carbon pricing starts!{}Power producers now pay {CURRENCY_LONG} for every 100 tonnes of CO2 they emit
+STR_NEWS_GRID_CARBON_TARGET                                     :{BIG_FONT}{BLACK}New climate target!{}The CO2 intensity of electricity must fall below {NUM} kg/MWh by {NUM}
+STR_NEWS_GRID_CARBON_TARGET_MET                                 :{BIG_FONT}{BLACK}{COMPANY} meets the CO2 target of {NUM} kg/MWh ({NUM} kg/MWh)
+STR_NEWS_GRID_CARBON_TARGET_MISSED                              :{BIG_FONT}{BLACK}{COMPANY} misses the CO2 target of {NUM} kg/MWh ({NUM} kg/MWh)
+STR_NEWS_GRID_REGULATOR_STANDARD                                :{BIG_FONT}{BLACK}Reliability regulator sets new standards:{}at most {NUM} blackout minutes per customer and {NUM} frequency events per month
+STR_NEWS_GRID_REGULATOR_FINE                                    :{BIG_FONT}{BLACK}Regulator fines {COMPANY} {CURRENCY_LONG}{}{NUM} blackout minutes per customer (standard {NUM}), {NUM} frequency events (allowed {NUM})
+STR_NEWS_GRID_REGULATOR_BONUS                                   :{BIG_FONT}{BLACK}Regulator rewards {COMPANY} with {CURRENCY_LONG}{}{NUM} blackout minutes per customer (standard {NUM}), {NUM} frequency events (allowed {NUM})
+STR_GRID_LEAGUE_VALUE_TITLE                                     :Power companies: company value
+STR_GRID_LEAGUE_VALUE_HEADER                                    :Value of each power company (updated monthly)
+STR_GRID_LEAGUE_RELIABILITY_TITLE                               :Power companies: reliability
+STR_GRID_LEAGUE_RELIABILITY_HEADER                              :Share of the demand served over the last 12 months
+STR_GRID_LEAGUE_RELIABILITY_SCORE                               :{NUM}.{NUM}%
+STR_GRID_LEAGUE_GROWTH_TITLE                                    :Power companies: town growth
+STR_GRID_LEAGUE_GROWTH_HEADER                                   :Growth of the population supplied over the last 12 months
+STR_GRID_LEAGUE_GROWTH_SCORE                                    :{NUM} ({NUM} inhabitants)
+STR_GRID_STATS_PAGE_CARBON                                      :CO2 emissions
+STR_GRID_STATS_SERIES_CO2                                       :CO2
+STR_GRID_STATS_SERIES_CO2_TARGET                                :CO2 at target intensity
+STR_GRID_STATS_Y_TONNES                                         :{COMMA} t
+STR_GRID_STATS_PAGE_REGULATOR                                   :Blackout minutes per customer
+STR_GRID_STATS_SERIES_SAIDI                                     :Blackout minutes
+STR_GRID_STATS_SERIES_SAIDI_TARGET                              :Regulator standard
+STR_GRID_STATS_Y_MINUTES                                        :{COMMA} min

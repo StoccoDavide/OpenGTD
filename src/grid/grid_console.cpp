@@ -314,13 +314,15 @@ static bool ConGridReport(std::span<std::string_view> argv)
 			tid.base(), ts.supplier.base(), t->cache.population, FixToInt(ts.demand), FixToInt(ts.served), ts.last_reliability, ts.last_blackout_hours, ts.opposition, GridTownGrowthFactor(t), GridTownServiceLevel(t), t->growth_rate, t->flags.Test(TownFlag::IsGrowing) ? 1 : 0));
 	}
 	for (const auto &[cid, cs] : _grid_companies) {
-		GridConsoleReport(fmt::format("GTD_LEDGER company={} tariff={} sales={} fuel={} maint={} penalties={} last_sales={} energy={} last_energy={}",
-			cid.base(), cs.tariff, -cs.month_money[0], cs.month_money[1], cs.month_money[2], cs.month_money[3], -cs.last_money[0], FixToInt(cs.month_energy), FixToInt(cs.last_energy)));
+		GridConsoleReport(fmt::format("GTD_LEDGER company={} tariff={} sales={} fuel={} maint={} penalties={} last_sales={} energy={} last_energy={} carbon={} regulator={}",
+			cid.base(), cs.tariff, -cs.month_money[0], cs.month_money[1], cs.month_money[2], cs.month_money[3], -cs.last_money[0], FixToInt(cs.month_energy), FixToInt(cs.last_energy),
+			cs.month_money[to_underlying(GridLedger::Carbon)], cs.month_money[to_underlying(GridLedger::Regulator)]));
 	}
 	for (const GridPlant *p : GridPlant::Iterate()) {
 		if (!Company::IsValidID(p->owner)) continue;
 		GridConsoleReport(fmt::format("GTD_PLANT {} kind={} owner={} output={} fuel={} soc={}", p->index.base(), to_underlying(p->kind), p->owner.base(), FixToInt(p->output), FixToInt(p->fuel), FixToInt(p->soc)));
 	}
+	GridCarbonConsoleReport();
 	return true;
 }
 
@@ -738,7 +740,8 @@ static bool ConGridStats(std::span<std::string_view> argv)
 				cid.base(), i + 1, FixToInt(st.demand), FixToInt(st.served),
 				FixToInt(st.generation[to_underlying(GridPlantKind::Thermal)]), FixToInt(st.generation[to_underlying(GridPlantKind::Wind)]),
 				FixToInt(st.generation[to_underlying(GridPlantKind::Solar)]), FixToInt(st.generation[to_underlying(GridPlantKind::Battery)]),
-				FixToInt(st.nadir * 1000), st.income, st.costs, st.population, st.houses));
+				FixToInt(st.nadir * 1000), st.income, st.costs, st.population, st.houses) + fmt::format(" co2={} saidi={} ufls={} collapses={}",
+				FixToInt(st.co2), st.saidi, st.ufls, st.collapses));
 		}
 	}
 	return true;
@@ -748,7 +751,7 @@ static bool ConGridStats(std::span<std::string_view> argv)
 static bool ConGridStatsWindow(std::span<std::string_view> argv)
 {
 	if (argv.empty() || argv.size() > 3) {
-		IConsolePrint(CC_HELP, "Open the grid statistics graph. Usage: 'gtd_stats_window [<page 0-4> [<company number> | all]]'.");
+		IConsolePrint(CC_HELP, "Open the grid statistics graph. Usage: 'gtd_stats_window [<page 0-6> [<company number> | all]]'.");
 		return true;
 	}
 	uint8_t page = 0;
@@ -795,4 +798,5 @@ void GridRegisterConsoleCommands()
 	IConsole::CmdRegister("gtd_overlay", ConGridOverlay);
 	IConsole::CmdRegister("gtd_show", ConGridShow);
 	GridPlannerRegisterConsoleCommands();
+	GridCarbonRegisterConsoleCommands();
 }
