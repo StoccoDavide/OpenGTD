@@ -719,6 +719,44 @@ static void GridRunDynamics(uint hour, const std::vector<GridFlowBranch> &pre_br
 	}
 }
 
+/** Test-only hourly log switched on by the 'gtd_hourlog' console command (not saved; it only prints). */
+bool _grid_test_hour_log = false;
+
+/**
+ * Print one line about the hour that was just simulated: weather, availability and output of
+ * the renewables and batteries of all companies, load and line state (for headless tests).
+ * Values are in kW (MW * 1000).
+ * @param hour Hour of the day.
+ */
+static void GridLogHour(uint hour)
+{
+	Fix solar_avail = 0, solar_out = 0, wind_avail = 0, wind_out = 0, batt_out = 0, soc = 0, thermal_out = 0, fuel = 0;
+	for (const GridPlant *p : GridPlant::Iterate()) {
+		if (!Company::IsValidID(p->owner)) continue;
+		switch (p->kind) {
+			case GridPlantKind::Solar: solar_avail += GridPlantAvailable(p, hour); solar_out += p->output; break;
+			case GridPlantKind::Wind: wind_avail += GridPlantAvailable(p, hour); wind_out += p->output; break;
+			case GridPlantKind::Battery: batt_out += p->output; soc += p->soc; break;
+			case GridPlantKind::Thermal: thermal_out += p->output; fuel += p->fuel; break;
+			default: break;
+		}
+	}
+	Fix load = 0, served = 0;
+	for (const GridBusHour &bh : _grid_bus_hour) {
+		load += bh.load;
+		served += bh.served;
+	}
+	uint tripped = 0;
+	for (const GridSpan *s : GridSpan::Iterate()) {
+		if (!s->IsInService()) tripped++;
+	}
+	auto kw = [](Fix v) { return FixToInt(v * 1000); };
+	Debug(Facility::Grid, Severity::Info, "GTD_HOUR date={} month={} hour={} wind={} cloud={} storm_h={} solar_avail={} solar_out={} wind_avail={} wind_out={} batt_out={} soc={} thermal_out={} fuel={} load={} served={} spans={} tripped={} storm_faults={}",
+		TimerGameEconomy::date.base(), TimerGameEconomy::month % 12, hour, _grid_state.wind, _grid_state.cloud, _grid_state.storm_hours,
+		kw(solar_avail), kw(solar_out), kw(wind_avail), kw(wind_out), kw(batt_out), kw(soc), kw(thermal_out), kw(fuel), kw(load), kw(served),
+		GridSpan::GetNumItems(), tripped, _grid_stats.storm_faults);
+}
+
 /**
  * Run one grid hour: demand, dispatch, flows, heating, protection and cascades.
  * @param hour Hour of the day.
@@ -852,6 +890,7 @@ void GridRunHour(uint hour)
 	}
 
 	_grid_stats.hours++;
+	if (_grid_test_hour_log) GridLogHour(hour);
 	GridScenarioHour();
 	GridGuiOnStep();
 }

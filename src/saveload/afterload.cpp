@@ -65,6 +65,7 @@
 #include "saveload_error.hpp"
 #include "saveload_func.h"
 #include "saveload_internal.h"
+#include "object_sl_grid.h"
 
 #include <signal.h>
 
@@ -3043,7 +3044,7 @@ bool AfterLoadGame()
 	if (IsSavegameVersionBefore(SaveLoadVersion::GridBase)) {
 		/* OpenGTD inserted its power grid object types before NEW_OBJECT_OFFSET. */
 		for (Object *o : Object::Iterate()) {
-			if (o->type >= OLD_NEW_OBJECT_OFFSET && o->type != INVALID_OBJECT_TYPE) o->type += NEW_OBJECT_OFFSET - OLD_NEW_OBJECT_OFFSET;
+			o->type = ConvertPreGridObjectType(o->type);
 		}
 	}
 

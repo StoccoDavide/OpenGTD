@@ -16,6 +16,7 @@
 #include "../object_map.h"
 #include "../town.h"
 #include "newgrf_sl.h"
+#include "object_sl_grid.h"
 
 #include "../safeguards.h"
 
@@ -75,14 +76,7 @@ struct OBIDChunkHandler : NewGRFMappingChunkHandler {
 		this->NewGRFMappingChunkHandler::Load();
 
 		/* OpenGTD inserted its power grid object types before NEW_OBJECT_OFFSET; move the NewGRF ids up. */
-		if (IsSavegameVersionBefore(SaveLoadVersion::GridBase)) {
-			const uint shift = NEW_OBJECT_OFFSET - OLD_NEW_OBJECT_OFFSET;
-			auto &mappings = _object_mngr.mappings;
-			for (size_t i = mappings.size(); i-- > OLD_NEW_OBJECT_OFFSET;) {
-				if (i + shift < mappings.size()) mappings[i + shift] = mappings[i];
-				mappings[i] = {};
-			}
-		}
+		if (IsSavegameVersionBefore(SaveLoadVersion::GridBase)) ShiftPreGridObjectMappings(_object_mngr.mappings);
 	}
 };
 

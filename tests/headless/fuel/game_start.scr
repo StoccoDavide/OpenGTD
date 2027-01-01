@@ -1,0 +1,4 @@
+gtd_company
+gtd_fueltest 4
+gtd_hourlog 1
+schedule on-next-calendar-month scripts/month.scr
