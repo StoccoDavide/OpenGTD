@@ -212,8 +212,9 @@ three tables, "Power companies: company value", "... reliability" and "... town 
 The *Overlay* button cycles through:
 
 - **Hidden**: no wires (structures are still on the map).
-- **Wires**: all lines, coloured by line type (standard lines black, light lines brown,
-  heavy double circuits dark blue, cables orange); tripped lines dashed red.
+- **Wires**: all lines with every conductor (section 6): grey conductors on lattice pylons,
+  dark conductors on wooden poles, cables as a dashed orange trace on the ground; tripped
+  lines dashed red.
 - **Loading**: each line coloured by its loading: green below 50%, yellow below 80%, orange
   below 100%, red at 100% or more. Tripped lines are dashed red.
 - **Stability**: after a frequency event (section 15) every substation and junction of the
@@ -310,7 +311,27 @@ line and island.
 Choose the type in the *Line type* dropdown of the toolbar before you use *Line*, *Planner*
 or *Rebuild*.
 
-![Test rows of the line types in the Wires overlay: heavy double circuits (blue, tall pylons), a standard line (black) and an underground cable (orange)](img/linetypes.png)
+![Every line type around a town: light lines on wooden poles, standard lattice pylons, a heavy double circuit line into a substation and a cable (dashed trace) from a sealing end to a substation](img/linetypes.png)
+
+Each type has its own pylons and three-phase conductors (three per circuit, each sagging
+from its own insulator):
+
+- **Light line** (distribution, 11-33 kV): short wooden poles with one crossarm, three thin
+  dark conductors side by side.
+- **Standard line** (66-132 kV): single circuit steel lattice pylons with one wide crossarm
+  (the middle phase hangs in the window of the head) and an earth wire on the peak.
+- **Heavy double circuit** (275-400 kV): tall, wide lattice pylons with three crossarms on
+  each side, two circuits of three twin-bundle conductors and an earth wire on top.
+- **Underground cable**: no pylons; a cable leaves an overhead line or a substation at a
+  sealing end (a frame with three terminals) and its route shows as a dashed trace on the
+  ground while the overlay shows wires. Pylons where only cables meet are joint bays with a
+  marker post.
+
+Where spans of different types meet, the pylon is the heaviest type and the lighter line hangs
+from it. Lines end at substations on a steel gantry facing the line. Zoomed out, the pylons
+become silhouettes and each span is drawn with fewer conductors, and far out with one line.
+
+![Close up: a standard line (right) meets a heavy double circuit line (left) at a heavy pylon; the heavy line ends at a substation gantry](img/linetypes_closeup.png)
 
 | | Light line | Standard line | Heavy double circuit | Underground cable |
 |---|---|---|---|---|
@@ -321,7 +342,7 @@ or *Rebuild*.
 | Opposition of its pylons | half (2% per pylon) | 4% per pylon | 1.8 × (7.2% per pylon) | none |
 | Storm fault chance per hour | about 1 in 29 | 1 in 40 | about 1 in 67 | never |
 | Longest span | 8 tiles | 10 tiles | 10 tiles | 6 tiles |
-| Look | wooden poles | lattice pylons | tall pylons, two circuits | invisible (underground) |
+| Look | wooden poles, 3 conductors | lattice pylons, 3 conductors + earth wire | tall lattice pylons, 6 bundled conductors + earth wire | sealing ends, buried trace |
 
 - **Light lines** are cheap and barely noticed: good for small towns and short feeders.
   Their high reactance means that in a meshed grid they take little of the flow.

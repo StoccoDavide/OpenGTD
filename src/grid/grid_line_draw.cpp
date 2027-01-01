@@ -465,8 +465,7 @@ static void DrawGridGantry(const GridTowerPainter &p, const GridTowerShape &shap
 
 /**
  * Draw procedure of a pylon or of the gantries of a substation.
- * @param ps The structure: a is the foot of the structure (tile centre), b.x the structure tile,
- *           param the object type (bits 0-7), drawn line type (bits 8-11) and cable sealing end (bit 12).
+ * @param ps The structure: a is the foot of the structure (tile centre), b.x the structure tile, param the object type.
  * @param zoom Zoom level.
  */
 static void DrawGridLineStructurePiece(const ViewportProceduralSprite &ps, ZoomLevel zoom)

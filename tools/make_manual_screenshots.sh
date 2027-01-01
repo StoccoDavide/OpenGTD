@@ -46,7 +46,12 @@ shotg plants 16000 -t 2020
 crop "$(shotfile plants plants_nuclear)" plant_nuclear 525 130 0 28
 crop "$(shotfile plants plants_picker)" plant_picker 875 200 0 28
 crop "$(shotfile plants plants_picker)" plants 880 360 140 230
-shotg linetypes 6000 -t 2020; crop "$(shotfile linetypes linetypes)" linetypes 1024 560 0 28
+# Line types around a town on a hilly map (gtd_linescene), at the interface scale of 1x.
+export OPENGTD_EXTRA_CFG='gui_scale = 100\n[game_creation]\nvariety = 5\n[difficulty]\nterrain_type = 4'
+shotg lines 3400 -t 2020
+unset OPENGTD_EXTRA_CFG
+crop "$(shotfile lines lines_normal)" linetypes 1024 600 0 20
+crop "$(shotfile lines lines_in2x_standard_heavy)" linetypes_closeup 800 440 112 100
 shotg interconnector 6000; crop "$(shotfile interconnector interconnector)" interconnector 525 100 0 28
 shotg stats_co2 14000 -t 2020; crop "$(shotfile stats_co2 stats_co2)" stats_co2 852 292 0 28
 # The industry window has no console command to open it, so it has no screenshot.
