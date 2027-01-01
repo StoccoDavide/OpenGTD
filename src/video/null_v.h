@@ -17,6 +17,7 @@ class VideoDriver_Null : public VideoDriver {
 private:
 	uint ticks = 0; ///< Amount of ticks to run.
 	bool blit = false; ///< Render into an off-screen buffer (OpenGTD headless screenshots).
+	uint sleep_ms = 0; ///< Milliseconds to sleep per loop (OpenGTD network tests).
 
 public:
 	std::optional<std::string_view> Start(const StringList &param) override;

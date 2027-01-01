@@ -475,5 +475,19 @@ The demand/carbon work met the player-built plants and the historic price table 
   price -> aircraft running costs, shown as "Carbon Price"; regulator fines and bonuses -> ship
   running costs, shown as "Regulator".
 - Savegame version `GridDemandCarbon` is 379 (after `GridLineTypes` 377 and `GridPlayerPlants` 378).
+- CO2 goals are created and checked only for companies that own grid structures, lines or plants
+  (a ledger entry created by a window does not count); read-only paths (overview lines) use
+  `GridFindCompanyState`, which never inserts a ledger. Goal and progress texts are encoded
+  strings with their string ids (`GetEncodedString`), so saved goals show in the reader's language
+  (instead of raw text decoded in the language of the server).
 - The headless carbon test expects CO2 = 0.95 t per MWh of map power station generation (it
   expected 1.0 with the coarse constant).
+
+## 67. End to end verification of the "not verified" gaps
+- **Test logging**: `gtd_hourlog 1` prints one `GTD_HOUR` line per grid hour (weather, renewable availability and output, battery output and state of charge, load, tripped spans). It only prints; it is not saved and is allowed in network games. `_grid_stats` gained unsaved fuel counters (delivered, burnt from stock, bought) shown by `gtd_report`; `GTD_LEDGER` shows `last_fuel`.
+- **Renewables**: tested on an island grid with no thermal plant and a constant 4 MW industry load (`gtd_renewtest`), so the battery's midday charge and evening discharge are not hidden by thermal night charging or town load. The checks recompute the availability formulas from the logged weather (`tests/headless/renew/check.awk`).
+- **Fuel by vehicles**: with grid-only gameplay (28) the player builds no transport, so no truck route test was added (an earlier attempt was dropped). The test checks instead that power stations run on market fuel that is booked in the ledger. `GridOnFuelDelivered` stays for AI/industry deliveries and is not covered end to end.
+- **Multiplayer**: the game's desync check compares the game random seed only; the grid has its own random generator, so a grid divergence would not be detected. `tools/mp_test.sh` therefore prints the grid hash on server and client every 2 game days (`gtd_hashlog`) and compares equal dates, in addition to grepping for desync errors. The client builds through `gtd_netbuild`, which only posts commands (like the GUI), scheduled with `gtd_after_days` (local timers that never change the game state). The null video driver accepts `sleep=<ms>` and stops on `quit`, so a headless client keeps pace with the server.
+- **NewGRF objects in old saves**: the conversion is in `saveload/object_sl_grid.h` and unit tested (see BLOCKERS.md for why there is no real save). At the merge with the player-built plants (52) it handles both shifts of the first NewGRF object type: 5 -> 32 before `GridBase` and 10 -> 32 from `GridBase` to before `GridPlayerPlants` (`ConvertSavegameObjectType`/`ShiftSavegameObjectMappings` with the old offset); the unit test covers both.
+- **Unlock years (54)**: the renewables test and the multiplayer test start in 2015, when wind, solar and batteries can be built in free play.
+- **mp_test robustness**: one full `ctest -j8` run (machine load average above 30, other worktrees building) failed because the client never joined and wrote no log at net=1. The test now picks a port no other process uses and logs the client at net=3; afterwards two standalone runs and a full `ctest -j8` run passed. The time limits (perl alarm, 3 s per game day + 90 s) and the kill of the server stay.

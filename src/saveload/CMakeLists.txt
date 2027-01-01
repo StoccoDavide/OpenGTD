@@ -27,6 +27,7 @@ add_files(
     newgrf_sl.cpp
     newgrf_sl.h
     object_sl.cpp
+    object_sl_grid.h
     oldloader.cpp
     oldloader.h
     oldloader_sl.cpp

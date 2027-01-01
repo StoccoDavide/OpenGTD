@@ -23,6 +23,7 @@
 #include "../object_base.h"
 #include "../tile_map.h"
 #include "../strings_func.h"
+#include "../debug.h"
 #include "../window_func.h"
 #include "../timer/timer.h"
 #include "../timer/timer_game_economy.h"
@@ -244,6 +245,18 @@ GridCompanyState &GridGetCompanyState(CompanyID c)
 }
 
 /**
+ * Get the ledger of a company for reading, without creating one (windows and other read-only paths).
+ * @param c Company.
+ * @return The ledger, or an empty default ledger when the company has none.
+ */
+const GridCompanyState &GridFindCompanyState(CompanyID c)
+{
+	static const GridCompanyState empty{};
+	auto it = _grid_companies.find(c);
+	return it == _grid_companies.end() ? empty : it->second;
+}
+
+/**
  * Burn fuel for one hour of thermal generation; missing fuel is bought on the market.
  * @param p Thermal plant.
  * @param mw Output during the hour.
@@ -254,6 +267,8 @@ void GridConsumeFuel(GridPlant *p, Fix mw)
 	Fix from_stock = std::min(tonnes, p->fuel);
 	p->fuel -= from_stock;
 	Fix bought = tonnes - from_stock;
+	_grid_stats.fuel_from_stock += from_stock;
+	_grid_stats.fuel_bought += bought;
 	if (!Company::IsValidID(p->owner)) return;
 	GridCompanyState &cs = GridGetCompanyState(p->owner);
 	if (bought > 0) {
@@ -401,6 +416,8 @@ void GridOnFuelDelivered(Industry *ind, [[maybe_unused]] CargoType cargo, uint a
 	for (GridPlant *p : GridPlant::Iterate()) {
 		if (p->kind == GridPlantKind::Thermal && p->industry == ind->index) {
 			p->fuel += FixFromInt(amount);
+			_grid_stats.fuel_delivered += FixFromInt(amount);
+			Debug(Facility::Grid, Severity::Debug1, "fuel delivered: industry {} plant {} tonnes {} stock {}", ind->index.base(), p->index.base(), amount, FixToInt(p->fuel));
 			return;
 		}
 	}

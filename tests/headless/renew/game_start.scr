@@ -1,0 +1,5 @@
+gtd_company
+gtd_renewtest 4
+gtd_hourlog 1
+gtd_after_days 40 scripts/storm.scr
+schedule on-next-calendar-month scripts/month.scr

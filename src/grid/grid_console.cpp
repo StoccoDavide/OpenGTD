@@ -347,9 +347,10 @@ static bool ConGridReport(std::span<std::string_view> argv)
 	}
 	GridConsoleReport(fmt::format("GTD_SCENARIO_STATE scenario={} step={} steps={} steps_done={} story_pages={} goals={}", to_underlying(_grid_state.scenario), _grid_state.tutorial_step,
 		GridTutorialStepCount(), _grid_stats.tutorial_steps_done, StoryPage::GetNumItems(), Goal::GetNumItems()));
-	GridConsoleReport(fmt::format("GTD_REPORT hours={} trips={} cascade_rounds={} storm_faults={} spans={} plants={} wind={} cloud={} dyn_runs={} ufls={} collapses={} last_nadir_mhz={} last_damping_pct={}",
+	GridConsoleReport(fmt::format("GTD_REPORT hours={} trips={} cascade_rounds={} storm_faults={} spans={} plants={} wind={} cloud={} dyn_runs={} ufls={} collapses={} last_nadir_mhz={} last_damping_pct={} fuel_delivered={} fuel_from_stock={} fuel_bought={}",
 		_grid_stats.hours, _grid_stats.trips, _grid_stats.cascade_rounds, _grid_stats.storm_faults, GridSpan::GetNumItems(), GridPlant::GetNumItems(), _grid_state.wind, _grid_state.cloud,
-		_grid_stats.dynamic_runs, _grid_stats.ufls, _grid_stats.collapses, FixToInt(_grid_last_event.nadir * 1000), FixToInt(_grid_last_event.damping * 100)));
+		_grid_stats.dynamic_runs, _grid_stats.ufls, _grid_stats.collapses, FixToInt(_grid_last_event.nadir * 1000), FixToInt(_grid_last_event.damping * 100),
+		FixToInt(_grid_stats.fuel_delivered), FixToInt(_grid_stats.fuel_from_stock), FixToInt(_grid_stats.fuel_bought)));
 	for (const Town *t : Town::Iterate()) {
 		GridConsoleReport(fmt::format("GTD_TOWNPOP {} pop={} houses={} service={} growth_rate={} growing={}",
 			t->index.base(), t->cache.population, t->cache.num_houses, GridTownServiceLevel(t), t->growth_rate, t->flags.Test(TownFlag::IsGrowing) ? 1 : 0));
@@ -361,9 +362,9 @@ static bool ConGridReport(std::span<std::string_view> argv)
 			tid.base(), ts.supplier.base(), t->cache.population, FixToInt(ts.demand), FixToInt(ts.served), ts.last_reliability, ts.last_blackout_hours, ts.opposition, GridTownGrowthFactor(t), GridTownServiceLevel(t), t->growth_rate, t->flags.Test(TownFlag::IsGrowing) ? 1 : 0));
 	}
 	for (const auto &[cid, cs] : _grid_companies) {
-		GridConsoleReport(fmt::format("GTD_LEDGER company={} tariff={} sales={} fuel={} maint={} penalties={} last_sales={} energy={} last_energy={} carbon={} regulator={}",
+		GridConsoleReport(fmt::format("GTD_LEDGER company={} tariff={} sales={} fuel={} maint={} penalties={} last_sales={} energy={} last_energy={} carbon={} regulator={} last_fuel={}",
 			cid.base(), cs.tariff, -cs.month_money[0], cs.month_money[1], cs.month_money[2], cs.month_money[3], -cs.last_money[0], FixToInt(cs.month_energy), FixToInt(cs.last_energy),
-			cs.month_money[to_underlying(GridLedger::Carbon)], cs.month_money[to_underlying(GridLedger::Regulator)]));
+			cs.month_money[to_underlying(GridLedger::Carbon)], cs.month_money[to_underlying(GridLedger::Regulator)], cs.last_money[to_underlying(GridLedger::Fuel)]));
 	}
 	for (const Company *c : Company::Iterate()) {
 		/* Finances as the finance window shows them: this year and last year, by category (positive = cost). */
@@ -966,4 +967,5 @@ void GridRegisterConsoleCommands()
 	GridLineTypesRegisterConsoleCommands();
 	GridPlantRegisterConsoleCommands();
 	GridCarbonRegisterConsoleCommands();
+	GridTestRegisterConsoleCommands();
 }

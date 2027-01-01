@@ -12,7 +12,10 @@
 #include "../blitter/factory.hpp"
 #include "../saveload/saveload_func.h"
 #include "../window_func.h"
+#include "../openttd.h"
 #include "null_v.h"
+#include <thread>
+#include <chrono>
 
 #include "../safeguards.h"
 
@@ -31,6 +34,9 @@ std::optional<std::string_view> VideoDriver_Null::Start(const StringList &parm)
 	this->UpdateAutoResolution();
 
 	this->ticks = GetDriverParamInt(parm, "ticks", 1000);
+	/* OpenGTD test option: sleep this many milliseconds per loop, so that a network client
+	 * keeps pace with the server instead of spinning through its ticks. */
+	this->sleep_ms = GetDriverParamInt(parm, "sleep", 0);
 	_screen.width  = _screen.pitch = _cur_resolution.width;
 	_screen.height = _cur_resolution.height;
 	_screen.dst_ptr = nullptr;
@@ -71,7 +77,8 @@ void VideoDriver_Null::MainLoop()
 {
 	uint i;
 
-	for (i = 0; i < this->ticks; i++) {
+	for (i = 0; i < this->ticks && !_exit_game; i++) {
+		if (this->sleep_ms != 0) std::this_thread::sleep_for(std::chrono::milliseconds(this->sleep_ms));
 		::GameLoop();
 		::InputLoop();
 		::UpdateWindows();

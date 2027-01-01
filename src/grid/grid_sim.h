@@ -26,6 +26,9 @@ struct GridSimStats {
 	uint64_t ufls = 0; ///< Under-frequency load shedding events.
 	uint64_t collapses = 0; ///< Island collapses caused by instability.
 	uint64_t tutorial_steps_done = 0; ///< Tutorial steps completed.
+	Fix fuel_delivered = 0; ///< Fuel delivered by vehicles to power stations with a grid plant (tonnes).
+	Fix fuel_from_stock = 0; ///< Fuel burnt from delivered stock (tonnes).
+	Fix fuel_bought = 0; ///< Fuel bought on the market (tonnes).
 };
 
 /** Dynamic stability of a bus after the last event (GUI only). */
@@ -106,6 +109,7 @@ struct Town;
 /* grid_sim.cpp */
 extern uint _grid_test_demand_scale;
 extern uint _grid_test_rating_divisor;
+extern bool _grid_test_hour_log;
 void GridSimInitialize();
 void GridSimMarkTopologyDirty();
 void GridRunHour(uint hour);
@@ -127,6 +131,7 @@ void GridAccountUnserved(Owner owner, Fix unserved);
 Fix GridGetTariff(CompanyID c);
 Fix GridReferencePrice();
 GridCompanyState &GridGetCompanyState(CompanyID c);
+const GridCompanyState &GridFindCompanyState(CompanyID c);
 void GridBuildEconomyLines(CompanyID company, std::vector<std::string> &lines);
 void GridOnFuelDelivered(Industry *ind, CargoType cargo, uint amount);
 

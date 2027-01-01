@@ -65,6 +65,7 @@
 #include "saveload_error.hpp"
 #include "saveload_func.h"
 #include "saveload_internal.h"
+#include "object_sl_grid.h"
 
 #include <signal.h>
 
@@ -3045,7 +3046,7 @@ bool AfterLoadGame()
 		 * started at 5 before GridBase and at 10 before GridPlayerPlants. */
 		const ObjectType old_offset = IsSavegameVersionBefore(SaveLoadVersion::GridBase) ? OLD_NEW_OBJECT_OFFSET : GRID_BASE_NEW_OBJECT_OFFSET;
 		for (Object *o : Object::Iterate()) {
-			if (o->type >= old_offset && o->type != INVALID_OBJECT_TYPE) o->type += NEW_OBJECT_OFFSET - old_offset;
+			o->type = ConvertSavegameObjectType(o->type, old_offset);
 		}
 	}
 

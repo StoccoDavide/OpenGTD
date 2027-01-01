@@ -6,6 +6,7 @@ add_test_files(
     grid_demand.cpp
     grid_dynamics.cpp
     grid_flow.cpp
+    grid_object_convert.cpp
     history_func.cpp
     landscape_partial_pixel_z.cpp
     math_func.cpp

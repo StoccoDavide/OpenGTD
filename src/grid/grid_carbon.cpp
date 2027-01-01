@@ -15,6 +15,8 @@
  */
 
 #include "../stdafx.h"
+#include "../tile_map.h"
+#include "../object_base.h"
 #include "../company_base.h"
 #include "../company_func.h"
 #include "../command_func.h"
@@ -194,13 +196,23 @@ static int GridCompanyIntensityKg(const GridCompanyState &cs)
 }
 
 /**
- * Text of a goal or progress as a raw string, so saved goals keep their text when the string table changes.
- * @param text Decoded text.
- * @return Encoded raw string.
+ * Whether a company really runs a grid: it owns grid structures or lines. Only those companies get
+ * CO2 goals (a ledger entry alone, e.g. created by a window, does not count).
+ * @param c Company.
+ * @return True when the company owns a grid structure or a line.
  */
-static EncodedString GridRawText(const std::string &text)
+static bool GridCompanyHasGrid(CompanyID c)
 {
-	return GetEncodedString(STR_JUST_RAW_STRING, text);
+	for (const GridSpan *s : GridSpan::Iterate()) {
+		if (s->owner == c) return true;
+	}
+	for (const GridPlant *p : GridPlant::Iterate()) {
+		if (p->owner == c) return true;
+	}
+	for (const Object *o : Object::Iterate()) {
+		if (IsGridObjectType(o->type) && GetTileOwner(o->location.tile) == c) return true;
+	}
+	return false;
 }
 
 /**
@@ -213,7 +225,7 @@ static void GridCreateCarbonGoal(CompanyID c, GridCompanyState &cs, const GridCa
 {
 	Backup<CompanyID> cur_company(_current_company, OWNER_DEITY);
 	if (cs.carbon_goal != 0xFFFF && Goal::IsValidID(GoalID(cs.carbon_goal))) Command<Commands::RemoveGoal>::Do(DoCommandFlag::Execute, GoalID(cs.carbon_goal));
-	auto [ret, goal] = Command<Commands::CreateGoal>::Do(DoCommandFlag::Execute, c, GoalType::None, 0, GridRawText(GetString(STR_GRID_CARBON_GOAL, target.intensity, target.deadline)));
+	auto [ret, goal] = Command<Commands::CreateGoal>::Do(DoCommandFlag::Execute, c, GoalType::None, 0, GetEncodedString(STR_GRID_CARBON_GOAL, target.intensity, target.deadline));
 	cs.carbon_goal = ret.Succeeded() ? goal.base() : 0xFFFF;
 	cur_company.Restore();
 }
@@ -223,11 +235,11 @@ static void GridCreateCarbonGoal(CompanyID c, GridCompanyState &cs, const GridCa
  * @param cs Company grid state.
  * @param text Progress text.
  */
-static void GridSetCarbonGoalProgress(const GridCompanyState &cs, const std::string &text)
+static void GridSetCarbonGoalProgress(const GridCompanyState &cs, const EncodedString &text)
 {
 	if (cs.carbon_goal == 0xFFFF || !Goal::IsValidID(GoalID(cs.carbon_goal))) return;
 	Backup<CompanyID> cur_company(_current_company, OWNER_DEITY);
-	Command<Commands::SetGoalProgress>::Do(DoCommandFlag::Execute, GoalID(cs.carbon_goal), GridRawText(text));
+	Command<Commands::SetGoalProgress>::Do(DoCommandFlag::Execute, GoalID(cs.carbon_goal), text);
 	cur_company.Restore();
 }
 
@@ -256,14 +268,14 @@ void GridOnMonthCarbon()
 			g.carbon_step++;
 			AddNewsItem(GetEncodedString(STR_NEWS_GRID_CARBON_TARGET, target->intensity, target->deadline), NewsType::Economy, NewsStyle::Normal, {});
 			for (auto &[cid, cs] : _grid_companies) {
-				if (Company::IsValidID(cid)) GridCreateCarbonGoal(cid, cs, *target);
+				if (Company::IsValidID(cid) && GridCompanyHasGrid(cid)) GridCreateCarbonGoal(cid, cs, *target);
 			}
 			break;
 		}
 		if (year < target->deadline) break;
 		/* Deadline: check the last 12 months of every company. */
 		for (auto &[cid, cs] : _grid_companies) {
-			if (!Company::IsValidID(cid)) continue;
+			if (!Company::IsValidID(cid) || !GridCompanyHasGrid(cid)) continue;
 			int kg = GridCompanyIntensityKg(cs);
 			bool met = kg <= static_cast<int>(target->intensity);
 			if (met && cs.carbon_goal != 0xFFFF && Goal::IsValidID(GoalID(cs.carbon_goal))) {
@@ -271,7 +283,7 @@ void GridOnMonthCarbon()
 				Command<Commands::SetGoalCompleted>::Do(DoCommandFlag::Execute, GoalID(cs.carbon_goal), true);
 				cur_company.Restore();
 			}
-			GridSetCarbonGoalProgress(cs, GetString(met ? STR_GRID_CARBON_GOAL_MET : STR_GRID_CARBON_GOAL_MISSED, std::max(kg, 0)));
+			GridSetCarbonGoalProgress(cs, GetEncodedString(met ? STR_GRID_CARBON_GOAL_MET : STR_GRID_CARBON_GOAL_MISSED, std::max(kg, 0)));
 			if (cid == _local_company) {
 				AddNewsItem(GetEncodedString(met ? STR_NEWS_GRID_CARBON_TARGET_MET : STR_NEWS_GRID_CARBON_TARGET_MISSED, cid, target->intensity, std::max(kg, 0)), NewsType::Economy, NewsStyle::Normal, {});
 			}
@@ -283,10 +295,10 @@ void GridOnMonthCarbon()
 	const GridCarbonTarget *current = GridCurrentCarbonTarget();
 	if (current == nullptr) return;
 	for (auto &[cid, cs] : _grid_companies) {
-		if (!Company::IsValidID(cid)) continue;
+		if (!Company::IsValidID(cid) || !GridCompanyHasGrid(cid)) continue;
 		if (cs.carbon_goal == 0xFFFF || !Goal::IsValidID(GoalID(cs.carbon_goal))) GridCreateCarbonGoal(cid, cs, *current);
 		int kg = GridCompanyIntensityKg(cs);
-		GridSetCarbonGoalProgress(cs, kg < 0 ? GetString(STR_GRID_CARBON_GOAL_NO_GENERATION) : GetString(STR_GRID_CARBON_GOAL_PROGRESS, kg));
+		GridSetCarbonGoalProgress(cs, kg < 0 ? GetEncodedString(STR_GRID_CARBON_GOAL_NO_GENERATION) : GetEncodedString(STR_GRID_CARBON_GOAL_PROGRESS, kg));
 	}
 }
 
@@ -297,7 +309,7 @@ void GridOnMonthCarbon()
  */
 void GridBuildCarbonLines(CompanyID company, std::vector<std::string> &lines)
 {
-	const GridCompanyState &cs = GridGetCompanyState(company);
+	const GridCompanyState &cs = GridFindCompanyState(company);
 	Fix last = cs.num_old_stats > 0 ? cs.old_stats[0].co2 : 0;
 	int kg = GridCompanyIntensityKg(cs);
 	lines.push_back(GetString(STR_GRID_OVERVIEW_CARBON, FixToInt(cs.cur_stats.co2), FixToInt(last), std::max(kg, 0)));

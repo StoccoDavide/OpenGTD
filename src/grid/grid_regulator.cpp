@@ -201,7 +201,7 @@ void GridBuildRegulatorLines(CompanyID company, std::vector<std::string> &lines)
 {
 	const int32_t year = TimerGameCalendar::year.base();
 	lines.push_back(GetString(STR_GRID_OVERVIEW_REGULATOR_STANDARD, GridRegulatorSaidiTarget(year, TimerGameCalendar::month), GridRegulatorEventsAllowed(year)));
-	const GridCompanyState &cs = GridGetCompanyState(company);
+	const GridCompanyState &cs = GridFindCompanyState(company);
 	if (cs.num_old_stats == 0) return;
 	const GridMonthStats &st = cs.old_stats[0];
 	Money amount = cs.last_money[to_underlying(GridLedger::Regulator)];
