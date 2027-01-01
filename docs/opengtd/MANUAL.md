@@ -1,10 +1,11 @@
 # OpenGTD player manual
 
 OpenGTD is a power grid tycoon built on OpenTTD 16.0. You run a power company: you take
-over power stations, build substations, pylons and overhead lines, add wind, solar and
-batteries, set your electricity price and keep the frequency stable. You build **only the
-grid**: there are no roads, railways, vehicles or stations to build. Towns and industries
-develop on their own, and towns grow faster when they receive reliable, affordable power.
+over or build power stations, build substations, pylons, overhead lines and cables, add
+hydro, nuclear, gas, wind, solar and storage, trade with the neighbouring grids, set your
+electricity price and keep the frequency stable. You build **only the grid**: there are no
+roads, railways, vehicles or stations to build. Towns and industries develop on their own,
+and they grow faster when they receive reliable, affordable power.
 
 This manual is also available in the game: main toolbar help menu > *Help & manuals* >
 **OpenGTD manual**, and the **?** button on the Power Grid toolbar.
@@ -13,23 +14,31 @@ Contents
 
 1. Quick start: the first 10 minutes
 2. The Power Grid toolbar
-3. Windows: structure, overview, route planner, town
-4. Overlays: wires, loading, stability, phase angle
+3. Windows: structure, overview, statistics, route planner, town, industry, league tables
+4. Overlays, phase angles and the Probe tool
 5. How the grid works: substations, lines, flows and protection
-6. Economy: tariff, fuel, maintenance, penalties
-7. Society: growth, ratings and public opposition
-8. Weather, renewables and batteries
-9. Frequency and governors
-10. Phase-shifting transformers
-11. The route planner profiles
-12. Scenarios and tutorials (with walkthroughs)
-13. Console commands useful to players
-14. FAQ and troubleshooting
+6. Line types: light, standard, heavy, underground cable
+7. Power stations: taking over and building your own
+8. Interconnectors to the neighbouring grids
+9. Demand over the decades: towns and industries
+10. Economy: loan, tariff, fuel, maintenance, penalties
+11. CO2, the carbon price and CO2 targets
+12. The reliability regulator and the sandbox scores
+13. Society: growth, ratings and public opposition
+14. Weather, renewables and storage
+15. Frequency and governors
+16. Phase-shifting transformers
+17. The route planner profiles
+18. Scenarios and tutorials (with walkthroughs)
+19. Strategy tips by era
+20. Console commands useful to players
+21. FAQ and troubleshooting
 
 Prices of construction, maintenance and fuel are documented in
-[ECONOMICS.md](ECONOMICS.md); this manual does not repeat exact amounts. In the game,
-holding Shift while you use a tool shows its cost estimate instead of building,
-and the grid overview shows your current price per 100 MWh.
+[ECONOMICS.md](ECONOMICS.md), the demand, CO2 and regulator tables in
+[DEMAND.md](DEMAND.md); this manual gives the rules and the most important numbers. In the
+game, holding Shift while you use a tool shows its cost estimate instead of building, and
+the grid overview shows your current price per 100 MWh.
 
 ---
 
@@ -42,23 +51,27 @@ you through the same steps as below with goals and Story Book pages.
 
 1. **Find a town and a power station.** The Power Grid toolbar opens at game start. If
    you closed it, click the **Power grid** button (pylon icon) on the main toolbar.
-   Power stations are the industries with the tall chimneys; they have no owner yet.
+   The map's power stations are the industries with the tall chimneys; they have no owner
+   yet. Taking one over is the cheapest way to start (section 7).
 2. **Build a substation near the town centre** (toolbar: *Substation*). A substation
    supplies every town whose centre is at most **12 tiles** away.
 3. **Build a substation next to the power station.** The power station belongs to the
-   company whose substation is closest to it within **6 tiles**.
+   company whose substation is closest to it within **6 tiles**. You pay nothing for the
+   power station itself.
 4. **Connect the two substations.** Click *Line*, click the first substation, then click
    the land every few tiles: each click on empty land builds a pylon and strings a wire to
-   it. A span is at most **10 tiles** long. End with a click on the other substation.
-   Or use *Planner* and let the route planner place all pylons for you (section 11).
+   it. A standard span is at most **10 tiles** long (other line types: section 6). End with
+   a click on the other substation. Or use *Planner* and let the route planner place all
+   pylons for you (section 17).
 5. **Check the result.** Click a substation: it shows demand, served power, generation and
    the flow on each line. Open the town window: it now says who supplies the town.
 6. **Set your price.** *Overview* > *Tariff +10%* / *Tariff -10%*.
-7. **Watch your money.** Sales are booked every day; maintenance every month. If the
-   balance shrinks, see section 6.
+7. **Watch your money.** Sales are booked every day; maintenance every month. You start
+   with a loan of £100,000 and may borrow up to **£2,000,000** (section 10).
 
-What to do next: connect more towns, take over more power stations, add renewables and
-batteries, and keep the reliability at 98% or more.
+What to do next: connect more towns, take over or build more power stations, add storage
+and renewables when they become available, and keep the reliability at 98% or more. On a
+map without a power station, build your own (*Plant*, hotkey P, section 7).
 
 ## 2. The Power Grid toolbar
 
@@ -66,24 +79,26 @@ batteries, and keep the reliability at 98% or more.
 |---|---|
 | **Pylon** (hotkey 1) | Builds a high voltage pylon. A pylon carries at most 4 line spans. |
 | **Substation** (2) | Builds a substation: the node where towns, industries, power stations and plants connect. At most 8 spans. |
-| **Line** (3) | Click a pylon or substation, then further pylons/substations. A click on empty land builds a pylon and connects it. A white rubber band shows the next span; red means it is longer than 10 tiles. |
+| **Line** (3) | Click a pylon or substation, then further pylons/substations. A click on empty land builds a pylon and connects it. A white rubber band shows the next span; red means it is longer than the selected line type allows. |
 | **Cut** (4) | Removes one span: click both ends. |
-| **Line type** (dropdown) | Selects the line type built by the line tool, the planner and *Rebuild*: light (wooden poles, cheap, low capacity), standard, heavy double circuit (tall pylons, high capacity, more opposition) or underground cable (expensive, invisible, immune to storms, short runs only). |
-| **Rebuild** (9) | Rebuilds a span as the selected line type: click both ends. You pay the difference of the build costs. |
-| **Wind** (5), **Solar** (6), **Battery** (7) | Build a wind turbine (6 MW), a solar farm (5 MW) or a battery (20 MW, 80 MWh). They connect to your closest substation within 6 tiles. |
-| **Plant** (P) | Opens the list of power station technologies (section 8a): capacity, build cost, fuel and CO2 of those available this year; the others are greyed with their unlock year. Pick one, then click the site. |
-| **Planner** (8) | Click two of your substations: the planner proposes three routes (section 11). |
-| **Interconnector** (0) | Click one of your substations near the map edge to build an interconnector to the neighbouring grid or raise its capacity (100, 250, 500 MW); Ctrl+click lowers it. It imports when the market price is below the cost of your most expensive running plant or when you are short of power, and exports surplus when the market pays more than your fuel. Imports are booked as fuel, exports as sales. |
+| **Line type** (dropdown) | Selects the line type built by the line tool, the planner and *Rebuild*. Each entry shows capacity, price per tile and longest span: **Light line**, **Standard line**, **Heavy double circuit**, **Underground cable** (section 6). |
+| **Rebuild** (9) | Rebuilds a span as the selected line type: click both ends. An upgrade costs the difference of the build prices; a change to a cheaper type costs a tenth of the old line's price. |
+| **Wind** (5), **Solar** (6), **Battery** (7) | Build a wind turbine (6 MW), a solar farm (5 MW) or a battery (20 MW, 80 MWh). In free play they are available from 1980, 2000 and 2010. They connect to your closest substation within 6 tiles. |
+| **Plant** (P) | Opens the list of power station technologies (section 7): capacity, build price, fuel and CO2 per MWh of those available this year; the others are greyed with their first year. Pick one, then click the site. |
+| **Planner** (8) | Click two of your substations: the planner proposes three routes (section 17). |
+| **Interconnector** (0) | Click one of your substations within 6 tiles of the map edge to build an interconnector to the neighbouring grid or raise its capacity (100, 250, 500 MW); Ctrl+click lowers it by one level, and lowering level 1 removes it (section 8). |
+| **Probe** (I) | Click a substation, pylon, power plant or line to open a live window with phase angles, line flows, heating and frequency there (section 4). While the probe is active, hovering a line shows its flow and angle difference. |
 | **Dynamite** (D) | Demolishes structures (their spans are removed with them). |
 | **Overlay** (O) | Cycles what the map overlay shows: *Hidden*, *Wires*, *Loading*, *Stability*, *Phase angle* (section 4). |
 | **Overview** (Shift+G, also a global hotkey) | Opens the grid overview window. |
+| **Statistics** | Opens the grid statistics graphs (section 3). Also on the overview window. |
 | **?** | Opens this manual. |
-| **Probe** (I) | Click a substation, pylon, power plant or line to open a live window with phase angles, line flows, heating and frequency there (section 4). While the probe is active, hovering a line shows its flow and angle difference. |
 
 Clicking any of your grid structures on the map opens its **structure window**.
 
 Construction near a town costs more when the town opposes you, and is refused when the
-opposition is 60% or more (section 7).
+opposition is 60% or more (section 13). Underground cables are the exception: nobody sees
+them, so they are never refused.
 
 ## 3. Windows
 
@@ -95,27 +110,61 @@ opposition is 60% or more (section 7).
 - Towns it supplies with served and demanded MW and last month's reliability;
   industrial customers.
 - Plants connected to it: power station output / capacity, fuel stock, **governor gain and
-  delay**; wind, solar and battery output (battery: state of charge).
+  delay**; your own plants with output, and for storage and hydro the stored energy;
+  wind, solar and battery output.
 - Each line: the other end, flow in MW, loading in percent, *TRIPPED* when open, the phase
   shift when a phase-shifting transformer is installed.
+- The interconnector, if the substation has one: level, capacity, import or export and the
+  market price (section 8).
 - After a frequency event: the lowest frequency deviation and the damping, *UNSTABLE* if the
   area lost synchronism.
 - Buttons: **Gain - / Gain +** (10 MW/Hz per click, 0-400), **Delay - / Delay +**
-  (0.1 s per click, 0-3.0 s) tune the governors of every power station of yours on this
-  substation (section 9). **PST line** selects a line of this structure, **Shift - /
-  Shift +** change its phase shift by 20 mrad (section 10). The location button scrolls
-  the map to the structure.
+  (0.1 s per click, 0-3.0 s) tune the governors of every fuel burning, hydro and nuclear
+  plant of yours on this substation (section 15). **PST line** selects a line of this
+  structure, **Shift - / Shift +** change its phase shift by 20 mrad (section 16). The
+  location button scrolls the map to the structure.
+
+The structure window of a plant you built shows its output and capacity, fuel, efficiency
+and fuel cost per 100 MWh, minimum output, ramp rate, CO2 per MWh, governor and yearly
+maintenance.
+
+![Structure window of a nuclear plant built by the player](img/plant_nuclear.png)
 
 ### Grid overview (toolbar *Overview*)
 
 ![The grid overview](img/overview.png)
 
-Substations, pylons, spans (total length, tripped), wind/solar/battery counts, weather
-(wind and cloud percentage, storm hours left), the count of line trips, load shedding events
-and collapses, the last frequency event (lowest/highest deviation in mHz, damping), the
-tariff and the price of 100 MWh, energy sold this month and last month, and the ledger:
-sales, fuel purchases, maintenance and blackout penalties for this and last month.
-*Tariff -10% / +10%* change your tariff (50% to 300%).
+- Substations, pylons, spans (total length, tripped), wind/solar/battery counts and your
+  power stations (count and MW).
+- Weather (wind and cloud percentage, storm hours left), the count of line trips, load
+  shedding events and collapses, the last frequency event (lowest/highest deviation in mHz,
+  damping).
+- The tariff and the price of 100 MWh, energy sold this month and last month, the market
+  price of the neighbouring grids now (with the fuel cost of a steam plant for comparison).
+- The ledger: sales, fuel purchases, maintenance, blackout penalties, carbon price and
+  regulator fines and bonuses, for this and last month.
+- The demand per inhabitant this year compared with 1950 (section 9).
+- CO2 this month and last month, your CO2 intensity over 12 months, the carbon price and
+  the current CO2 target (section 11).
+- The regulator's standard and last month's verdict, and your sandbox scores (section 12).
+- *Tariff -10% / +10%* change your tariff (50% to 300%). *Statistics* opens the graphs.
+
+### Grid statistics (toolbar or overview *Statistics*)
+
+![Statistics window, CO2 page](img/stats_co2.png)
+
+Graphs of the last months, for one company or for the **whole map** (dropdown at the top).
+The second dropdown selects the page; click a legend entry to hide or show that line.
+
+| Page | Lines |
+|---|---|
+| Energy per month | Thermal (all fuel burning plants, hydro and nuclear), Wind, Solar, Battery (batteries and pumped hydro, net), Demand, Served (MWh) |
+| Reliability | Demand served (%) |
+| Frequency nadir | Lowest frequency deviation of the month (mHz) |
+| Income and costs | Income, Costs, Profit |
+| Supplied towns | Population, Houses |
+| CO2 emissions | CO2 (t), and *CO2 at target intensity*: what your generation would emit at the current CO2 target (only while a target is announced) |
+| Blackout minutes per customer | Blackout minutes, and the regulator's standard |
 
 ### Route planner (toolbar *Planner*, then two substations)
 
@@ -123,7 +172,7 @@ sales, fuel purchases, maintenance and blackout penalties for this and last mont
 
 Lists three options with cost, length, pylons, opposition and houses nearby, and draws them
 on the map: **cheap** (red), **balanced** (yellow), **accepted** (green). *Build ...* builds
-the chosen route. See section 11.
+the chosen route with the selected line type. See section 17.
 
 ### Town window
 
@@ -136,24 +185,35 @@ OpenGTD adds an *Electricity* section:
 - the **public opposition** to power infrastructure, "(refuses new construction)" from 60%,
   and its causes: pylons nearby, pollution, blackouts, high price.
 
-### Story Book and Goals
+### Industry window
+
+Every industry window has an *Electricity* section (section 9): the supplying company and
+the demand in MW (or "not connected", with the 6 tile rule and the demand it would have),
+the share of power served last month, and the **production from power supply** in percent
+of normal with its trend (rising 2.5% per month, steady, falling 2% or 0.5% per month).
+
+### Story Book, Goals and league tables
 
 Tutorials explain every step on a Story Book page (main toolbar: Story Book) with buttons
 that scroll the map to the town or power station, and list the current step in the Goals
-window.
+window. The CO2 targets (section 11) also appear as goals. The league table menu lists
+three tables, "Power companies: company value", "... reliability" and "... town growth"
+(section 12).
 
 ## 4. Overlays
 
 The *Overlay* button cycles through:
 
 - **Hidden**: no wires (structures are still on the map).
-- **Wires**: all lines in dark grey; tripped lines dashed red.
+- **Wires**: all lines, coloured by line type (standard lines black, light lines brown,
+  heavy double circuits dark blue, cables orange); tripped lines dashed red.
 - **Loading**: each line coloured by its loading: green below 50%, yellow below 80%, orange
   below 100%, red at 100% or more. Tripped lines are dashed red.
-- **Stability**: after a frequency event (section 9) every substation and junction of the
+- **Stability**: after a frequency event (section 15) every substation and junction of the
   affected island gets a square. Green: well damped. Yellow: damping below 15%. Orange:
   damping below 5% or a frequency dip of more than 0.5 Hz. Red: the island lost
   synchronism. The bigger the square, the bigger the angle swing at that node.
+- **Phase angle**: see below.
 
 ![Loading overlay](img/loading.png)
 
@@ -166,7 +226,8 @@ higher angle to nodes with a lower angle. The flow on a line is its susceptance 
 falls with the length of the line) times the angle difference across it. A large angle
 difference across a line or a region therefore means that the line is heavily stressed: it
 is close to its rating and, after a disturbance, closer to losing synchronism. A long line
-needs a larger angle difference than a short one to carry the same power.
+needs a larger angle difference than a short one to carry the same power; heavy lines and
+cables have a lower reactance and need less (section 6).
 
 Angles are measured from the **reference bus** of each island (its largest generator),
 which is at 0°.
@@ -182,7 +243,7 @@ which is at 0°.
 
 **Probe tool** (*Probe*, hotkey I): click any of these:
 - a substation or junction pylon: that bus
-- a power station or your wind, solar or battery: the bus it feeds
+- a power station or your own plant: the bus it feeds
 - a pass-through pylon or a line: the line between two buses
 
 The window updates every game hour. For a bus it shows:
@@ -194,12 +255,12 @@ The window updates every game hour. For a bus it shows:
 - the last frequency disturbance at this bus (the lowest frequency deviation, the angle
   swing and the damping)
 - every connected line: the far end, the length, the **angle difference** (angle here
-  minus angle there), the flow in MW (*out* or *in*), its share of the 200 MW limit, the
-  conductor **heating** (100% is the steady heating at the limit; the line trips at 115%)
-  and any phase shifter
+  minus angle there), the flow in MW (*out* or *in*), its share of the line's limit (which
+  depends on the line type), the conductor **heating** (100% is the steady heating at the
+  limit; the line trips at 115%) and any phase shifter
 
-For a line it shows both ends, the susceptance and the angles. A short explanation at the
-bottom of the window says how to read it.
+For a line it shows both ends, the length in tiles and km, the susceptance and the angles.
+A short explanation at the bottom of the window says how to read it.
 
 ![Probe window at a town bus, with the phase angle overlay label next to the bus](img/probe.png)
 
@@ -211,38 +272,231 @@ line and island.
 ## 5. How the grid works
 
 - **Buses.** Substations, and pylons where more than two lines meet, are nodes. A chain of
-  pylons with two spans each is one electrical branch whose reactance grows with its total
-  length.
+  pylons with two spans each is one electrical branch. Its reactance is the sum of the
+  reactances of its spans (which grow with their length and depend on the line type), and
+  its rating is the lowest rating of its spans.
 - **Connections.** A town is supplied by the closest substation (of *any* company) within 12
-  tiles of its centre. Other industries within 6 tiles of a substation are customers too
-  (4 MW each). Power stations connect to the closest substation within 6 tiles of the
-  industry; your wind, solar and batteries to your closest substation within 6 tiles.
-- **Demand** is 10 kW per inhabitant at the evening peak and follows a daily curve (lowest
-  at night, about 53% of the peak; highest at 18:00).
+  tiles of its centre. Other industries within 6 tiles of one of your substations are
+  customers too (section 9). Map power stations connect to the closest substation within 6
+  tiles of the industry; your own plants, wind, solar and storage to your closest
+  substation within 6 tiles.
+- **Demand** in 1950 is 10 kW per inhabitant at the evening peak and follows a daily curve
+  (lowest at night, highest at 18:00). It grows and changes shape over the decades
+  (section 9).
 - **Every game hour** (24 per day) the grid finds its islands (parts connected by lines in
-  service), dispatches the plants of each island (renewables first, then power stations,
-  batteries for the evening peak and for shortfalls), and computes the flow on every line
-  (DC power flow). If generation is short, every customer in the island gets the same
-  share; an hour in which a town gets less than 90% of its demand is a **blackout hour**.
-- **Line rating** is 200 MW per branch.
+  service), dispatches the plants of each island in merit order (section 7) with its
+  interconnectors (section 8), and computes the flow on every line (DC power flow). If
+  generation is short, every customer in the island gets the same share; an hour in which
+  a town gets less than 90% of its demand is a **blackout hour**.
+- **Line rating** depends on the line type: light 90 MW, standard 200 MW, heavy 500 MW,
+  cable 260 MW (section 6).
   - Above **150%** a line trips at once. The flows are recomputed; other lines may now be
     overloaded and trip too (a **cascade**).
-  - A sustained overload heats the conductor; it trips when the heating reaches its limit,
+  - A sustained overload heats the conductor; it trips when the heating reaches 115%,
     which happens when the loading stays above about 107% for some hours.
   - Tripped lines **reclose automatically after 6 hours**. Lines faulted by a storm reclose
     after 8 hours.
   - Each trip of your lines is reported in the news.
 
-## 6. Economy
+## 6. Line types
+
+Choose the type in the *Line type* dropdown of the toolbar before you use *Line*, *Planner*
+or *Rebuild*.
+
+![Line types: a light line, a standard line, a heavy double circuit and an underground cable](img/linetypes.png)
+
+| | Light line | Standard line | Heavy double circuit | Underground cable |
+|---|---|---|---|---|
+| Capacity (rating) | 90 MW | 200 MW | 500 MW | 260 MW |
+| Reactance per tile | 1.5 × standard | 1 | 0.45 × standard | 0.35 × standard |
+| Build price per tile | 0.56 × standard | 1 (£3,125 in 1950) | 2.4 × standard | 6.4 × standard |
+| Maintenance per tile | 0.6 × standard | 1 | 2.2 × standard | 3 × standard |
+| Opposition of its pylons | half (2% per pylon) | 4% per pylon | 1.8 × (7.2% per pylon) | none |
+| Storm fault chance per hour | about 1 in 29 | 1 in 40 | about 1 in 67 | never |
+| Longest span | 8 tiles | 10 tiles | 10 tiles | 6 tiles |
+| Look | wooden poles | lattice pylons | tall pylons, two circuits | invisible (underground) |
+
+- **Light lines** are cheap and barely noticed: good for small towns and short feeders.
+  Their high reactance means that in a meshed grid they take little of the flow.
+- **Heavy double circuits** carry 2.5 times a standard line and their low reactance draws
+  power onto them: trunk lines from big plants and interconnectors. Their tall pylons raise
+  opposition near towns (building near a town costs more and counts as a more visible
+  structure).
+- **Underground cables** are expensive, never seen (no opposition, never refused by a
+  town) and storms cannot reach them. A continuous cable run between two substations or
+  junctions may be at most **40 tiles** long (charging current).
+- A pylon counts for the opposition with the most visible line hanging on it.
+- **Rebuild** (hotkey 9) changes the type of an existing span: click both ends. Upgrading
+  costs the difference of the build prices (plus the opposition surcharge, and a town that
+  refuses construction refuses a more visible line too); changing to a cheaper type costs a
+  tenth of the old line's price. The rebuilt line starts cool.
+- Line types can be mixed: a branch gets the sum of the reactances of its spans and the
+  lowest rating of them.
+
+## 7. Power stations
+
+### Taking over a map power station (the cheap start)
+
+The map's power station industries still work: the company whose substation is closest to
+one within 6 tiles runs it, and keeps it while that substation stands. There is **no price
+for the power station**, only for the substation and line, so this is by far the cheapest
+way to start (the worked example in [ECONOMICS.md](ECONOMICS.md) costs about £218k). A map
+power station has 40 MW per 16 production levels, burns coal (or local oil), pays a fixed
+maintenance per MW and has a governor of 30 MW/Hz and 0.2 s. A power station with a coal
+mine or oil well within 24 tiles pays 60% of the market price for that fuel.
+
+### Building your own (*Plant*, hotkey P)
+
+A game needs no map power station: you can build and own your generation. Pick a
+technology in the *Plant* list, then click the site. The list shows capacity, build price,
+fuel and CO2; technologies not yet invented are greyed with their first year.
+
+![Player-built plants: coal, gas, hydro, nuclear and pumped hydro around a lake](img/plants.png)
+
+| Technology | MW | From | Fuel, efficiency | CO2 kg/MWh | Ramp per hour | Minimum output | Site | Build price (1950 £) |
+|---|---|---|---|---|---|---|---|---|
+| Coal | 30 | always | coal, up to 36% | 950 | 50% | - | water within 4 tiles (cooling) | £1,500,000 |
+| Oil | 20 | always | oil, up to 33% | 800 | 80% | - | water within 4 tiles | £800,000 |
+| Gas turbine (open cycle) | 25 | 1955 | gas, 30% | 650 | 100% | - | anywhere (air cooled) | £500,000 |
+| Combined cycle gas | 80 | 1990 | gas, 52% | 380 | 70% | - | water within 4 tiles | £2,000,000 |
+| Hydro (reservoir) | 20 | always | water, 12 full-power hours per day | 0 | 100% | 20% (minimum flow) | river within 2 tiles and a height difference of 2 levels within 3 tiles | £1,500,000 |
+| Nuclear | 150 | 1960 | uranium, 33% | 0 | 10% | 70% (never below) | water within 3 tiles; not near towns (below) | £22,500,000 |
+| Pumped hydro storage | 40 (320 MWh) | 1930 | stores energy, 75% round trip | 0 | - | - | water within 3 tiles and a height difference of 3 levels within 4 tiles | £2,000,000 |
+| Wind turbine | 6 | 1980 | wind | 0 | - | - | anywhere | £210,000 |
+| Solar farm | 5 | 2000 | sun | 0 | - | - | anywhere | £87,500 |
+| Battery | 20 (80 MWh) | 2010 | stores energy, 90% round trip | 0 | - | - | anywhere | £600,000 |
+
+- Prices are at the start of a 1950 game with medium construction costs, before inflation
+  (full table with maintenance: [ECONOMICS.md](ECONOMICS.md)). Water is sea, lake, river or
+  canal.
+- **Unlock years** apply in free play. The tutorials and the weak region have everything.
+- **Coal and oil efficiency** is that of the average new steam plant of the year (25% in
+  1950, 39% from 2020), capped at 36% and 33%.
+- **Opposition.** Plants near a town add to its opposition like pylons (section 13): wind
+  turbine 6%, coal and oil 4%, gas 3%, hydro and pumped hydro 2%, battery 1%, solar and
+  nuclear none. Fuel burning plants also pollute nearby towns while they run. **Nuclear**
+  plants face strong opposition instead: inside a town's concern radius they are always
+  refused; up to twice that distance they are refused when the town already opposes you by
+  25% or more, and cost more otherwise.
+- **Governor.** Your fuel burning, hydro and nuclear plants start with a governor gain of
+  30 MW/Hz per 80 MW of capacity (at least 5 MW/Hz) and 0.2 s delay; tune it in the window
+  of their substation (section 15).
+- **Maintenance.** Each plant costs a fixed amount per MW and year (charged monthly as
+  infrastructure), plus a small amount per MWh generated for fuel burning plants.
+
+### Dispatch and merit order
+
+Every hour each island runs:
+
+1. the **must-run** part: nuclear never below 70%, hydro minimum flow 20%, and plants that
+   can only ramp down at their ramp rate;
+2. **wind and solar**;
+3. the **fuel burning plants in merit order**, cheapest fuel cost per MWh first (plants of
+   equal cost share), and the interconnector at the market price (section 8);
+4. **hydro above its minimum flow and storage**: after the fuel burning plants outside the
+   peak, before them in the evening peak (17:00-21:00). In the peak, the cheapest slow
+   plants (those with a ramp limit) stay on first and storage shaves the peak above them.
+
+The merit order follows the fuel market, which changes by year (see the fuel tables in
+[ECONOMICS.md](ECONOMICS.md)): nuclear is always the cheapest fuel; coal is usually next
+until 1990, after which combined cycle gas is usually cheaper than coal (except around 2015
+and from 2022, when gas is dear); gas turbines and oil are the dearest, oil by far after the
+oil shocks of the 1970s. A plant near a coal mine or oil well gets its fuel 40% cheaper and
+moves up. The structure window of each plant shows its current fuel cost per 100 MWh. The
+**carbon price does not change the merit order**: it is paid on top of the fuel (section
+11).
+
+- **Ramps.** Plants ramp up and down by at most their ramp rate per hour (nuclear 10%, coal
+  50%, combined cycle 70%, oil 80%, gas turbine and hydro 100%), so a cold coal plant needs
+  two hours to full output: start it before the peak. Map power stations have no ramp limit.
+- **Hydro** has water for 12 full-power hours per day (240 MWh); the reservoir refills at
+  midnight. It is used where it saves the most: in the evening peak.
+- **Storage** (pumped hydro, batteries) charges from surplus must-run and renewable output,
+  and at night (00:00 to 06:00) from the spare capacity of the cheapest fuel burning plants;
+  it discharges in the evening peak and whenever the island is short. Pumped hydro keeps
+  75% of the energy, batteries 90%.
+- Must-run output that nobody needs (load, storage or export) is reduced; renewable
+  surplus is curtailed.
+
+## 8. Interconnectors
+
+![Substation window with an interconnector importing from the neighbouring grid](img/interconnector.png)
+
+An interconnector is a tie to the grid of the neighbouring country beyond the map edge.
+
+- **Build it** with *Interconnector* (hotkey 0): click one of your substations within **6
+  tiles of the map edge**. Each click raises its level: **100, 250, 500 MW**. Ctrl+click
+  lowers it; lowering costs a tenth of the price of the removed level, and lowering level 1
+  removes it. It is removed with its substation. There is no unlock year.
+- **Market price.** The neighbouring grids sell and buy at a market price that follows the
+  fuel cost of an average coal plant of the year: cheap at night (below the coal cost) and
+  dear in the evening peak (above it), dearer in winter, with a yearly and a daily
+  variation. The overview shows the price now; the substation window shows the flow and
+  the price of the last hour.
+- **Import.** In the merit order the import comes before every fuel burning plant dearer
+  than the market, and whatever is still missing is imported rather than shed.
+- **Export.** When not importing, the interconnector exports renewable and must-run surplus
+  that no storage takes, then spare capacity of plants cheaper than the market.
+- **Money.** Imports are booked as fuel, exports as sales. Maintenance is charged per level
+  every month.
+- **Frequency support.** After a disturbance the neighbouring grid acts as a big, stiff
+  machine with a fast governor, limited to the capacity of the link. An island with an
+  interconnector rides through faults much better (section 15).
+- Several interconnectors in one island share the trade in proportion to their capacity.
+
+## 9. Demand over the decades
+
+Towns' demand per inhabitant grows and changes shape over time; the full model and its
+tables are in [DEMAND.md](DEMAND.md). In short:
+
+- **1950s**: 10 kW per inhabitant at the 18:00 evening peak, lighting and basics; the night
+  is about half the peak.
+- **1960s to 1980s**: appliances and electric heating (winter peaks, high night load from
+  storage heaters); from the 1970s air conditioning (summer afternoons).
+- **From 1990**: efficient lighting lowers the basic load; air conditioning grows.
+- **From 2010**: electric vehicles (charging in the evening and overnight) and heat pumps
+  (winter). The evening peak moves later.
+- A January peak per inhabitant is about 2.4 times 1950 in 2020 and about 3 times in 2050.
+- The climate matters: sub-arctic maps heat more in winter, sub-tropical maps cool more in
+  summer.
+
+The overview shows this year's peak and daily average per inhabitant compared with 1950.
+Console: `gtd_demand <year> <month>` prints the curve of any month.
+
+**Industries.** Every industry except power stations is a customer of the closest of your
+substations within **6 tiles**. Its demand depends on the industry type (1 to 12 MW at the
+default production in 1950, e.g. coal mine 4 MW, steel mill 12 MW, factory 6 MW, farm 1 MW),
+its production level, the era and its **power factor**. The power factor starts at 100% and
+changes every month:
+
+| Supply last month | Power factor |
+|---|---|
+| at least 98% served | +2.5 points (up to 200%) |
+| 80% to 98% served | unchanged |
+| connected, less than 80% served | -2 points (down to 50%) |
+| not connected | -0.5 points (down to 50%) |
+
+It multiplies both the industry's production and its demand: a well supplied industry
+produces more and asks for more power. The industry window shows the supplier, demand,
+share served, power factor and trend (section 3).
+
+## 10. Economy
 
 Prices are **historic**: the game starts in 1950 and every price is a 2020s figure
 scaled back to 1950 pounds. From then on, the game's inflation applies. Exact amounts are in
 [ECONOMICS.md](ECONOMICS.md).
 
+**Loan.** A new company starts with £100,000 borrowed. The default maximum initial loan is
+**£2,000,000** (OpenTTD's usual £300,000 cannot pay for a power station), at the default 2%
+interest. A 30 MW coal plant with substations and line costs about £1.65M; taking over a map
+power station costs only the substation and the line (section 7).
+
 Grid money appears in the normal company finances:
-- *Electricity Sales* (revenue)
-- *Fuel*
+- *Electricity Sales* (revenue, including interconnector exports)
+- *Fuel* (including interconnector imports)
 - *Blackout Penalties*
+- *Carbon Price* (section 11)
+- *Regulator* (fines and bonuses, section 12)
 - *Infrastructure* (maintenance)
 - *Construction*
 
@@ -250,24 +504,88 @@ The grid overview ledger shows the same amounts in detail.
 
 - **Sales**: every MWh served earns the standard price times your tariff. Booked daily.
 - **Tariff**: 50% to 300% in steps of 10% (*Overview*). Higher tariffs earn more per MWh but
-  slow town growth (section 7) and add price opposition; below 100% towns grow faster.
-- **Fuel**: power stations burn coal or oil. Fuel already delivered to the power station is
-  used first; the rest is bought on the market automatically. You never transport fuel
-  yourself. Market prices follow history (for example the oil shocks of the 1970s), and
-  power stations become more efficient over the years. A power station with a coal mine or
-  oil well within 24 tiles pays only 60% of the market price for that fuel.
+  slow town growth (section 13) and add price opposition; below 100% towns grow faster.
+- **Fuel**: fuel burning plants burn coal, oil, gas or uranium. Fuel already delivered to a
+  map power station is used first; the rest is bought on the market automatically. You
+  never transport fuel yourself. Market prices follow history (for example the oil shocks
+  of the 1970s and the gas price spike of 2022), and steam plants become more efficient
+  over the years. A plant with a coal mine or oil well within 24 tiles pays only 60% of the
+  market price for that fuel.
 - **Maintenance**: every month, a yearly share of the build price for every pylon,
-  substation, wind turbine, solar farm, battery, phase shifter and tile of line (1.5 to 3%
-  a year). Power stations you run also cost a fixed amount per MW of capacity, plus a
-  little per MWh generated.
+  substation, line tile (by line type), wind turbine, solar farm, battery and phase shifter
+  (1.5 to 3% a year), a fixed amount per interconnector level, and the fixed maintenance per
+  MW of every power station you run, plus a little per MWh generated.
 - **Blackout penalties**: for every MWh a town you supply does not receive, you pay a
   compensation of about 3 times the standard price. Compensation is owed once the town's
   substation is connected to generation, or if the town already had power earlier in the
   month. A substation built before its line therefore costs nothing until it is connected.
-- **Construction** costs more near towns with public opposition (section 7).
+- **Construction** costs more near towns with public opposition (section 13).
   Demolishing a structure or cutting a line costs a tenth of its construction price.
 
-## 7. Society: growth, ratings and opposition
+## 11. CO2, the carbon price and CO2 targets
+
+Details and tables: [DEMAND.md](DEMAND.md), section 3.
+
+- **CO2.** Every MWh generated adds the direct CO2 of its technology: coal and map power
+  stations 950 kg, oil 800 kg, gas turbine 650 kg, combined cycle 380 kg; nuclear, hydro,
+  wind, solar and storage none. Your **CO2 intensity** is the CO2 of the last 12 months
+  divided by your generation (storage not counted). The overview shows CO2 this and last
+  month and the intensity; the statistics window has a *CO2 emissions* page.
+- **Carbon price.** From **January 2005** you pay for every tonne of CO2 (ledger "Carbon
+  price", news when it starts). The price is set relative to the standard price of one MWh:
+  25% in 2005, down to 5% in 2007, then 10% (2012), 25% (2018), 70% (2022), 100% (2030),
+  130% (2040) and 160% (2050), interpolated by month. In 2030 a coal plant therefore pays
+  about 95% of the standard price of its electricity again as carbon price.
+- **CO2 targets.** Governments announce targets (news and a goal in the Goals window with
+  your current intensity as progress):
+
+  | Announced | Checked in January | Intensity over the 12 months before |
+  |---|---|---|
+  | 1990 | 2005 | below 800 kg/MWh |
+  | 2005 | 2020 | below 550 kg/MWh |
+  | 2020 | 2035 | below 250 kg/MWh |
+  | 2035 | 2050 | below 50 kg/MWh |
+
+  At the deadline the goal is completed or marked missed, with a news item. A missed target
+  costs no money; the carbon price is what makes CO2 expensive. A game started after a
+  deadline skips that target.
+
+## 12. The reliability regulator and the sandbox scores
+
+Details: [DEMAND.md](DEMAND.md), sections 4 and 5.
+
+Every month the regulator looks at each company that supplies towns:
+
+- **Blackout minutes per customer** (like SAIDI): the blackout hours of each supplied town
+  weighted by its population, in minutes.
+- **Frequency events**: under-frequency load shedding events and collapses of your grid.
+
+| From | Blackout minutes per customer and month | Frequency events per month |
+|---|---|---|
+| 1950 | 240 | 3 |
+| 1970 | 120 | 2 |
+| 1990 | 60 | 1 |
+| 2010 | 20 | 0 |
+| 2030 | 10 | 0 |
+
+The minutes are interpolated between the years; the events change at the years. Fines and
+bonuses are a share of the month's revenue at the standard tariff:
+
+- blackout minutes above the standard: fine up to 10% (10% at twice the standard or worse);
+- below the standard: bonus up to 4% (4% without any blackout);
+- each frequency event above the allowed number: fine 3% (at most 5 events are fined);
+- no frequency event at all: bonus 1%.
+
+The net amount is booked as *Regulator*. A news item tells you when the verdict changes and
+when new standards apply. The overview shows the standard and last month's verdict; the
+statistics window has the page *Blackout minutes per customer*.
+
+**Sandbox scores.** The overview and three league tables (updated monthly) compare the
+companies: **company value** (OpenTTD's company value), **reliability** (share of the demand
+served over the last 12 months) and **town growth** (growth of the population of the towns
+you supply over the last 12 months).
+
+## 13. Society: growth, ratings and opposition
 
 **Growth.** Towns grow on their own. Reliable, affordable power counts like good transport
 service in OpenTTD: a town with 98% reliability or more grows fastest; 90% to 98% still
@@ -280,76 +598,49 @@ the growth interval: 98% reliability makes it about 67% faster at the standard t
 **Ratings.** A month with 98% reliability and no blackout hour improves the town's rating
 of your company; below 90% it drops, more with every blackout hour.
 
-**Industries.** An industry within 6 tiles of a substation is a customer. Each month there
-is a 1 in 6 chance that its production changes: with 98% or more power it grows by 10%,
-below 80% it shrinks by 10%.
-
 **Public opposition** (shown in the town window, updated at the start of every month) is
 the sum of four causes, at most 100%:
 
 | Cause | How it adds up | Limit |
 |---|---|---|
-| Pylons nearby | within the town's area plus 4 tiles: each pylon 4%, substation 2%, wind turbine 6%, battery 1% (any company's) | 60% |
-| Pollution | power stations producing within 20 tiles, more when closer and bigger | 50% |
+| Structures nearby | within the town's area plus 4 tiles, any company's: each pylon 4% times its line type (light 2%, heavy 7.2%, cable only 0%), substation 2%, wind turbine 6%, coal or oil plant 4%, gas plant 3%, hydro or pumped hydro 2%, battery 1% | 60% |
+| Pollution | fuel burning power stations producing within 20 tiles, more when closer and bigger | 50% |
 | Blackouts | 0.5% per blackout hour last month | 40% |
 | High price | 2% for every 10% of tariff above 100% | 40% |
 
 Opposition makes grid construction near the town more expensive (by the opposition
-percentage) and from **60%** the town **refuses** new grid structures and lines near it.
-Opposition falls again when its causes go away: fewer pylons in sight, a lower price, no
-blackouts.
+percentage; for lines scaled by the visibility of the line type) and from **60%** the town
+**refuses** new grid structures and overhead lines near it. Opposition falls again when its
+causes go away: fewer pylons in sight, a lower price, no blackouts.
 
-## 8. Weather, renewables and batteries
+## 14. Weather, renewables and storage
 
 - **Wind** changes every hour (overview: wind %). Turbines produce nothing below 12%,
   their full 6 MW from 70%, and stop in storms (95% and more).
 - **Solar** follows the time of day (peak at noon), the season (winter about half of the
   summer output) and the clouds (full cloud cover removes 70%).
-- **Batteries** (20 MW, 80 MWh, built half charged) charge from surplus renewables and at
-  night (00:00-06:00) from spare power station capacity, with 90% charging efficiency. They
-  discharge in the evening peak (17:00-21:00) and whenever the island is short of power.
+- **Batteries** (20 MW, 80 MWh, built half charged) and **pumped hydro** (40 MW, 320 MWh,
+  built half full) charge from surplus and at night from spare capacity of the cheapest
+  plants; batteries keep 90%, pumped hydro 75% of the charged energy. They discharge in the
+  evening peak (17:00-21:00) and whenever the island is short of power.
 - **Storms** arrive on average every two months, last 6-15 hours and cover a radius of
-  12-31 tiles. Every hour each line in the storm has a 1 in 40 chance of a fault; faulted
+  12-31 tiles. Every hour each line in the storm may fault: a standard line with a chance of
+  1 in 40, a light line about 1 in 29, a heavy line about 1 in 67, a cable never. Faulted
   lines reclose after 8 hours. The news warns you.
 
-## 8a. Building power stations
-
-You build and own your generation. The map's power station industries still work (a
-substation within 6 tiles takes one over), but a game needs none of them.
-
-| Technology | MW | From | Fuel, efficiency | CO2 kg/MWh | Site |
-|---|---|---|---|---|---|
-| Coal | 30 | always | coal, 36% | 950 | water within 4 tiles (cooling) |
-| Oil | 20 | always | oil, 33% | 800 | water within 4 tiles |
-| Gas turbine (open cycle) | 25 | 1955 | gas, 30% | 650 | anywhere (air cooled) |
-| Combined cycle gas | 80 | 1990 | gas, 52% | 380 | water within 4 tiles |
-| Hydro (reservoir) | 20 | always | none | 0 | river within 2 tiles and 2 height levels within 3 tiles |
-| Nuclear | 150 | 1960 | uranium, 33% | 0 | water within 3 tiles; never near a town (see below) |
-| Pumped hydro storage | 40 (320 MWh) | 1930 | stores energy, 75% round trip | 0 | water within 3 tiles and 3 height levels within 4 tiles |
-| Wind, solar, battery | 6, 5, 20 | 1980, 2000, 2010 | none | 0 | anywhere |
-
-The unlock years apply in free play; the tutorials and the weak region have everything.
-Nuclear plants face strong opposition: inside a town's concern radius they are always refused,
-up to twice that distance they are refused when the town already opposes you by 25% or more.
-Fuel burning plants pollute nearby towns like the map's power stations.
-
-**Dispatch.** Every hour each island runs: the must-run part first (nuclear never below 70%,
-hydro minimum flow 20%), then wind and solar, then the plants with the cheapest fuel per MWh
-(nuclear, coal, combined cycle, gas turbine, oil); in the evening peak (17:00-21:00) hydro and
-storage come before fuel. Plants ramp up at a limited rate per hour (nuclear 10%, coal 50%, gas
-turbine 100%), so start them before the peak. Hydro has water for 12 full-power hours per day.
-Pumped hydro and batteries charge from surplus and at night from spare capacity.
-
-## 9. Frequency and governors
+## 15. Frequency and governors
 
 After a disturbance (a line trip or a storm fault in an island, or a demand change of more
 than 8% from one hour to the next, e.g. the morning ramp) the game simulates 15 seconds of
-the swing dynamics of the island: every power station is a rotating machine; when load and
-generation no longer match, the frequency moves and the machines swing against each other.
+the swing dynamics of the island: every fuel burning, hydro and nuclear plant is a rotating
+machine; when load and generation no longer match, the frequency moves and the machines
+swing against each other. Wind, solar, batteries and pumped hydro do not contribute. An interconnector
+adds the neighbouring grid as a very large, stiff machine (section 8).
 
 - The **governor** of a power station changes its output in proportion to the frequency
   deviation. **Gain** (MW/Hz) is how strongly it reacts; **delay** (seconds) how late.
-  The default is 30 MW/Hz and 0.2 s.
+  Map power stations start at 30 MW/Hz and 0.2 s; your own plants at 30 MW/Hz per 80 MW of
+  capacity and 0.2 s.
 - **Good tuning**: a moderate gain with a short delay brings the frequency back quickly and
   the swing dies out.
 - **Too little gain** (or none): the frequency sags further after a disturbance. If it
@@ -359,8 +650,10 @@ generation no longer match, the frequency moves and the machines swing against e
   already swinging back and pushes it further. The oscillation grows until the island loses
   synchronism: a **collapse** (news: "Grid collapse"), a blackout of the whole island for
   that hour.
+- Load shedding events and collapses count for the regulator (section 12).
 - **Rule of thumb**: keep *gain x delay* below about 6 (MW/Hz x s), for example 30 MW/Hz
-  with 0.2 s, or 60 MW/Hz with 0.1 s. Measured in the two shipped regions:
+  with 0.2 s, or 60 MW/Hz with 0.1 s. Measured in the two shipped regions (map power
+  stations):
 
   | gain (MW/Hz) | delay 0 s | 0.1 s | 0.2 s | 0.3 s |
   |---|---|---|---|---|
@@ -370,9 +663,10 @@ generation no longer match, the frequency moves and the machines swing against e
   | 100 | stable | collapses | collapses | collapses |
 
 - Tune with the structure window of the substation at the power station (Gain -/+,
-  Delay -/+). Check the result in the stability overlay and the "last event" line.
+  Delay -/+). The buttons set every plant of yours on that substation to the same values.
+  Check the result in the stability overlay and the "last event" line.
 
-## 10. Phase-shifting transformers
+## 16. Phase-shifting transformers
 
 In a **meshed** grid (more than one path between two points) power splits over the paths by
 their reactance, and a short path can be overloaded while a long one idles. A phase-shifting
@@ -380,12 +674,14 @@ transformer (PST) on a line adds an angle shift that pushes power away from that
 towards it). Open the structure window at one end of the line, select it with *PST line*,
 and use *Shift -/+* (20 mrad per click, up to +-300 mrad). The first change installs the
 transformer (a one-time cost). A PST has **no effect on a radial line**: if a line is the
-only path, its flow is fixed by the demand behind it.
+only path, its flow is fixed by the demand behind it. Rebuilding one path as a heavy line or
+cable (lower reactance) also moves flow onto it.
 
-## 11. Route planner profiles
+## 17. Route planner profiles
 
 The planner searches a route between two of your substations (at most 200 tiles apart),
-places pylons and spans (at most 10 tiles) and shows three options:
+places pylons and spans (at most the longest span of the selected line type) and shows
+three options:
 
 - **Cheap** (red): shortest and cheapest; ignores where people live. Crosses towns, which
   raises opposition.
@@ -396,9 +692,10 @@ places pylons and spans (at most 10 tiles) and shows three options:
 Water, slopes and obstacles (houses, roads, rails) make a route more expensive. Tip: build
 lines near towns with the accepted profile; the town keeps letting you build.
 
-## 12. Scenarios and tutorials
+## 18. Scenarios and tutorials
 
-Load them with *Load Game* (they are savegames with your company already in place):
+Load them with *Load Game* (they are savegames with your company already in place; the same
+files are listed under *Play Scenario*):
 
 | File | What you learn |
 |---|---|
@@ -407,8 +704,10 @@ Load them with *Load Game* (they are savegames with your company already in plac
 | `opengtd_tutorial_economy.sav` | Economy and public opinion (4 steps). |
 | `opengtd_weak_region.sav` | Challenge: a weak, unstable region. |
 
+The tutorials and the weak region are set in 1950 but have every technology available.
 When a tutorial starts the map scrolls to its town and the Story Book opens with an
 introduction. Each step has a Story Book page and a goal; completed goals are ticked.
+Free play (*New Game*) starts in 1950 by default with the unlock years of section 7.
 
 ![Story Book page of the first tutorial](img/story.png)
 
@@ -452,7 +751,7 @@ How to tune the governors in the weak region:
 1. Click your substation at the power station (the Story Book has a button that scrolls
    there). The power station line shows "governor gain 300 MW/Hz, delay 1.2 s".
 2. Press *Delay -* 10 times (to 0.2 s) and *Gain -* 27 times (to 30 MW/Hz). Any combination
-   from the table in section 9 marked stable works, for example 60 MW/Hz with 0.1 s.
+   from the table in section 15 marked stable works, for example 60 MW/Hz with 0.1 s.
 3. Switch the overlay to *Stability* and wait for the next morning (demand rises at 06:00
    and 07:00): the squares should be green or yellow and the overview's collapse counter
    should stop increasing. In our tests the region then served 100% of its demand every
@@ -460,7 +759,60 @@ How to tune the governors in the weak region:
 4. Then rebuild the town's trust: keep the price moderate; blackouts from the collapses
    raised its opposition, which falls again after a month without blackouts.
 
-## 13. Console commands useful to players
+## 19. Strategy tips by era
+
+These follow from the rules above; the years are those of free play.
+
+**1950s start.**
+- Take over a map power station first: it costs only a substation and a line, while a new
+  30 MW coal plant costs £1.5M of your £2M loan. Prefer one with a coal mine within 24
+  tiles (fuel 40% cheaper).
+- Without a map power station: coal (cooling water within 4 tiles) is the cheap fuel;
+  hydro (river and hills) burns nothing; pumped hydro (from 1930) covers the evening peak;
+  gas turbines arrive in 1955 and are cheap to build but dear to run, good for peaks only.
+- Demand is small (10 kW per inhabitant at the 18:00 peak): light lines (90 MW, about half
+  the price and half the opposition) are enough for small towns; use standard lines for
+  trunks.
+- The regulator is lenient (240 blackout minutes, 3 frequency events a month), but keep
+  *gain x delay* below 6 anyway: collapses cost sales, penalties and town growth.
+- A cold coal plant ramps 50% per hour: keep it running into the evening peak.
+
+**1970s.**
+- Nuclear (from 1960) has by far the cheapest fuel and no CO2, but costs £22.5M for 150 MW,
+  must run at 70% or more (105 MW) and ramps only 10% per hour: build it when your island
+  takes that much power day and night, or with pumped storage or an interconnector to
+  absorb the surplus. Keep it well away from towns.
+- Demand grows with appliances and electric heating (winter peaks, higher night load):
+  heavy double circuits (500 MW) for trunk lines, and keep an eye on the loading overlay.
+- The 1974 and 1979 oil shocks make oil the dearest fuel for the rest of the century: do
+  not rely on oil plants; gas turbines are the peakers.
+- From 1970 the regulator allows 120 minutes and 2 events a month.
+- An interconnector (any year) imports cheaply at night and stabilises the frequency.
+
+**1990s.**
+- Combined cycle gas (from 1990: 80 MW, 52%, 380 kg CO2) is usually cheaper to run than
+  coal until about 2010 and emits far less.
+- The first CO2 target, announced in 1990, asks for less than 800 kg/MWh by 2005: a fleet of
+  only coal (950 kg) misses it; mix in gas, nuclear, hydro or wind (from 1980).
+- Air conditioning adds summer afternoon peaks.
+- The regulator allows 60 minutes and only 1 frequency event a month: retune governors,
+  avoid long single lines to big towns, add parallel paths.
+
+**2010s and later.**
+- The carbon price (from 2005) rises steeply from 2018: 70% of the standard MWh price per
+  tonne in 2022, 100% in 2030. Coal pays almost a second price for every MWh it sells, and
+  the merit order does not know it: retire or replace coal and oil yourself.
+- Targets: below 550 kg/MWh by 2020, 250 by 2035, 50 by 2050. Only nuclear, hydro,
+  renewables and storage emit nothing.
+- Gas is very dear from 2022 (the price spike): coal and gas swap places in the merit
+  order, but the carbon price still counts against coal.
+- Batteries (2010, 90% efficient) and solar (2000) arrive; vehicles and heat pumps move
+  the peak later and fill the night.
+- From 2010 the regulator allows **no** frequency events and 20 blackout minutes (10 from
+  2030): every load shedding or collapse is fined. Interconnectors and well-tuned governors
+  are your protection; cables keep storms off critical lines.
+
+## 20. Console commands useful to players
 
 Open the console with the key below Esc (`~`/`^`).
 
@@ -469,14 +821,19 @@ Open the console with the key below Esc (`~`/`^`).
 | `gtd_report` | Prints the grid state: trips, cascades, storms, frequency events, towns (supply, reliability, opposition), your ledger and plants. |
 | `gtd_prices` | Prints the current construction prices of grid structures, line per tile, phase shifter, and your price per 100 MWh. |
 | `gtd_tileinfo <tile>` | Describes the grid structure on a tile (same text as the structure window). |
-| `gtd_overlay off\|wires\|loading\|stability` | Sets the map overlay. |
+| `gtd_probe <tile>` / `gtd_probe all` | Phase angles and flows at a bus or line, or of the whole grid (section 4). |
+| `gtd_overlay off\|wires\|loading\|stability\|phase` | Sets the map overlay. |
 | `gtd_show toolbar\|overview\|story\|goals\|help\|manual\|town\|scenario` | Opens a window (`scenario` scrolls to the scenario town). |
+| `gtd_stats` / `gtd_stats_window [<page 0-6> [<company> \| all]]` | Prints the monthly statistics, or opens the statistics window on a page. |
+| `gtd_demand <year> <month> [<climate>]` | Prints the demand curve of any month (section 9). |
+| `gtd_plants` | Lists all power plants with type, owner, output and stored energy. |
+| `gtd_linetypes` | Counts the spans of every line type and lists the interconnectors. |
 | `gtd_hash` | Prints a hash of the grid state (to compare games). |
 
 The other `gtd_*` commands are test tools (creating scenarios, auto-playing tutorials,
 stress tests) and are refused in multiplayer games.
 
-## 14. FAQ and troubleshooting
+## 21. FAQ and troubleshooting
 
 **My town is not supplied.** Its centre must be within 12 tiles of a substation, and that
 substation must be connected by lines to a generator. If another company's substation is
@@ -488,22 +845,39 @@ closer, that company supplies the town.
 **The power station does not run for me.** You need a substation within 6 tiles of the
 power station; another company's substation that is closer wins it while they keep it.
 
-**"Can't build: public opposition in ... is too high".** The town's opposition is 60% or
-more. Lower your tariff, avoid blackouts, remove pylons near the town, or build farther
-away (the accepted route). Opposition is recalculated at the start of each month.
+**"... is not available before ...".** The technology is not invented yet in free play
+(section 7); the Plant list shows the year.
 
-**Lines keep tripping.** Check the loading overlay. Add a parallel line, use a phase shifter
-in a meshed grid to move power off the overloaded line, or add generation closer to the
-load. Tripped lines come back after 6 hours.
+**"... needs cooling water / a river / a height difference ...".** Coal, oil, combined
+cycle and nuclear plants need water nearby; hydro a river and hills; pumped hydro water and
+a steep slope (section 7).
+
+**"Can't build: public opposition in ... is too high".** The town's opposition is 60% or
+more. Lower your tariff, avoid blackouts, remove pylons near the town, build farther away
+(the accepted route), or lay an underground cable. Opposition is recalculated at the start
+of each month.
+
+**Lines keep tripping.** Check the loading overlay. Rebuild the line as a heavy double
+circuit, add a parallel line, use a phase shifter in a meshed grid to move power off the
+overloaded line, or add generation closer to the load. Tripped lines come back after 6
+hours.
+
+**"... underground cable too long".** A cable run between two substations or junctions may
+be at most 40 tiles; put a substation or a junction in between, or use overhead lines.
 
 **"Grid collapse" news every morning.** Your governors are tuned too aggressively (section
-9). Lower delay first, then gain.
+15). Lower delay first, then gain.
 
 **"Frequency dip... load shedding".** The frequency fell more than 0.8 Hz: raise the
-governor gain a little (keeping the delay short) or add generation to the island.
+governor gain a little (keeping the delay short), add generation to the island, or add an
+interconnector.
 
 **My wind turbine produces nothing.** It needs a substation of yours within 6 tiles and at
 least 12% wind; in storms turbines stop.
+
+**My nuclear plant runs at 70% at night even though nobody needs it.** Nuclear plants never
+go below 70%. The surplus charges storage or is exported through an interconnector; without
+them the output is reduced to what the island needs, but plan for the minimum.
 
 **Where are roads, trains and stations?** OpenGTD is grid-only: towns and industries grow
 on their own, and fuel is bought on the market.
