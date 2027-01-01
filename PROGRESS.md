@@ -82,7 +82,8 @@ Pushing: this repo's `core.sshCommand` uses GitHub SSH on port 443 (port 22 is b
 4. **Balance follow-ups** (docs/opengtd/BALANCE.md): 2020 start pays back slowly (~10 years);
    nuclear and batteries do not fit the default loan as a first build; interconnector inertia maybe
    too strong (a 500 MW link almost removes frequency dips).
-5. **Not verified yet:** GUI clicked by a human (toolbar dropdowns, picker, probe tooltip); Windows
+5. **Main menu warns that OpenGFX 7.1 misses 143 sprites** (OpenTTD 16 expects newer sprites): check whether a newer OpenGFX exists or ship the missing sprites in the extra GRF; at least hide the warning for release builds if it is harmless.
+5b. **Not verified yet:** GUI clicked by a human (toolbar dropdowns, picker, probe tooltip); Windows
    and Linux packages; Gatekeeper on a downloaded DMG; a real NewGRF-object save (no tools here).
 6. **Rebrand fully to OpenGTD** (user, 2027-01-02): OpenGTD title logo in the main menu, a grid title game instead of OpenTTD's train demo, all UI strings say OpenGTD (credits to OpenTTD kept).
 7. **Self-assessment loop** (user): write docs/opengtd/dev/ASSESSMENT_<n>.md (scorecard + ranked improvements), implement the top items, repeat the assessment, several rounds.
