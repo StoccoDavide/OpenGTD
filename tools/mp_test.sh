@@ -8,7 +8,9 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 BIN="${OPENGTD_BIN:-$ROOT/build/opengtd}"
 DAYS="${1:-24}"
 DIR="$ROOT/run/tests/mp"
+# A free port (other test runs may be listening).
 PORT=$((30000 + $$ % 20000))
+while lsof -nP -iTCP:$PORT -iUDP:$PORT >/dev/null 2>&1; do PORT=$((PORT + 1)); done
 rm -rf "$DIR"
 for side in server client; do
 	mkdir -p "$DIR/$side/scripts" "$DIR/$side/baseset"
@@ -34,7 +36,7 @@ i=0
 while [ $i -lt 60 ] && ! grep -q "Map generated, starting game" "$DIR/server.log" 2>/dev/null; do sleep 1; i=$((i + 1)); done
 sleep 2
 cd "$DIR/client"
-perl -e 'alarm shift; exec @ARGV' "$LIMIT" "$BIN" -c openttd.cfg -v null:ticks=100000000,sleep=1 -s null -m null -n "127.0.0.1:$PORT" -d grid=4 -d net=1 > "$DIR/client.log" 2>&1
+perl -e 'alarm shift; exec @ARGV' "$LIMIT" "$BIN" -c openttd.cfg -v null:ticks=100000000,sleep=1 -s null -m null -n "127.0.0.1:$PORT" -d grid=4 -d net=3 > "$DIR/client.log" 2>&1
 CLIENT_RC=$?
 sleep 1
 kill "$SERVER" 2>/dev/null
