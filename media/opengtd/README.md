@@ -12,3 +12,9 @@ change: `media/openttd.*.png|xpm|svg`, `media/openttd.32.bmp` (SDL window icon),
 `os/macosx/openttd.icns`, `os/windows/openttd.ico`, and the installer images
 `os/windows/nsis-*.bmp` and `os/macosx/splash.png` (DMG background).
 SVGs were rendered with macOS Quick Look (qlmanage) and converted with ImageMagick.
+- `opengtd_title_logo.png`: preview of the title logo on its plate (main menu and About window).
+  `make_title_logo.py` (ImageMagick) renders it at several sizes into
+  `src/table/opengtd_logo_data.h`; rerun it after changing `opengtd_logo.png`.
+
+The main menu background game `media/baseset/opntitle.dat` (OpenTTD's file name) is an OpenGTD
+save made by `tools/make_title_save.sh`.
