@@ -710,7 +710,7 @@ static bool ConGridPrices(std::span<std::string_view> argv)
 		GridGetStructureBuildCost(OBJECT_PYLON), GridGetStructureBuildCost(OBJECT_SUBSTATION), GridGetStructureBuildCost(OBJECT_WIND_TURBINE),
 		GridGetStructureBuildCost(OBJECT_SOLAR_FARM), GridGetStructureBuildCost(OBJECT_BATTERY), GridGetLineBuildCost(1), GridCapitalPrice(GridPriceItem::PhaseShifter)));
 	if (Company::IsValidID(_local_company)) {
-		GridConsoleReport(fmt::format("GTD_PRICES tariff={}% price_per_100mwh={}", GridGetCompanyState(_local_company).tariff, FixToInt(GridGetTariff(_local_company) * 100)));
+		GridConsoleReport(fmt::format("GTD_PRICES tariff={}% price_per_100mwh={}", GridFindCompanyState(_local_company).tariff, FixToInt(GridGetTariff(_local_company) * 100)));
 	}
 	return true;
 }

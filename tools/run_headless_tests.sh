@@ -251,6 +251,7 @@ L=$(run regress_thermal_reuse 5 4242 tests/headless/regress_thermal_reuse -g); c
 # Governor command right after loading (unsaved topology still empty) tunes the same plants as after one grid hour.
 L=$(run regress_governor_save 300 4242 tests/headless/regress_governor_save -g); check "governor regression save written" "GTD_STRESSBUILD routes=[1-9]" "$L"
 L=$(run regress_governor_load 1 4242 tests/headless/regress_governor_load -g "$ROOT/run/tests/regress_governor_save/save/regress_gov.sav"); check "governor command after loading equals after one hour" "GTD_REGRESS governor_load PASS" "$L"
+L=$(run regress_readonly_company 2 4242 tests/headless/regress_readonly_company -g); check "window texts of a company without grid activity create no ledger" "GTD_REGRESS readonly_company PASS" "$L"
 
 # Multiplayer: dedicated server and client, grid built with network commands, no desync.
 if tools/mp_test.sh 24 > run/tests/mp.log 2>&1; then sed 's/^PASS /PASS multiplayer: /' run/tests/mp.log | grep "^PASS"; else echo "FAIL multiplayer"; cat run/tests/mp.log; FAIL=1; fi

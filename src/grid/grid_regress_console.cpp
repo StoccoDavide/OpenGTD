@@ -223,6 +223,34 @@ static std::string GridRegressGovernorLoad()
 	return {};
 }
 
+/**
+ * The overview and town window texts of a company without any grid activity must not create a
+ * (saved) grid ledger for it.
+ * @return Empty string on success, else the failure reason.
+ */
+static std::string GridRegressReadOnlyCompany()
+{
+	CompanyID c = _current_company;
+	if (_grid_companies.contains(c)) return "the company already has a grid ledger";
+	Town *town = Town::Iterate().begin() != Town::Iterate().end() ? *Town::Iterate().begin() : nullptr;
+	if (town == nullptr) return "no towns";
+	/* A town supplied by the company, so the town window reads its tariff. */
+	_grid_towns[town->index].supplier = c;
+	uint64_t hash = GridStateHash();
+
+	std::vector<std::string> lines;
+	GridBuildOverviewLines(c, lines);
+	GridBuildTownLines(town, lines);
+	uint factor = GridTownGrowthFactor(town);
+	int level = GridTownServiceLevel(town);
+	GridConsoleReport(fmt::format("GTD_REGRESS readonly_company lines={} growth_factor={} service_level={}", lines.size(), factor, level));
+
+	if (_grid_companies.contains(c)) return "reading the window texts created a grid ledger";
+	if (GridStateHash() != hash) return "reading the window texts changed the grid state hash";
+	_grid_towns[town->index].supplier = INVALID_OWNER;
+	return {};
+}
+
 /** A regression test case. */
 struct GridRegressCase {
 	std::string_view name; ///< Name on the console.
@@ -234,6 +262,7 @@ static const GridRegressCase _grid_regress_cases[] = {
 	{ "stale_plant", GridRegressStalePlant },
 	{ "thermal_reuse", GridRegressThermalReuse },
 	{ "governor_load", GridRegressGovernorLoad },
+	{ "readonly_company", GridRegressReadOnlyCompany },
 };
 
 /** @copydoc IConsoleCmdProc */

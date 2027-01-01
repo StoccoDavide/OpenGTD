@@ -1082,7 +1082,7 @@ struct GridOverviewWindow : GridTextWindow {
 	void OnClick([[maybe_unused]] Point pt, WidgetID widget, [[maybe_unused]] int click_count) override
 	{
 		if (!Company::IsValidID(_local_company)) return;
-		int tariff = GridGetCompanyState(_local_company).tariff;
+		int tariff = GridFindCompanyState(_local_company).tariff;
 		switch (widget) {
 			case WID_GRO_STATISTICS: ShowGridStatisticsGraph(); return;
 			case WID_GRO_TARIFF_DOWN: tariff = std::max(50, tariff - 10); break;

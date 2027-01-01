@@ -158,7 +158,7 @@ static bool TownSuppliedDone(CompanyID c)
 
 static bool TariffChangedDone(CompanyID c)
 {
-	return GridGetCompanyState(c).tariff != 100;
+	return GridFindCompanyState(c).tariff != 100;
 }
 
 static bool ReliableMonthDone(CompanyID c)
@@ -216,7 +216,7 @@ static const GridTutorialStep _tutorial_stability_steps[] = {
 
 static bool TariffHighDone(CompanyID c)
 {
-	return GridGetCompanyState(c).tariff >= GRID_ECONOMY_HIGH_TARIFF;
+	return GridFindCompanyState(c).tariff >= GRID_ECONOMY_HIGH_TARIFF;
 }
 
 static bool PriceOppositionDone(CompanyID)
@@ -227,7 +227,7 @@ static bool PriceOppositionDone(CompanyID)
 
 static bool TariffNormalDone(CompanyID c)
 {
-	return GridGetCompanyState(c).tariff <= 100;
+	return GridFindCompanyState(c).tariff <= 100;
 }
 
 static bool AcceptedLineDone(CompanyID c)
