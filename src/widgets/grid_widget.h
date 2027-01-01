@@ -24,6 +24,7 @@ enum GridToolbarWidgets : WidgetID {
 	WID_GRT_DEMOLISH, ///< Demolish.
 	WID_GRT_OVERLAY, ///< Cycle the grid overlay mode.
 	WID_GRT_OVERVIEW, ///< Open the grid overview.
+	WID_GRT_STATISTICS, ///< Open the grid statistics graph.
 };
 
 /** Widgets of the #GridOverviewWindow class. */
@@ -33,6 +34,7 @@ enum GridOverviewWidgets : WidgetID {
 	WID_GRO_SCROLLBAR, ///< Scrollbar of the panel.
 	WID_GRO_TARIFF_DOWN, ///< Lower the tariff.
 	WID_GRO_TARIFF_UP, ///< Raise the tariff.
+	WID_GRO_STATISTICS, ///< Open the grid statistics graph.
 };
 
 /** Widgets of the #GridStructureWindow class. */

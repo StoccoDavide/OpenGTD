@@ -42,6 +42,8 @@ std::optional<std::string_view> VideoDriver_Null::Start(const StringList &parm)
 		static std::vector<uint32_t> buffer;
 		buffer.assign(static_cast<size_t>(_screen.pitch) * _screen.height, 0);
 		_screen.dst_ptr = buffer.data();
+		/* There is no animation buffer; draw like during a giant screenshot (also makes 'screenshot viewport' work). */
+		_screen_disable_anim = true;
 		return std::nullopt;
 	}
 

@@ -178,6 +178,7 @@ struct ViewportDrawer {
 	ParentSpriteToDrawVector parent_sprites_to_draw;
 	ParentSpriteToSortVector parent_sprites_to_sort; ///< Parent sprite pointer array used for sorting
 	ChildScreenSpriteToDrawVector child_screen_sprites_to_draw;
+	std::vector<ViewportProceduralSprite> procedural_sprites; ///< OpenGTD: procedural sprites, referenced by their parent sprites.
 
 	int last_child;
 
@@ -745,6 +746,79 @@ void AddSortableSpriteToDraw(SpriteID image, PaletteID pal, int x, int y, int z,
 	_vd.last_child = LAST_CHILD_PARENT;
 
 	if (_vd.combine_sprites == SpriteCombineMode::Pending) _vd.combine_sprites = SpriteCombineMode::Active;
+}
+
+/**
+ * Marker in ParentSpriteToDraw::sub of a parent sprite that is a procedural sprite (OpenGTD);
+ * ParentSpriteToDraw::pal is then the index in ViewportDrawer::procedural_sprites.
+ */
+static const SubSprite _procedural_sprite_marker{};
+
+/**
+ * Add a procedural sprite: something drawn with drawing primitives, depth sorted with the other sprites like a parent sprite (OpenGTD).
+ * @param sprite The draw procedure and its parameters.
+ * @param bb_min Minimal world coordinates of the bounding box (included).
+ * @param bb_max Maximal world coordinates of the bounding box (included).
+ * @param screen Extent of the drawing in viewport coordinates (as returned by #RemapCoords), to skip it when not visible.
+ */
+void AddSortableProceduralToDraw(const ViewportProceduralSprite &sprite, const Coord3D<int32_t> &bb_min, const Coord3D<int32_t> &bb_max, const Rect &screen)
+{
+	if (_vd.combine_sprites == SpriteCombineMode::Active) return;
+
+	if (screen.left >= _vd.dpi.left + _vd.dpi.width ||
+	    screen.right < _vd.dpi.left ||
+	    screen.top >= _vd.dpi.top + _vd.dpi.height ||
+	    screen.bottom < _vd.dpi.top) {
+		return;
+	}
+
+	_vd.last_child = LAST_CHILD_NONE;
+
+	ParentSpriteToDraw &ps = _vd.parent_sprites_to_draw.emplace_back();
+	ps.x = ps.left = screen.left;
+	ps.y = ps.top = screen.top;
+	ps.image = SPR_EMPTY_BOUNDING_BOX;
+	ps.pal = static_cast<PaletteID>(_vd.procedural_sprites.size());
+	ps.sub = &_procedural_sprite_marker;
+	ps.xmin = bb_min.x;
+	ps.ymin = bb_min.y;
+	ps.zmin = bb_min.z;
+	ps.xmax = bb_max.x;
+	ps.ymax = bb_max.y;
+	ps.zmax = bb_max.z;
+	ps.first_child = LAST_CHILD_NONE;
+	_vd.procedural_sprites.push_back(sprite);
+}
+
+/**
+ * Position of a world point in the drawing area of a procedural sprite.
+ * @param x World X coordinate.
+ * @param y World Y coordinate.
+ * @param z World Z coordinate.
+ * @param zoom Zoom level passed to the draw procedure.
+ * @return Position to draw at.
+ */
+Point ViewportProceduralPoint(int x, int y, int z, ZoomLevel zoom)
+{
+	Point pt = RemapCoords(x, y, z);
+	return {UnScaleByZoom(pt.x, zoom), UnScaleByZoom(pt.y, zoom)};
+}
+
+/**
+ * Draw a procedural sprite.
+ * @param ps The procedural sprite.
+ */
+static void DrawProceduralSprite(const ViewportProceduralSprite &ps)
+{
+	ZoomLevel zoom = _vd.dpi.zoom;
+	DrawPixelInfo dp = _vd.dpi;
+	dp.zoom = ZoomLevel::Min;
+	dp.left = UnScaleByZoom(_vd.dpi.left, zoom);
+	dp.top = UnScaleByZoom(_vd.dpi.top, zoom);
+	dp.width = UnScaleByZoom(_vd.dpi.width, zoom);
+	dp.height = UnScaleByZoom(_vd.dpi.height, zoom);
+	AutoRestoreBackup cur_dpi(_cur_dpi, &dp);
+	ps.proc(ps, zoom);
 }
 
 /**
@@ -1721,7 +1795,11 @@ static void ViewportSortParentSprites(ParentSpriteToSortVector *psdv)
 static void ViewportDrawParentSprites(const ParentSpriteToSortVector *psd, const ChildScreenSpriteToDrawVector *csstdv)
 {
 	for (const ParentSpriteToDraw *ps : *psd) {
-		if (ps->image != SPR_EMPTY_BOUNDING_BOX) DrawSpriteViewport(ps->image, ps->pal, ps->x, ps->y, ps->sub);
+		if (ps->sub == &_procedural_sprite_marker) {
+			DrawProceduralSprite(_vd.procedural_sprites[ps->pal]);
+		} else if (ps->image != SPR_EMPTY_BOUNDING_BOX) {
+			DrawSpriteViewport(ps->image, ps->pal, ps->x, ps->y, ps->sub);
+		}
 
 		int child_idx = ps->first_child;
 		while (child_idx >= 0) {

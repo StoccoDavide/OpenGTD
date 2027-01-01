@@ -6200,3 +6200,30 @@ STR_GRID_TUTORIAL_GOAL_WIND                                     :Build a wind tu
 STR_NEWS_GRID_TUTORIAL_STEP                                     :{BIG_FONT}{BLACK}Tutorial step {NUM} of {NUM}:{}{RAW_STRING}
 STR_NEWS_GRID_TUTORIAL_DONE                                     :{BIG_FONT}{BLACK}Tutorial complete!{}You run your own power grid now. Watch the town window to keep the public on your side
 STR_NEWS_GRID_WEAK_REGION                                       :{BIG_FONT}{BLACK}A weak grid feeds {TOWN}!{}One long line and badly tuned governors make the region unstable. Retune the governors and strengthen the grid
+
+# ## OpenGTD statistics
+STR_GRID_STATS_CAPTION                                          :{WHITE}Grid statistics
+STR_GRID_STATS_BUTTON                                           :Statistics
+STR_GRID_STATS_BUTTON_TOOLTIP                                   :{BLACK}Show graphs of the monthly power grid statistics
+STR_GRID_STATS_COMPANY_TOOLTIP                                  :{BLACK}Show the statistics of one company or of the whole map
+STR_GRID_STATS_WHOLE_MAP                                        :Whole map
+STR_GRID_STATS_PAGE_TOOLTIP                                     :{BLACK}Select which statistics to show
+STR_GRID_STATS_PAGE_ENERGY                                      :Energy per month
+STR_GRID_STATS_PAGE_RELIABILITY                                 :Reliability
+STR_GRID_STATS_PAGE_FREQUENCY                                   :Frequency nadir
+STR_GRID_STATS_PAGE_MONEY                                       :Income and costs
+STR_GRID_STATS_SERIES_TOOLTIP                                   :{BLACK}Click to show or hide this line of the graph
+STR_GRID_STATS_SERIES_DEMAND                                    :Demand
+STR_GRID_STATS_SERIES_SERVED                                    :Served
+STR_GRID_STATS_SERIES_THERMAL                                   :Thermal
+STR_GRID_STATS_SERIES_WIND                                      :Wind
+STR_GRID_STATS_SERIES_SOLAR                                     :Solar
+STR_GRID_STATS_SERIES_BATTERY                                   :Battery
+STR_GRID_STATS_SERIES_RELIABILITY                               :Demand served
+STR_GRID_STATS_SERIES_NADIR                                     :Lowest frequency
+STR_GRID_STATS_SERIES_INCOME                                    :Income
+STR_GRID_STATS_SERIES_COSTS                                     :Costs
+STR_GRID_STATS_SERIES_PROFIT                                    :Profit
+STR_GRID_STATS_Y_MWH                                            :{COMMA} MWh
+STR_GRID_STATS_Y_PERCENT                                        :{COMMA}%
+STR_GRID_STATS_Y_MHZ                                            :{COMMA} mHz

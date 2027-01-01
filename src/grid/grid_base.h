@@ -132,6 +132,18 @@ enum class GridLedger : uint8_t {
 };
 
 /** Per-company grid economy. */
+static constexpr uint GRID_STATS_MONTHS = 24; ///< Months of grid statistics kept per company.
+
+/** Grid statistics of a company for one month. */
+struct GridMonthStats {
+	Fix demand = 0; ///< Energy demanded at the company's substations (MWh).
+	Fix served = 0; ///< Energy served at the company's substations (MWh).
+	std::array<Fix, to_underlying(GridPlantKind::End)> generation{}; ///< Energy generated per plant kind (MWh; batteries: discharged energy).
+	Fix nadir = 0; ///< Lowest frequency deviation of the month's dynamic events (Hz, 0 = no event).
+	Money income = 0; ///< Electricity sales.
+	Money costs = 0; ///< Fuel, maintenance and penalties.
+};
+
 struct GridCompanyState {
 	uint16_t tariff = 100; ///< Electricity tariff in percent of the standard price.
 	std::array<Fix, to_underlying(GridLedger::End)> pending{}; ///< Accumulated, not yet booked amounts (positive = cost).
@@ -139,6 +151,9 @@ struct GridCompanyState {
 	std::array<Money, to_underlying(GridLedger::End)> last_money{}; ///< Booked last month.
 	Fix month_energy = 0; ///< Energy sold this month (MWh).
 	Fix last_energy = 0; ///< Energy sold last month (MWh).
+	GridMonthStats cur_stats{}; ///< Statistics of the current month.
+	std::array<GridMonthStats, GRID_STATS_MONTHS> old_stats{}; ///< Statistics of the past months, newest first.
+	uint8_t num_old_stats = 0; ///< Number of valid entries in #old_stats.
 };
 
 /** Per-industry power supply statistics. */

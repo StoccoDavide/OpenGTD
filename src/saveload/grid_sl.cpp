@@ -183,6 +183,50 @@ struct GridCompanyStateSL : GridCompanyState {
 	CompanyID company = CompanyID::Invalid(); ///< Company of this ledger.
 };
 
+/** Statistics of the current month of a company's grid. */
+class SlGridCompanyStats : public DefaultSaveLoadHandler<SlGridCompanyStats, GridCompanyStateSL> {
+public:
+	static inline const SaveLoad description[] = {
+		SaveLoad::Variable<VarFileType::I64>("demand", SLE_OBJECT_ADDRESS(GridMonthStats, demand), SaveLoadVersion::GridStatistics),
+		SaveLoad::Variable<VarFileType::I64>("served", SLE_OBJECT_ADDRESS(GridMonthStats, served), SaveLoadVersion::GridStatistics),
+		SaveLoad::Array<VarFileType::I64, to_underlying(GridPlantKind::End)>("generation", SLE_OBJECT_ADDRESS(GridMonthStats, generation), SaveLoadVersion::GridStatistics),
+		SaveLoad::Variable<VarFileType::I64>("nadir", SLE_OBJECT_ADDRESS(GridMonthStats, nadir), SaveLoadVersion::GridStatistics),
+		SaveLoad::Variable<VarFileType::I64>("income", SLE_OBJECT_ADDRESS(GridMonthStats, income), SaveLoadVersion::GridStatistics),
+		SaveLoad::Variable<VarFileType::I64>("costs", SLE_OBJECT_ADDRESS(GridMonthStats, costs), SaveLoadVersion::GridStatistics),
+	};
+	static inline const SaveLoadCompatTable compat_description = {};
+
+	void Save(GridCompanyStateSL *cs) const override
+	{
+		SlObject(&cs->cur_stats, this->GetDescription());
+	}
+
+	void Load(GridCompanyStateSL *cs) const override
+	{
+		SlObject(&cs->cur_stats, this->GetLoadDescription());
+	}
+};
+
+/** Statistics of the past months of a company's grid. */
+class SlGridCompanyOldStats : public SlGridCompanyStats {
+public:
+	void Save(GridCompanyStateSL *cs) const override
+	{
+		SlSetStructListLength(cs->num_old_stats);
+		for (uint i = 0; i < cs->num_old_stats; i++) {
+			SlObject(&cs->old_stats[i], this->GetDescription());
+		}
+	}
+
+	void Load(GridCompanyStateSL *cs) const override
+	{
+		cs->num_old_stats = static_cast<uint8_t>(SlGetStructListLength(GRID_STATS_MONTHS));
+		for (uint i = 0; i < cs->num_old_stats; i++) {
+			SlObject(&cs->old_stats[i], this->GetLoadDescription());
+		}
+	}
+};
+
 static const SaveLoad _grid_company_desc[] = {
 	SaveLoad::Variable<VarFileType::U8>("company", SLE_OBJECT_ADDRESS(GridCompanyStateSL, company), SaveLoadVersion::GridEconomy),
 	SaveLoad::Variable<VarFileType::U16>("tariff", SLE_OBJECT_ADDRESS(GridCompanyStateSL, tariff), SaveLoadVersion::GridEconomy),
@@ -191,6 +235,8 @@ static const SaveLoad _grid_company_desc[] = {
 	SaveLoad::Array<VarFileType::I64, 4>("last_money", SLE_OBJECT_ADDRESS(GridCompanyStateSL, last_money), SaveLoadVersion::GridEconomy),
 	SaveLoad::Variable<VarFileType::I64>("month_energy", SLE_OBJECT_ADDRESS(GridCompanyStateSL, month_energy), SaveLoadVersion::GridEconomy),
 	SaveLoad::Variable<VarFileType::I64>("last_energy", SLE_OBJECT_ADDRESS(GridCompanyStateSL, last_energy), SaveLoadVersion::GridEconomy),
+	SaveLoad::Struct<SlGridCompanyStats>("stats", SaveLoadVersion::GridStatistics),
+	SaveLoad::StructList<SlGridCompanyOldStats>("old_stats", SaveLoadVersion::GridStatistics),
 };
 
 /** Per-company grid ledger. */

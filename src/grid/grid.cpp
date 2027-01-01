@@ -358,6 +358,16 @@ uint64_t GridStateHash()
 		for (Fix v : cs.pending) HashMix(h, static_cast<uint64_t>(v));
 		for (Money v : cs.month_money) HashMix(h, static_cast<uint64_t>(v));
 		HashMix(h, static_cast<uint64_t>(cs.month_energy));
+		HashMix(h, cs.num_old_stats);
+		for (uint i = 0; i <= cs.num_old_stats; i++) {
+			const GridMonthStats &st = i == 0 ? cs.cur_stats : cs.old_stats[i - 1];
+			HashMix(h, static_cast<uint64_t>(st.demand));
+			HashMix(h, static_cast<uint64_t>(st.served));
+			for (Fix v : st.generation) HashMix(h, static_cast<uint64_t>(v));
+			HashMix(h, static_cast<uint64_t>(st.nadir));
+			HashMix(h, static_cast<uint64_t>(st.income));
+			HashMix(h, static_cast<uint64_t>(st.costs));
+		}
 	}
 	for (const Object *o : Object::Iterate()) {
 		if (!IsGridObjectType(o->type)) continue;

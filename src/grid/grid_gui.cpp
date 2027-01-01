@@ -38,6 +38,7 @@
 #include "../core/backup_type.hpp"
 #include "grid_sim.h"
 #include "../newgrf_object.h"
+#include "../graph_gui.h"
 
 #include "../table/strings.h"
 #include "../table/sprites.h"
@@ -372,6 +373,10 @@ struct GridToolbarWindow : Window {
 				ShowGridOverviewWindow();
 				break;
 
+			case WID_GRT_STATISTICS:
+				ShowGridStatisticsGraph();
+				break;
+
 			default: break;
 		}
 	}
@@ -527,6 +532,7 @@ static constexpr std::initializer_list<NWidgetPart> _nested_grid_toolbar_widgets
 		NWidget(WWT_IMGBTN, Colours::DarkGreen, WID_GRT_DEMOLISH), SetToolbarMinimalSize(1), SetFill(0, 1), SetSpriteTip(SPR_IMG_DYNAMITE, STR_TOOLTIP_DEMOLISH_BUILDINGS_ETC),
 		NWidget(WWT_PUSHTXTBTN, Colours::DarkGreen, WID_GRT_OVERLAY), SetFill(0, 1), SetToolTip(STR_GRID_TOOLBAR_OVERLAY_TOOLTIP),
 		NWidget(WWT_PUSHTXTBTN, Colours::DarkGreen, WID_GRT_OVERVIEW), SetFill(0, 1), SetStringTip(STR_GRID_TOOLBAR_OVERVIEW, STR_GRID_TOOLBAR_OVERVIEW_TOOLTIP),
+		NWidget(WWT_PUSHTXTBTN, Colours::DarkGreen, WID_GRT_STATISTICS), SetFill(0, 1), SetStringTip(STR_GRID_STATS_BUTTON, STR_GRID_STATS_BUTTON_TOOLTIP),
 	EndContainer(),
 };
 
@@ -624,6 +630,7 @@ struct GridOverviewWindow : GridTextWindow {
 		if (!Company::IsValidID(_local_company)) return;
 		int tariff = GridGetCompanyState(_local_company).tariff;
 		switch (widget) {
+			case WID_GRO_STATISTICS: ShowGridStatisticsGraph(); return;
 			case WID_GRO_TARIFF_DOWN: tariff = std::max(50, tariff - 10); break;
 			case WID_GRO_TARIFF_UP: tariff = std::min(300, tariff + 10); break;
 			default: return;
@@ -657,6 +664,7 @@ static constexpr std::initializer_list<NWidgetPart> _nested_grid_overview_widget
 	NWidget(NWID_HORIZONTAL),
 		NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_GRO_TARIFF_DOWN), SetFill(1, 1), SetStringTip(STR_GRID_OVERVIEW_TARIFF_DOWN, STR_GRID_OVERVIEW_TARIFF_TOOLTIP),
 		NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_GRO_TARIFF_UP), SetFill(1, 1), SetStringTip(STR_GRID_OVERVIEW_TARIFF_UP, STR_GRID_OVERVIEW_TARIFF_TOOLTIP),
+		NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_GRO_STATISTICS), SetFill(1, 1), SetStringTip(STR_GRID_STATS_BUTTON, STR_GRID_STATS_BUTTON_TOOLTIP),
 		NWidget(WWT_RESIZEBOX, Colours::Grey),
 	EndContainer(),
 };
