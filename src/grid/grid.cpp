@@ -203,6 +203,23 @@ void GridOnStructureBuilt(TileIndex tile, ObjectType type, Owner owner)
 }
 
 /**
+ * Create the missing plants of power plant objects. Savegames from GridBase until before
+ * GridSimulation have wind turbines, solar farms and batteries but no plants.
+ */
+void GridCreateMissingObjectPlants()
+{
+	std::set<TileIndex> have_plant;
+	for (const GridPlant *p : GridPlant::Iterate()) {
+		if (!p->IsIndustryPlant()) have_plant.insert(p->tile);
+	}
+	for (const Object *o : Object::Iterate()) {
+		TileIndex tile = o->location.tile;
+		if (GridPlantTypeForObject(o->type) == GridPlantType::End || have_plant.contains(tile)) continue;
+		GridOnStructureBuilt(tile, o->type, GetTileOwner(tile));
+	}
+}
+
+/**
  * Called when a grid structure is removed (demolished, flooded or bankrupt owner).
  * Removes all spans ending at the structure.
  * @param tile Tile of the structure.

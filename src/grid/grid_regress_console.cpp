@@ -15,6 +15,7 @@
 #include "../company_func.h"
 #include "../core/backup_type.hpp"
 #include "../object_base.h"
+#include "../object_map.h"
 #include "../object_cmd.h"
 #include "../landscape_cmd.h"
 #include "../town.h"
@@ -26,6 +27,7 @@
 #include "grid_cmd.h"
 #include "grid_console.h"
 #include "grid_sim.h"
+#include "grid_plant_types.h"
 #include "grid_planner.h"
 #include "grid_planner_cmd.h"
 
@@ -334,6 +336,39 @@ static std::string GridRegressInitReset()
 	return {};
 }
 
+/**
+ * Loading a savegame from before the grid plants (GridBase until before GridSimulation) creates the
+ * plants of its wind turbines, solar farms and batteries. No such save exists, so the plants are
+ * removed from a new game and recreated by the load conversion.
+ * @return Empty string on success, else the failure reason.
+ */
+static std::string GridRegressMissingPlants()
+{
+	Company::Get(_current_company)->money = INT64_MAX / 4;
+	TileIndex centre = TileXY(Map::SizeX() / 2, Map::SizeY() / 2);
+	std::vector<TileIndex> tiles;
+	for (ObjectType type : { OBJECT_WIND_TURBINE, OBJECT_SOLAR_FARM, OBJECT_BATTERY }) {
+		TileIndex t = GridConsoleBuildNear(centre, type, 20);
+		if (t == INVALID_TILE) return "could not build a plant object";
+		tiles.push_back(t);
+	}
+	for (GridPlant *p : GridPlant::Iterate()) {
+		if (!p->IsIndustryPlant()) delete p;
+	}
+	GridCreateMissingObjectPlants();
+	GridCreateMissingObjectPlants(); // must not create a second plant
+	for (TileIndex t : tiles) {
+		uint found = 0;
+		for (const GridPlant *p : GridPlant::Iterate()) {
+			if (p->IsIndustryPlant() || p->tile != t) continue;
+			found++;
+			if (p->owner != _current_company || p->type != GridPlantTypeForObject(GetObjectType(t))) return "recreated plant has the wrong owner or type";
+		}
+		if (found != 1) return fmt::format("{} plants for the object at tile {}", found, t.base());
+	}
+	return {};
+}
+
 /** A regression test case. */
 struct GridRegressCase {
 	std::string_view name; ///< Name on the console.
@@ -349,6 +384,7 @@ static const GridRegressCase _grid_regress_cases[] = {
 	{ "thermal_orphan", GridRegressThermalOrphan },
 	{ "change_owner", GridRegressChangeOwner },
 	{ "init_reset", GridRegressInitReset },
+	{ "missing_plants", GridRegressMissingPlants },
 };
 
 /** @copydoc IConsoleCmdProc */

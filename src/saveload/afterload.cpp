@@ -66,6 +66,7 @@
 #include "saveload_func.h"
 #include "saveload_internal.h"
 #include "object_sl_grid.h"
+#include "../grid/grid.h"
 
 #include <signal.h>
 
@@ -3049,6 +3050,9 @@ bool AfterLoadGame()
 			o->type = ConvertSavegameObjectType(o->type, old_offset);
 		}
 	}
+
+	/* Grid plants were introduced after the wind, solar and battery objects. */
+	if (IsSavegameVersionBefore(SaveLoadVersion::GridSimulation)) GridCreateMissingObjectPlants();
 
 	/* Beyond this point, tile types which can be accessed by vehicles must be in a valid state. */
 

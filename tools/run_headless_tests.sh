@@ -255,6 +255,7 @@ L=$(run regress_readonly_company 2 4242 tests/headless/regress_readonly_company 
 L=$(run regress_thermal_orphan 2 4242 tests/headless/regress_thermal_orphan -g); check "power station without a substation has no owner and costs no maintenance" "GTD_REGRESS thermal_orphan PASS" "$L"
 L=$(run regress_change_owner 2 4242 tests/headless/regress_change_owner -g); check "merged company ledger moves its pending amounts and is removed" "GTD_REGRESS change_owner PASS" "$L"
 L=$(run regress_init_reset 2 4242 tests/headless/regress_init_reset -g); check "test demand scale and rating divisor reset for a new game" "GTD_REGRESS init_reset PASS" "$L"
+L=$(run regress_missing_plants 2 4242 tests/headless/regress_missing_plants -g -t 2015); check "plants recreated for plant objects of saves before grid plants" "GTD_REGRESS missing_plants PASS" "$L"
 
 # Multiplayer: dedicated server and client, grid built with network commands, no desync.
 if tools/mp_test.sh 24 > run/tests/mp.log 2>&1; then sed 's/^PASS /PASS multiplayer: /' run/tests/mp.log | grep "^PASS"; else echo "FAIL multiplayer"; cat run/tests/mp.log; FAIL=1; fi
