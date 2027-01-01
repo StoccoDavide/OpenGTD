@@ -20,6 +20,7 @@
 #include "../core/backup_type.hpp"
 #include "../core/string_consumer.hpp"
 #include "../object_cmd.h"
+#include "../misc_cmd.h"
 #include "../landscape_cmd.h"
 #include "../object_base.h"
 #include "../industry.h"
@@ -273,6 +274,8 @@ static std::string GridNetBuild(std::string_view stage)
 		TileIndex s1 = GridFindObjectSite(station_centre, OBJECT_SUBSTATION, 6);
 		TileIndex s2 = GridFindObjectSite(town->xy, OBJECT_SUBSTATION, 8);
 		if (s1 == INVALID_TILE || s2 == INVALID_TILE) return fmt::format("no substation site (company {})", _current_company.base());
+		/* Take the maximum loan first: grid structures are expensive. */
+		Command<Commands::IncreaseLoan>::Post(LoanCommand::Max, static_cast<Money>(0));
 		Command<Commands::BuildObject>::Post(s1, OBJECT_SUBSTATION, 0);
 		Command<Commands::BuildObject>::Post(s2, OBJECT_SUBSTATION, 0);
 		/* Plants and a pylon next to the town substation; sites are searched away from it so they do not take its tile. */
@@ -303,7 +306,7 @@ static std::string GridNetBuild(std::string_view stage)
 			}
 			if (o->type == OBJECT_PYLON && pylon == INVALID_TILE) pylon = t;
 		}
-		if (s1 == INVALID_TILE || s2 == INVALID_TILE) return "substations missing";
+		if (s1 == INVALID_TILE || s2 == INVALID_TILE) return fmt::format("substations missing (money {})", Company::Get(_local_company)->money);
 		Command<Commands::BuildPowerRoute>::Post(s1, s2, GridRouteProfile::Balanced);
 		if (pylon != INVALID_TILE) {
 			Command<Commands::BuildPowerLine>::Post(s2, pylon);

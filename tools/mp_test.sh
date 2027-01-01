@@ -13,7 +13,7 @@ rm -rf "$DIR"
 for side in server client; do
 	mkdir -p "$DIR/$side/scripts" "$DIR/$side/baseset"
 	cp "$ROOT/build/baseset/opengfx-7.1.tar" "$DIR/$side/baseset/"
-	printf '[gui]\nautosave = off\nautosave_on_exit = false\n[network]\nserver_port = %s\nserver_game_type = local\n' "$PORT" > "$DIR/$side/openttd.cfg"
+	printf '[gui]\nautosave = off\nautosave_on_exit = false\n[difficulty]\nmax_loan = 5000000\n[network]\nserver_port = %s\nserver_game_type = local\n' "$PORT" > "$DIR/$side/openttd.cfg"
 	# Private settings are not read from openttd.cfg: set them before the network starts.
 	printf 'name gtd_%s\nserver_name gtd_test\nsetting use_relay_service never\n' "$side" > "$DIR/$side/scripts/autoexec.scr"
 done
