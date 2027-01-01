@@ -2153,6 +2153,7 @@ struct GridStatisticsGraphWindow : BaseGraphWindow {
 		StringID label; ///< Name of the series.
 		Colours colour; ///< Colour of the line.
 		OverflowSafeInt64 (*value)(const GridMonthStats &st); ///< Value of a month, or #INVALID_DATAPOINT when undefined.
+		uint8_t dash; ///< Dash length of the line, 0 = solid.
 	};
 
 	/** A selectable set of series sharing one vertical axis. */
@@ -2177,27 +2178,28 @@ struct GridStatisticsGraphWindow : BaseGraphWindow {
 	static OverflowSafeInt64 Houses(const GridMonthStats &st) { return st.houses; }
 
 	static constexpr Series ENERGY_SERIES[] = {
-		{STR_GRID_STATS_SERIES_DEMAND, Colours::Red, &Demand},
-		{STR_GRID_STATS_SERIES_SERVED, Colours::Green, &Served},
-		{STR_GRID_STATS_SERIES_THERMAL, Colours::Brown, &Thermal},
-		{STR_GRID_STATS_SERIES_WIND, Colours::LightBlue, &Wind},
-		{STR_GRID_STATS_SERIES_SOLAR, Colours::Yellow, &Solar},
-		{STR_GRID_STATS_SERIES_BATTERY, Colours::Purple, &Battery},
+		{STR_GRID_STATS_SERIES_THERMAL, Colours::Brown, &Thermal, 0},
+		{STR_GRID_STATS_SERIES_WIND, Colours::LightBlue, &Wind, 0},
+		{STR_GRID_STATS_SERIES_SOLAR, Colours::Yellow, &Solar, 0},
+		{STR_GRID_STATS_SERIES_BATTERY, Colours::Purple, &Battery, 0},
+		/* Drawn last, on top of the generation they usually equal. */
+		{STR_GRID_STATS_SERIES_DEMAND, Colours::Red, &Demand, 0},
+		{STR_GRID_STATS_SERIES_SERVED, Colours::Green, &Served, 2},
 	};
 	static constexpr Series RELIABILITY_SERIES[] = {
-		{STR_GRID_STATS_SERIES_RELIABILITY, Colours::Green, &Reliability},
+		{STR_GRID_STATS_SERIES_RELIABILITY, Colours::Green, &Reliability, 0},
 	};
 	static constexpr Series FREQUENCY_SERIES[] = {
-		{STR_GRID_STATS_SERIES_NADIR, Colours::Red, &Nadir},
+		{STR_GRID_STATS_SERIES_NADIR, Colours::Red, &Nadir, 0},
 	};
 	static constexpr Series MONEY_SERIES[] = {
-		{STR_GRID_STATS_SERIES_INCOME, Colours::Green, &Income},
-		{STR_GRID_STATS_SERIES_COSTS, Colours::Red, &Costs},
-		{STR_GRID_STATS_SERIES_PROFIT, Colours::White, &Profit},
+		{STR_GRID_STATS_SERIES_INCOME, Colours::Green, &Income, 0},
+		{STR_GRID_STATS_SERIES_COSTS, Colours::Red, &Costs, 0},
+		{STR_GRID_STATS_SERIES_PROFIT, Colours::White, &Profit, 0},
 	};
 	static constexpr Series TOWN_SERIES[] = {
-		{STR_GRID_STATS_SERIES_POPULATION, Colours::Blue, &Population},
-		{STR_GRID_STATS_SERIES_HOUSES, Colours::Orange, &Houses},
+		{STR_GRID_STATS_SERIES_POPULATION, Colours::Blue, &Population, 0},
+		{STR_GRID_STATS_SERIES_HOUSES, Colours::Orange, &Houses, 0},
 	};
 	static constexpr Page PAGES[] = {
 		{STR_GRID_STATS_PAGE_ENERGY, STR_GRID_STATS_Y_MWH, ENERGY_SERIES},
@@ -2281,6 +2283,7 @@ struct GridStatisticsGraphWindow : BaseGraphWindow {
 				size.height = static_cast<uint>(this->line_height * rows);
 				resize.width = 0;
 				resize.height = 0;
+				this->GetWidget<NWidgetCore>(widget)->SetMatrixDimension(1, static_cast<uint32_t>(rows));
 				break;
 			}
 
@@ -2452,7 +2455,7 @@ struct GridStatisticsGraphWindow : BaseGraphWindow {
 			dataset.colour = GetColourGradient(s.colour, Shade::Lighter);
 			dataset.exclude_bit = index++;
 			dataset.range_bit = 0;
-			dataset.dash = 0;
+			dataset.dash = s.dash;
 			for (int i = 0; i < nums; i++) {
 				/* Oldest month on the left. */
 				GridMonthStats st;
