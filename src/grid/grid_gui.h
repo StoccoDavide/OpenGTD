@@ -35,6 +35,9 @@ void ShowGridOverviewWindow();
 void ShowGridPlannerWindow(TileIndex from, TileIndex to);
 void ShowGridStructureWindow(TileIndex tile);
 void DrawGridViewportOverlay(const Viewport &vp, const DrawPixelInfo *dpi);
+void ViewportAddGridWires(const DrawPixelInfo *dpi);
+struct TileInfo;
+void DrawGridStructureTile(const TileInfo *ti, ObjectType type);
 void GridGuiOnStep();
 
 void CcGridBuildPylonForLine(Commands cmd, const CommandCost &result, TileIndex tile, ObjectType type, uint8_t view);

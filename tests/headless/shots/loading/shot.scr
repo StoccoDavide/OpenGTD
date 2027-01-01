@@ -1,0 +1,5 @@
+gtd_show closeall
+gtd_show scenario
+zoomto 3
+gtd_overlay loading
+screenshot viewport no_con loading

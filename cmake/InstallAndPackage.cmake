@@ -24,6 +24,24 @@ install(TARGETS openttd
         )
 
 if (NOT EMSCRIPTEN)
+    # OpenGTD: packages must be self-sufficient, so the OpenGFX base set has to
+    # be in ${CMAKE_BINARY_DIR}/baseset (tools/fetch_opengfx.sh puts it there).
+    # Warn at configure time and fail the install (and so cpack) without it.
+    file(GLOB OPENGTD_BASESET_TARS "${CMAKE_BINARY_DIR}/baseset/opengfx-*.tar")
+    if(NOT OPENGTD_BASESET_TARS)
+        message(WARNING "OpenGFX base set not found in ${CMAKE_BINARY_DIR}/baseset. "
+            "Run 'tools/fetch_opengfx.sh ${CMAKE_BINARY_DIR}' before 'cmake --install' or 'cpack'; "
+            "installing or packaging without it fails, as the game cannot start without base graphics.")
+    endif()
+    install(CODE
+            "
+                file(GLOB OPENGTD_BASESET_TARS \"${CMAKE_BINARY_DIR}/baseset/opengfx-*.tar\")
+                if(NOT OPENGTD_BASESET_TARS)
+                    message(FATAL_ERROR \"OpenGTD packaging: the OpenGFX base set is missing from ${CMAKE_BINARY_DIR}/baseset. Run tools/fetch_opengfx.sh ${CMAKE_BINARY_DIR} first.\")
+                endif()
+            "
+            COMPONENT language_files)
+
     # Emscripten embeds these files in openttd.data.
     # See CMakeLists.txt in the root.
     install(DIRECTORY
@@ -36,6 +54,31 @@ if (NOT EMSCRIPTEN)
             COMPONENT language_files
             REGEX "ai/[^\.]+$" EXCLUDE # Ignore subdirs in ai dir
     )
+
+    # OpenGTD: the base set's license and readme, also outside the tar.
+    install(CODE
+            "
+                file(GLOB OPENGTD_BASESET_TARS \"${CMAKE_BINARY_DIR}/baseset/opengfx-*.tar\")
+                foreach(OPENGTD_TAR IN LISTS OPENGTD_BASESET_TARS)
+                    set(OPENGTD_TMP \"${CMAKE_BINARY_DIR}/opengfx-docs\")
+                    file(REMOVE_RECURSE \"\${OPENGTD_TMP}\")
+                    file(ARCHIVE_EXTRACT INPUT \"\${OPENGTD_TAR}\" DESTINATION \"\${OPENGTD_TMP}\" PATTERNS \"*/license.txt\" \"*/readme.txt\" \"*/changelog.txt\")
+                    file(GLOB OPENGTD_DOCS \"\${OPENGTD_TMP}/*/*.txt\")
+                    file(INSTALL DESTINATION \"\${CMAKE_INSTALL_PREFIX}/${DOCS_DESTINATION_DIR}/docs/opengfx\" TYPE FILE FILES \${OPENGTD_DOCS})
+                endforeach()
+            "
+            COMPONENT docs)
+
+    # OpenGTD: shipped scenarios. "Play Scenario" lists only *.scn files (see
+    # FiosGetScenarioListCallback), so they are installed with that extension.
+    file(GLOB OPENGTD_SCENARIOS "${CMAKE_SOURCE_DIR}/scenario/*.sav")
+    foreach(OPENGTD_SCENARIO IN LISTS OPENGTD_SCENARIOS)
+        get_filename_component(OPENGTD_SCENARIO_NAME "${OPENGTD_SCENARIO}" NAME_WE)
+        install(FILES ${OPENGTD_SCENARIO}
+                DESTINATION ${DATA_DESTINATION_DIR}/scenario
+                RENAME ${OPENGTD_SCENARIO_NAME}.scn
+                COMPONENT language_files)
+    endforeach()
 else()
     install(FILES
                 ${CMAKE_BINARY_DIR}/openttd.js
@@ -49,6 +92,7 @@ endif()
 install(FILES
                 ${CMAKE_SOURCE_DIR}/COPYING.md
                 ${CMAKE_SOURCE_DIR}/README.md
+                ${CMAKE_SOURCE_DIR}/INSTALL.md
                 ${CMAKE_SOURCE_DIR}/CREDITS.md
                 ${CMAKE_SOURCE_DIR}/CONTRIBUTING.md
                 ${CMAKE_SOURCE_DIR}/changelog.md
@@ -72,6 +116,12 @@ install(FILES
                 ${CMAKE_SOURCE_DIR}/docs/obg_format.txt
                 ${CMAKE_SOURCE_DIR}/docs/obm_format.txt
                 ${CMAKE_SOURCE_DIR}/docs/obs_format.txt
+        DESTINATION ${DOCS_DESTINATION_DIR}/docs
+        COMPONENT docs)
+
+# OpenGTD documentation (manual, screenshots); evaluated at install time, so new files just work.
+install(DIRECTORY
+                ${CMAKE_SOURCE_DIR}/docs/opengtd
         DESTINATION ${DOCS_DESTINATION_DIR}/docs
         COMPONENT docs)
 
@@ -127,6 +177,9 @@ if(WIN32)
 endif()
 if(APPLE AND CMAKE_OSX_ARCHITECTURES)
     string(TOLOWER "${CMAKE_OSX_ARCHITECTURES}" ARCHITECTURE)
+elseif(APPLE)
+    # OpenGTD: name macOS packages x86_64/arm64 like Apple does, not amd64.
+    string(TOLOWER "${CMAKE_SYSTEM_PROCESSOR}" ARCHITECTURE)
 endif()
 
 set(CPACK_SYSTEM_NAME "${ARCHITECTURE}")
@@ -214,6 +267,9 @@ elseif(UNIX)
                 file(STRINGS "/etc/os-release" OS_RELEASE_CODENAME REGEX "^VERSION_CODENAME=")
                 string(REGEX MATCH "VERSION_CODENAME=(.*)" _ ${OS_RELEASE_CODENAME})
                 set(RELEASE_CODENAME ${CMAKE_MATCH_1})
+                file(STRINGS "/etc/os-release" OS_RELEASE_ID REGEX "^ID=")
+                string(REGEX MATCH "ID=\\\"?([^\\\"]+)" _ "${OS_RELEASE_ID}")
+                set(DISTRO_ID ${CMAKE_MATCH_1})
                 string(TOLOWER "${DISTRO_ID}-${RELEASE_CODENAME}" PLATFORM)
 
                 set(CPACK_GENERATOR "DEB")

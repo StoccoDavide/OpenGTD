@@ -6193,11 +6193,102 @@ STR_GRID_PLANNER_BUILD_CHEAP                                    :Build cheap
 STR_GRID_PLANNER_BUILD_BALANCED                                 :Build balanced
 STR_GRID_PLANNER_BUILD_ACCEPTED                                 :Build accepted
 STR_GRID_PLANNER_BUILD_TOOLTIP                                  :{BLACK}Build this route: pylons and lines are placed automatically
-STR_GRID_TUTORIAL_GOAL_TOWN_SUBSTATION                          :Build a substation near the centre of {TOWN}
-STR_GRID_TUTORIAL_GOAL_PLANT_SUBSTATION                         :Build a substation next to {INDUSTRY} to take over the power station
-STR_GRID_TUTORIAL_GOAL_CONNECT                                  :Connect both substations with power lines (Line tool) until {TOWN} receives electricity
-STR_GRID_TUTORIAL_GOAL_RELIABLE                                 :Keep {TOWN} supplied for a whole month with at least 98% reliability
-STR_GRID_TUTORIAL_GOAL_WIND                                     :Build a wind turbine within 6 tiles of one of your substations and let it produce power
-STR_NEWS_GRID_TUTORIAL_STEP                                     :{BIG_FONT}{BLACK}Tutorial step {NUM} of {NUM}:{}{RAW_STRING}
-STR_NEWS_GRID_TUTORIAL_DONE                                     :{BIG_FONT}{BLACK}Tutorial complete!{}You run your own power grid now. Watch the town window to keep the public on your side
 STR_NEWS_GRID_WEAK_REGION                                       :{BIG_FONT}{BLACK}A weak grid feeds {TOWN}!{}One long line and badly tuned governors make the region unstable. Retune the governors and strengthen the grid
+
+# ## OpenGTD help and tutorials
+STR_HELP_WINDOW_OPENGTD_MANUAL                                  :{BLACK}OpenGTD manual
+STR_HELP_WINDOW_OPENGTD_MANUAL_TOOLTIP                          :{BLACK}How to play OpenGTD: building a grid, the economy, public opinion, frequency and governors, and the tutorials
+STR_GRID_TOOLBAR_HELP                                           :?
+STR_GRID_TOOLBAR_HELP_TOOLTIP                                   :{BLACK}Open the OpenGTD player manual
+STR_GRID_TUTORIAL_SHOW_TOWN                                     :Show {TOWN}
+STR_GRID_TUTORIAL_SHOW_INDUSTRY                                 :Show {INDUSTRY}
+STR_NEWS_GRID_TUTORIAL_STEP                                     :{BIG_FONT}{BLACK}Tutorial step {NUM} of {NUM}:{}{RAW_STRING}
+STR_NEWS_GRID_TUTORIAL_DONE                                     :{BIG_FONT}{BLACK}Tutorial complete!{}See the Story Book for what to try next
+STR_GRID_TUTORIAL_STEP_TITLE                                    :Step {NUM} of {NUM}: {RAW_STRING}
+
+STR_GRID_TUTORIAL1_INTRO_TITLE                                  :Welcome to OpenGTD
+STR_GRID_TUTORIAL1_INTRO                                        :You run a young power company. {TOWN} has no electricity yet, and {INDUSTRY} nearby could supply it. In this tutorial you build a substation in the town and one at the power station, connect them with a power line, set your price, keep the supply reliable for a month and add a wind turbine.{}{}The Power Grid toolbar is open at game start; the Power grid button (pylon) on the main toolbar opens it again. In OpenGTD you build only the grid: towns and industries develop on their own. Each step appears in this Story Book and in the Goals list. The "?" button on the Power Grid toolbar opens the full manual.
+STR_GRID_TUTORIAL1_GOAL_TOWN_SUBSTATION                         :Build a substation near the centre of {TOWN}
+STR_GRID_TUTORIAL1_TITLE_TOWN_SUBSTATION                        :A substation for the town
+STR_GRID_TUTORIAL1_TEXT_TOWN_SUBSTATION                         :Towns buy electricity through a substation. A substation supplies every town whose centre is at most 12 tiles away; when several substations are in range, the closest one supplies the town.{}{}Click "Substation" on the Power Grid toolbar, then click a free tile near the centre of {TOWN}. The button below scrolls the map there.
+STR_GRID_TUTORIAL1_GOAL_PLANT_SUBSTATION                        :Build a substation next to {INDUSTRY} to take over the power station
+STR_GRID_TUTORIAL1_TITLE_PLANT_SUBSTATION                       :Take over the power station
+STR_GRID_TUTORIAL1_TEXT_PLANT_SUBSTATION                        :The power stations on the map have no owner. The company with the closest substation within 6 tiles of the power station runs it. A power station produces 40 MW per 16 production levels and burns coal or oil, which your company buys on the market (any fuel already delivered to the power station is used first).{}{}Build a substation within 6 tiles of {INDUSTRY}.
+STR_GRID_TUTORIAL1_GOAL_CONNECT                                 :Connect both substations with power lines (Line tool) until {TOWN} receives electricity
+STR_GRID_TUTORIAL1_TITLE_CONNECT                                :Build the power line
+STR_GRID_TUTORIAL1_TEXT_CONNECT                                 :Click "Line", then click your substation at the power station. Now click the land every few tiles towards {TOWN}: each click on empty land builds a pylon and strings a wire to it from the previous pylon. A span can be at most 10 tiles long. Finish with a click on the substation in the town.{}{}Click any substation or pylon to see its demand, generation and line flows. Tip: the "Planner" button plans a whole route between two substations for you.
+STR_GRID_TUTORIAL1_GOAL_TARIFF                                  :Open the grid overview and change your electricity tariff
+STR_GRID_TUTORIAL1_TITLE_TARIFF                                 :Set your price
+STR_GRID_TUTORIAL1_TEXT_TARIFF                                  :Electricity is sold every game hour. The overview shows the price of 100 MWh at your tariff; prices follow inflation. "Overview" on the Power Grid toolbar shows the tariff, the energy sold and the ledger: sales, fuel, maintenance and blackout penalties.{}{}Change the tariff with "Tariff +10%" or "Tariff -10%" (50% to 300%). A higher tariff earns more but slows the growth of the towns you supply and raises public opposition; a tariff below 100% makes towns grow faster.
+STR_GRID_TUTORIAL1_GOAL_RELIABLE                                :Keep {TOWN} supplied for a whole month with at least 98% reliability
+STR_GRID_TUTORIAL1_TITLE_RELIABLE                               :Reliable supply
+STR_GRID_TUTORIAL1_TEXT_RELIABLE                                :Reliability is the share of the town's demand you served during a month. Demand is 10 kW per inhabitant at the evening peak and follows a daily curve. Towns grow on their own from reliable, affordable power: with 98% or more the town grows fastest and its rating of your company improves; below 90% it grows slower, your rating drops, and you pay a penalty of twice the standard price for every MWh not delivered.{}{}Open the town window of {TOWN}: it shows who supplies the town, the reliability, the effect on growth and the public opposition with its causes.
+STR_GRID_TUTORIAL1_GOAL_WIND                                    :Build a wind turbine within 6 tiles of one of your substations and let it produce power
+STR_GRID_TUTORIAL1_TITLE_WIND                                   :Renewables
+STR_GRID_TUTORIAL1_TEXT_WIND                                    :Wind turbines (6 MW), solar farms (5 MW) and batteries (20 MW, 80 MWh) connect to your closest substation within 6 tiles. Renewables burn no fuel and are used first; wind follows the weather, solar the time of day, the season and the clouds. Batteries charge from surplus renewables and at night and help in the evening peak.{}{}Build a wind turbine within 6 tiles of one of your substations and wait for some wind.
+STR_GRID_TUTORIAL1_DONE_TITLE                                   :Tutorial complete
+STR_GRID_TUTORIAL1_DONE                                         :Well done: {TOWN} has a reliable power supply and will grow on its own. Keep the town happy, extend your grid to more towns and take over more power stations.{}{}Next, load the tutorials "Stability and governors" and "Economy and public opinion", or the challenge "weak region" (Load Game). The manual ("?" on the Power Grid toolbar) explains everything in detail.
+
+STR_GRID_TUTORIAL2_INTRO_TITLE                                  :Stability and governors
+STR_GRID_TUTORIAL2_INTRO                                        :A long line connects {INDUSTRY} with {TOWN}. The governors of the power station are tuned badly: gain 100 MW/Hz with a delay of 0.8 s. Whenever a line trips or the demand jumps (every morning), the frequency starts to swing, the swing grows and the region collapses into a blackout.{}{}In this tutorial you watch such an event, retune the governors and keep the frequency stable.
+STR_GRID_TUTORIAL2_GOAL_WATCH                                   :Watch the grid of {TOWN} until a frequency event (load shedding or collapse) happens
+STR_GRID_TUTORIAL2_TITLE_WATCH                                  :See the problem
+STR_GRID_TUTORIAL2_TEXT_WATCH                                   :Open the Power Grid toolbar and click the overlay button (it shows "Wires") until it shows "Stability". After every frequency event each substation gets a square: green is well damped, yellow weakly damped, orange poorly damped or a frequency dip of more than 0.5 Hz, red lost synchronism. The bigger the square, the bigger the swing.{}{}The morning demand rises quickly, so you will not wait long. A news message reports the event.
+STR_GRID_TUTORIAL2_GOAL_RETUNE                                  :Retune the governors of {INDUSTRY}: gain at most {NUM} MW/Hz and delay at most {NUM}.{NUM} s
+STR_GRID_TUTORIAL2_TITLE_RETUNE                                 :Retune the governors
+STR_GRID_TUTORIAL2_TEXT_RETUNE                                  :A governor raises the output of a power station when the frequency drops. The gain says how strongly it reacts (MW per Hz), the delay how late. Strong and late is the worst combination: the correction arrives when the frequency is already swinging back, and pushes the swing even further.{}{}Click your substation at {INDUSTRY}: the window shows the governor gain and delay of the power station. Use "Gain -" (10 MW/Hz per click) and "Delay -" (0.1 s per click). Rule of thumb: keep gain (MW/Hz) times delay (s) below about 6.
+STR_GRID_TUTORIAL2_GOAL_STABLE                                  :Keep the frequency of {TOWN} stable for 30 days: no collapse and no load shedding
+STR_GRID_TUTORIAL2_TITLE_STABLE                                 :Prove it
+STR_GRID_TUTORIAL2_TEXT_STABLE                                  :Every collapse or load shedding event restarts the 30 days. After the next demand ramp the squares of the stability overlay should be green or yellow. "Overview" on the Power Grid toolbar shows the last frequency event: the lowest and highest frequency deviation and the damping.
+STR_GRID_TUTORIAL2_DONE_TITLE                                   :Tutorial complete
+STR_GRID_TUTORIAL2_DONE                                         :The region around {TOWN} is stable again. Remember: governors with a moderate gain and a short delay, and a meshed grid (more than one line to a region), keep the frequency calm.{}{}Try the challenge "weak region" next: a longer line, wind turbines and the same badly tuned governors.
+
+STR_GRID_TUTORIAL3_INTRO_TITLE                                  :Economy and public opinion
+STR_GRID_TUTORIAL3_INTRO                                        :Your company already supplies {TOWN} from a nearby power station. In this tutorial you see how your price changes public opinion, and how the route planner keeps a new line out of sight of {TOWN}, your next customer.
+STR_GRID_TUTORIAL3_GOAL_TARIFF_UP                               :Raise the electricity tariff to at least 150%
+STR_GRID_TUTORIAL3_TITLE_TARIFF_UP                              :A higher price
+STR_GRID_TUTORIAL3_TEXT_TARIFF_UP                               :Open "Overview" on the Power Grid toolbar and click "Tariff +10%" until the tariff reads 150% or more. Your income per MWh grows in proportion to the tariff - but watch what {TOWN} thinks about it.
+STR_GRID_TUTORIAL3_GOAL_OPPOSITION                              :Open the town window of {TOWN} and wait for the monthly report: the high price raises public opposition
+STR_GRID_TUTORIAL3_TITLE_OPPOSITION                             :Public opinion
+STR_GRID_TUTORIAL3_TEXT_OPPOSITION                              :Click the town name of {TOWN}. The town window shows who supplies the town, the served and demanded power, last month's reliability and blackout hours, how the power supply changes growth, and the public opposition with its causes: pylons nearby, pollution, blackouts and a high price. Every 10% of tariff above 100% adds 2% opposition.{}{}Opposition is updated at the start of every month. It makes new grid construction near the town more expensive, and from 60% the town refuses new grid construction near it.
+STR_GRID_TUTORIAL3_GOAL_TARIFF_DOWN                             :Lower the electricity tariff to 100% or less
+STR_GRID_TUTORIAL3_TITLE_TARIFF_DOWN                            :Win the town back
+STR_GRID_TUTORIAL3_TEXT_TARIFF_DOWN                             :A high price brings money now, but it slows the growth of {TOWN} and makes the town hostile. Set the tariff back to 100% or lower: power cheaper than the standard price even makes towns grow faster.
+STR_GRID_TUTORIAL3_GOAL_ACCEPTED                                :Supply {TOWN} through a line that keeps out of the town: at most 2 pylons near the town (route planner, "accepted" route)
+STR_GRID_TUTORIAL3_TITLE_ACCEPTED                               :A line the town accepts
+STR_GRID_TUTORIAL3_TEXT_ACCEPTED                                :Build a substation within 12 tiles of the centre of {TOWN}. Then click "Planner" on the Power Grid toolbar and click two of your substations: the one at the power station and the new one. The planner draws three routes on the map and lists cost, length, pylons, opposition and houses nearby: cheap (red) goes straight through towns, balanced (yellow) avoids the worst, accepted (green) stays out of sight. Click "Build accepted".
+STR_GRID_TUTORIAL3_DONE_TITLE                                   :Tutorial complete
+STR_GRID_TUTORIAL3_DONE                                         :You know the levers of public opinion now: price, reliability, pollution and where you put your pylons. Keep opposition low and the towns will keep letting you build.
+
+STR_GRID_WEAK_INTRO_TITLE                                       :Challenge: the weak region
+STR_GRID_WEAK_INTRO                                             :{TOWN} hangs on one long line from {INDUSTRY}, with wind turbines and a battery in the town. The governors of the power station are tuned badly (gain 300 MW/Hz, delay 1.2 s), so every morning ramp and every line trip can collapse the region.{}{}Retune the governors (click your substation at the power station) so that the region survives the next morning ramp, then keep it supplied reliably. The manual ("?" on the Power Grid toolbar) has a walkthrough.
+
+# ## OpenGTD statistics
+STR_GRID_STATS_CAPTION                                          :{WHITE}Grid statistics
+STR_GRID_STATS_BUTTON                                           :Statistics
+STR_GRID_STATS_BUTTON_TOOLTIP                                   :{BLACK}Show graphs of the monthly power grid statistics
+STR_GRID_STATS_COMPANY_TOOLTIP                                  :{BLACK}Show the statistics of one company or of the whole map
+STR_GRID_STATS_WHOLE_MAP                                        :Whole map
+STR_GRID_STATS_PAGE_TOOLTIP                                     :{BLACK}Select which statistics to show
+STR_GRID_STATS_PAGE_ENERGY                                      :Energy per month
+STR_GRID_STATS_PAGE_RELIABILITY                                 :Reliability
+STR_GRID_STATS_PAGE_FREQUENCY                                   :Frequency nadir
+STR_GRID_STATS_PAGE_MONEY                                       :Income and costs
+STR_GRID_STATS_SERIES_TOOLTIP                                   :{BLACK}Click to show or hide this line of the graph
+STR_GRID_STATS_SERIES_DEMAND                                    :Demand
+STR_GRID_STATS_SERIES_SERVED                                    :Served
+STR_GRID_STATS_SERIES_THERMAL                                   :Thermal
+STR_GRID_STATS_SERIES_WIND                                      :Wind
+STR_GRID_STATS_SERIES_SOLAR                                     :Solar
+STR_GRID_STATS_SERIES_BATTERY                                   :Battery
+STR_GRID_STATS_SERIES_RELIABILITY                               :Demand served
+STR_GRID_STATS_SERIES_NADIR                                     :Lowest frequency
+STR_GRID_STATS_SERIES_INCOME                                    :Income
+STR_GRID_STATS_SERIES_COSTS                                     :Costs
+STR_GRID_STATS_SERIES_PROFIT                                    :Profit
+STR_GRID_STATS_Y_MWH                                            :{COMMA} MWh
+STR_GRID_STATS_Y_PERCENT                                        :{COMMA}%
+STR_GRID_STATS_Y_MHZ                                            :{COMMA} mHz
+STR_GRID_STATS_PAGE_TOWNS                                       :Supplied towns
+STR_GRID_STATS_SERIES_POPULATION                                :Population
+STR_GRID_STATS_SERIES_HOUSES                                    :Houses

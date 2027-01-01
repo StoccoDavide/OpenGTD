@@ -17,6 +17,7 @@ enum HelpWindowWidgets : WidgetID {
 	WID_HW_KNOWN_BUGS,
 	WID_HW_LICENSE,
 	WID_HW_FONTS,
+	WID_HW_OPENGTD_MANUAL, ///< OpenGTD player manual.
 	WID_HW_WEBSITE,
 	WID_HW_WIKI,
 	WID_HW_BUGTRACKER,

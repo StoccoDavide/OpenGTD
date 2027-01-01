@@ -699,6 +699,7 @@ static void GridRunDynamics(uint hour, const std::vector<GridFlowBranch> &pre_br
 			}
 			if (res.unstable) _grid_stats.collapses++; else _grid_stats.ufls++;
 			Owner owner = t.bus_owner[island.front()];
+			GridScenarioOnFrequencyEvent(owner);
 			if (owner == _local_company) {
 				const Town *town = ClosestTownFromTile(t.bus_tiles[island.front()], UINT_MAX);
 				if (town != nullptr) {
@@ -714,6 +715,11 @@ static void GridRunDynamics(uint hour, const std::vector<GridFlowBranch> &pre_br
 			st.damping = res.damping_ratio_estimate;
 			st.nadir = res.nadir;
 			st.unstable = res.unstable;
+		}
+		Owner island_owner = t.bus_owner[island.front()];
+		if (Company::IsValidID(island_owner)) {
+			GridMonthStats &ms = GridGetCompanyState(island_owner).cur_stats;
+			ms.nadir = std::min(ms.nadir, res.nadir);
 		}
 		_grid_last_event = { t.bus_tiles[island.front()], res.nadir, res.zenith, res.damping_ratio_estimate, res.unstable, ufls, res.coi_freq_dev };
 	}
@@ -862,6 +868,7 @@ void GridRunHour(uint hour)
 			p->soc = Clamp<Fix>(p->soc - (p->output > 0 ? p->output : p->output * 9 / 10), 0, p->GetEnergyCapacity());
 		}
 		if (p->kind == GridPlantKind::Thermal && p->output > 0) GridConsumeFuel(p, p->output);
+		if (p->output > 0 && Company::IsValidID(p->owner)) GridGetCompanyState(p->owner).cur_stats.generation[to_underlying(p->kind)] += p->output;
 	}
 
 	/* Town statistics. */
@@ -887,6 +894,11 @@ void GridRunHour(uint hour)
 			is.month_served += bh.load > 0 ? FixMul(GridIndustryDemand(), FixDiv(bh.served, bh.load)) : 0;
 		}
 		GridAccountBusHour(b, t.bus_owner[b], bh.served);
+		if (Company::IsValidID(t.bus_owner[b]) && bh.load > 0) {
+			GridMonthStats &st = GridGetCompanyState(t.bus_owner[b]).cur_stats;
+			st.demand += bh.load;
+			st.served += bh.served;
+		}
 	}
 
 	_grid_stats.hours++;
@@ -974,6 +986,7 @@ static void GridOnMonth()
 		++it;
 	}
 	InvalidateWindowClassesData(WindowClass::GridOverview);
+	InvalidateWindowClassesData(WindowClass::GridStatisticsGraph);
 }
 
 static const IntervalTimer<TimerGameEconomy> _grid_monthly({TimerGameEconomy::Trigger::Month, TimerGameEconomy::Priority::None}, [](auto) { GridOnMonth(); });

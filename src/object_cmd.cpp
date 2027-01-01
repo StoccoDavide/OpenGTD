@@ -511,6 +511,8 @@ static void DrawTile_Object(TileInfo *ti)
 			for (const DrawTileSeqStruct &dtss : dts->GetSequence()) {
 				AddSortableSpriteToDraw(dtss.image.sprite, palette, *ti, dtss, IsTransparencySet(TransparencyOption::Structures));
 			}
+			/* OpenGTD: wind turbines, solar farms and batteries are drawn procedurally. */
+			if (IsGridObjectType(type)) DrawGridStructureTile(ti, type);
 		}
 	} else {
 		DrawNewObjectTile(ti, spec);

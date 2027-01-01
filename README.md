@@ -1,22 +1,40 @@
+<p align="center"><img src="media/opengtd/opengtd_logo.png" alt="OpenGTD - power grid tycoon" width="550"></p>
+
 # OpenGTD - a power grid tycoon
 
 OpenGTD is an **unofficial** fork of [OpenTTD](https://www.openttd.org) 16.0. It is not an
-official OpenTTD project and is not endorsed by the OpenTTD team. It keeps OpenTTD's map,
-towns, industries, vehicles, economy and windows, and adds a power grid:
+official OpenTTD project and is not endorsed by the OpenTTD team. You run a power company and
+build **only the power grid**: towns and industries develop on their own and grow faster with
+reliable, affordable electricity.
 
-- pylons, substations and overhead lines (Landscaping menu > *Power grid construction*);
-- power stations (industries, fuelled by delivered coal or oil, or by bought fuel), wind
-  turbines, solar farms and batteries;
-- an hourly DC power flow per island with line ratings, heating, protection trips and cascades;
-- frequency dynamics after faults (swing equation with tunable governors), phase-shifting
-  transformers and a stability overlay;
-- an economy of electricity sales, fuel, maintenance and blackout penalties;
-- towns that grow with reliable, cheap power and oppose pylons, pollution and blackouts;
-- weather and storms;
+- pylons, substations and overhead lines (the *Power grid* button on the main toolbar);
+- power stations (industries burning coal or oil bought on the market), wind turbines, solar
+  farms and batteries;
+- an hourly DC power flow with line ratings, heating, protection trips and cascades;
+- frequency dynamics after faults with tunable governors, phase-shifting transformers and a
+  stability overlay;
+- electricity sales, fuel, maintenance and blackout penalties; a tariff you set;
+- public opposition to pylons, pollution, blackouts and high prices; weather and storms;
 - a route planner offering a cheap, a balanced and an accepted route;
-- a tutorial and a weak-region scenario (`scenario/`).
+- three tutorials and a weak-region challenge (`scenario/`).
 
-See `REPORT.md` for the state of the project, how to build and play, and how it was tested.
+## Quick start
+
+    cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo && ninja -C build
+    tools/fetch_opengfx.sh build        # OpenGFX graphics, once
+    build/opengtd                       # then Load Game > opengtd_tutorial.sav
+
+In the game the Power Grid toolbar opens at start: build a substation near a town, one next
+to a power station, connect them with *Line*, and set your tariff in *Overview*. The
+tutorials `opengtd_tutorial.sav` (first grid), `opengtd_tutorial_stability.sav` (stability
+and governors) and `opengtd_tutorial_economy.sav` (economy and public opinion) guide you with
+Story Book pages and goals.
+
+- **Player manual**: [docs/opengtd/MANUAL.md](docs/opengtd/MANUAL.md) (also in game: *Help &
+  manuals* > *OpenGTD manual*, or *?* on the Power Grid toolbar).
+- **Installing and building**: [INSTALL.md](INSTALL.md).
+- State of the project and tests: [docs/opengtd/dev/REPORT.md](docs/opengtd/dev/REPORT.md); design decisions: [docs/opengtd/dev/DECISIONS.md](docs/opengtd/dev/DECISIONS.md); how to resume development: [PROGRESS.md](PROGRESS.md).
+
 OpenGTD is licensed under the GNU General Public License version 2, like OpenTTD; all
 OpenTTD copyright notices and credits are kept (see `COPYING.md` and `CREDITS.md`).
 Graphics come from OpenGFX (`tools/fetch_opengfx.sh`); no original Transport Tycoon assets are used.

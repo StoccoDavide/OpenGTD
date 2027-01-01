@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!-- OpenGTD application icon. Original artwork, GPLv2 like the rest of OpenGTD. -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#16325c"/>
+      <stop offset="1" stop-color="#07142b"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.42" r="0.55">
+      <stop offset="0" stop-color="#2f6fb8" stop-opacity="0.75"/>
+      <stop offset="1" stop-color="#2f6fb8" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#ffd54a"/>
+      <stop offset="1" stop-color="#ff9d1c"/>
+    </linearGradient>
+  </defs>
+  <rect x="24" y="24" width="976" height="976" rx="210" fill="url(#bg)"/>
+  <rect x="24" y="24" width="976" height="976" rx="210" fill="url(#glow)"/>
+  <rect x="24" y="24" width="976" height="976" rx="210" fill="none" stroke="#5d8fd0" stroke-opacity="0.45" stroke-width="12"/>
+
+  <!-- conductors -->
+  <g fill="none" stroke="#9fd3ff" stroke-width="14" stroke-linecap="round">
+    <path d="M60 330 Q180 380 300 300"/>
+    <path d="M724 300 Q844 380 964 330"/>
+    <path d="M60 470 Q170 520 262 430"/>
+    <path d="M762 430 Q854 520 964 470"/>
+  </g>
+
+  <!-- lattice pylon -->
+  <g fill="none" stroke="#ffffff" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M512 130 L420 800 M512 130 L604 800" stroke-width="34"/>
+    <path d="M290 300 L734 300 M262 430 L762 430" stroke-width="30"/>
+    <path d="M290 300 L480 360 M734 300 L544 360 M262 430 L466 480 M762 430 L558 480" stroke-width="16"/>
+    <path d="M487 310 L548 420 M537 310 L476 420 M476 440 L560 580 M548 440 L464 580 M464 600 L578 760 M560 600 L446 760" stroke-width="14"/>
+    <path d="M420 800 L604 800" stroke-width="22"/>
+  </g>
+  <!-- insulators -->
+  <g fill="#9fd3ff">
+    <circle cx="300" cy="300" r="20"/><circle cx="724" cy="300" r="20"/>
+    <circle cx="262" cy="430" r="20"/><circle cx="762" cy="430" r="20"/>
+  </g>
+
+  <!-- AC sine wave -->
+  <path d="M110 880 C210 740 310 740 410 880 S610 1020 710 880 S860 760 914 840" fill="none" stroke="url(#gold)" stroke-width="40" stroke-linecap="round"/>
+</svg>

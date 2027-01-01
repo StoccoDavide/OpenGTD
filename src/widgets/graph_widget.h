@@ -40,6 +40,9 @@ enum GraphWidgets : WidgetID {
 	WID_GRAPH_SCALE_MATRIX, ///< Horizontal axis scale list.
 
 	WID_PHG_DETAILED_PERFORMANCE, ///< Detailed performance.
+
+	WID_GRAPH_GRID_COMPANY, ///< OpenGTD grid statistics: company selection.
+	WID_GRAPH_GRID_PAGE, ///< OpenGTD grid statistics: statistics selection.
 };
 
 /** Widget of the #PerformanceRatingDetailWindow class. */

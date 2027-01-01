@@ -1,0 +1,531 @@
+name: OpenGTD Release
+
+# Builds the OpenGTD installers for all platforms, runs the test suite and
+# stores the packages as workflow artifacts only. Nothing is published,
+# signed with a real certificate, or uploaded anywhere else.
+#   macOS:   universal DMG (ad-hoc signed)
+#   Windows: NSIS installer + ZIP (x86, x64, arm64)
+#   Linux:   .deb (Ubuntu), .rpm (Fedora), generic .tar.xz with bundled libraries (manylinux)
+# Steps are adapted from the upstream OpenTTD release-*.yml / ci-*.yml workflows.
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+    - '*'
+
+permissions:
+  contents: read
+
+env:
+  CTEST_OUTPUT_ON_FAILURE: 1
+
+jobs:
+  macos:
+    name: macOS (universal DMG)
+
+    runs-on: macos-latest
+    env:
+      MACOSX_DEPLOYMENT_TARGET: 10.13
+
+    steps:
+    - name: Setup Xcode version
+      uses: maxim-lobanov/setup-xcode@v1
+      with:
+        xcode-version: latest-stable
+
+    - name: Checkout
+      uses: actions/checkout@v7
+      with:
+        fetch-depth: 0
+
+    - name: Setup vcpkg
+      id: vcpkg
+      uses: OpenTTD/actions/setup-vcpkg@v8
+
+    - name: Install dependencies
+      env:
+        HOMEBREW_NO_AUTO_UPDATE: 1
+        HOMEBREW_NO_INSTALL_CLEANUP: 1
+      run: |
+        brew install pandoc
+
+    - name: Get OpenGFX
+      run: |
+        tools/fetch_opengfx.sh build-arm64
+        tools/fetch_opengfx.sh build-x64
+
+    - name: Install GCC problem matcher
+      uses: ammaraskar/gcc-problem-matcher@master
+
+    - name: Build tools
+      run: |
+        mkdir build-host
+        cd build-host
+
+        echo "::group::CMake"
+        cmake ${GITHUB_WORKSPACE} \
+          -DCMAKE_BUILD_TYPE=Release \
+          -DOPTION_TOOLS_ONLY=ON \
+          # EOF
+        echo "::endgroup::"
+
+        echo "::group::Build tools"
+        cmake --build . -j $(sysctl -n hw.logicalcpu) --target tools
+        echo "::endgroup::"
+
+    - name: Build arm64
+      run: |
+        cd build-arm64
+
+        echo "::group::CMake"
+        cmake ${GITHUB_WORKSPACE} \
+          -DCMAKE_OSX_ARCHITECTURES=arm64 \
+          -DVCPKG_TARGET_TRIPLET=arm64-osx \
+          -DCMAKE_TOOLCHAIN_FILE=${{ steps.vcpkg.outputs.vcpkg-cmake }} \
+          -DHOST_BINARY_DIR=${GITHUB_WORKSPACE}/build-host \
+          -DCMAKE_BUILD_TYPE=Release \
+          # EOF
+        echo "::endgroup::"
+
+        echo "::group::Build"
+        # All targets, so ctest has the unit tests too.
+        cmake --build . -j $(sysctl -n hw.logicalcpu)
+        echo "::endgroup::"
+
+    - name: Test arm64
+      run: |
+        cd build-arm64
+        ctest -j $(sysctl -n hw.logicalcpu) --timeout 120
+
+    - name: Build x64
+      run: |
+        cd build-x64
+
+        echo "::group::CMake"
+        cmake ${GITHUB_WORKSPACE} \
+          -DCMAKE_OSX_ARCHITECTURES=x86_64 \
+          -DVCPKG_TARGET_TRIPLET=x64-osx \
+          -DCMAKE_TOOLCHAIN_FILE=${{ steps.vcpkg.outputs.vcpkg-cmake }} \
+          -DHOST_BINARY_DIR=${GITHUB_WORKSPACE}/build-host \
+          -DCMAKE_BUILD_TYPE=Release \
+          -DAPPLE_UNIVERSAL_PACKAGE=1 \
+          # EOF
+        echo "::endgroup::"
+
+        echo "::group::Build"
+        cmake --build . -j $(sysctl -n hw.logicalcpu) --target openttd
+        echo "::endgroup::"
+
+    - name: Create bundles
+      run: |
+        cd build-x64
+
+        echo "::group::Create universal binary"
+        # Combine the `opengtd` binaries from each build into a single file
+        lipo -create -output opengtd-universal ../build-arm64/opengtd ../build-x64/opengtd
+        mv opengtd-universal opengtd
+        echo "::endgroup::"
+
+        echo "::group::Run CPack"
+        # Without a certificate, CPack signs the bundle ad-hoc (see cmake/PackageBundle.cmake).
+        cpack
+        echo "::endgroup::"
+
+    - name: Check bundle
+      run: |
+        cd build-x64
+        APP=$(echo _CPack_Packages/*/Bundle/opengtd-*/OpenGTD.app)
+        test -f "${APP}/Contents/Resources/baseset/opengfx-7.1.tar"
+        test -f "${APP}/Contents/Resources/scenario/opengtd_tutorial.scn"
+        test -f "${APP}/Contents/Resources/lang/english.lng"
+        codesign --verify --deep --verbose=2 "${APP}"
+        if find "${APP}" -type f -perm +111 -exec otool -L {} \; 2>/dev/null | grep -E "/opt/local|/opt/homebrew|/usr/local"; then
+          echo "Bundle links to libraries outside the bundle"
+          exit 1
+        fi
+
+    - name: Store bundles
+      uses: actions/upload-artifact@v7
+      with:
+        name: opengtd-macos-universal
+        path: build-x64/bundles
+        retention-days: 14
+
+  windows:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+        - arch: x86
+          host: x86
+        - arch: x64
+          host: x64
+        - arch: arm64
+          host: x64_arm64
+
+    name: Windows (${{ matrix.arch }})
+
+    runs-on: windows-latest
+
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v7
+      with:
+        fetch-depth: 0
+
+    - name: Setup vcpkg
+      id: vcpkg
+      uses: OpenTTD/actions/setup-vcpkg@v8
+
+    - name: Install dependencies
+      shell: bash
+      run: |
+        choco install pandoc nsis
+
+    - name: Get OpenGFX
+      shell: bash
+      run: |
+        tools/fetch_opengfx.sh build
+
+    - name: Install MSVC problem matcher
+      uses: ammaraskar/msvc-problem-matcher@master
+
+    - name: Configure developer command prompt for tools
+      uses: step-security/msvc-dev-cmd@v1
+      with:
+        arch: x64
+
+    - name: Build tools
+      shell: bash
+      run: |
+        mkdir build-host
+        cd build-host
+
+        echo "::group::CMake"
+        cmake ${GITHUB_WORKSPACE} \
+          -GNinja \
+          -DOPTION_TOOLS_ONLY=ON \
+          -DCMAKE_BUILD_TYPE=Release \
+          # EOF
+        echo "::endgroup::"
+
+        echo "::group::Build"
+        cmake --build . --target tools
+        echo "::endgroup::"
+
+    - name: Configure developer command prompt for ${{ matrix.arch }}
+      uses: step-security/msvc-dev-cmd@v1
+      with:
+        arch: ${{ matrix.host }}
+
+    - name: Build
+      shell: bash
+      run: |
+        cd build
+
+        echo "::group::CMake"
+        cmake ${GITHUB_WORKSPACE} \
+          -GNinja \
+          -DVCPKG_TARGET_TRIPLET=${{ matrix.arch }}-windows-static \
+          -DCMAKE_TOOLCHAIN_FILE="${{ steps.vcpkg.outputs.vcpkg-cmake }}" \
+          -DOPTION_USE_NSIS=ON \
+          -DHOST_BINARY_DIR=${GITHUB_WORKSPACE}/build-host \
+          -DCMAKE_BUILD_TYPE=Release \
+          # EOF
+        echo "::endgroup::"
+
+        echo "::group::Build"
+        cmake --build .
+        echo "::endgroup::"
+
+    - name: Test
+      if: matrix.arch != 'arm64'
+      shell: bash
+      run: |
+        cd build
+        ctest --timeout 120
+
+    - name: Create bundles
+      shell: bash
+      run: |
+        cd build
+        cpack
+
+    - name: Store bundles
+      uses: actions/upload-artifact@v7
+      with:
+        name: opengtd-windows-${{ matrix.arch }}
+        path: build/bundles
+        retention-days: 14
+
+  linux-generic:
+    name: Linux (generic .tar.xz)
+
+    runs-on: ubuntu-latest
+    container:
+      # manylinux_2_28 is based on AlmaLinux 8 (glibc 2.28); binaries built
+      # here run on most current distributions.
+      image: quay.io/pypa/manylinux_2_28_x86_64
+
+    steps:
+    - name: Install git
+      run: |
+        yum install -y git
+
+    - name: Checkout
+      uses: actions/checkout@v7
+      with:
+        fetch-depth: 0
+
+    - name: Mark workspace as safe
+      run: |
+        git config --global --add safe.directory ${GITHUB_WORKSPACE}
+
+    - name: Install dependencies
+      run: |
+        echo "::group::Install system dependencies"
+        # perl-IPC-Cmd, wget, and zip are needed to run vcpkg.
+        # autoconf-archive is needed to build ICU.
+        # perl-Time-Piece is needed to build OpenSSL.
+        yum install -y \
+          autoconf-archive \
+          perl-IPC-Cmd \
+          perl-Time-Piece \
+          unzip \
+          wget \
+          zip \
+          # EOF
+
+        # aclocal looks first in /usr/local/share/aclocal, and if that doesn't
+        # exist only looks in /usr/share/aclocal. We have files in both that
+        # are important. So copy the latter to the first, and we are good to
+        # go.
+        cp /usr/share/aclocal/* /usr/local/share/aclocal/
+        echo "::endgroup::"
+
+        # fluidsynth with as few dependencies as possible (see upstream release-linux.yml).
+        echo "::group::Install fluidsynth"
+        wget https://github.com/FluidSynth/fluidsynth/archive/v2.4.4.tar.gz
+        tar xf v2.4.4.tar.gz
+        (
+          cd fluidsynth-2.4.4
+          mkdir build
+          cd build
+          cmake .. -DCMAKE_BUILD_TYPE=RelWithDebInfo -DCMAKE_INSTALL_PREFIX=/usr
+          cmake --build . -j $(nproc)
+          cmake --install .
+        )
+        rm -rf fluidsynth-2.4.4 v2.4.4.tar.gz
+        echo "::endgroup::"
+
+        echo "::group::Install audio drivers"
+        yum install -y \
+          alsa-lib-devel \
+          pulseaudio-libs-devel \
+          pipewire-devel \
+          # EOF
+        echo "::endgroup::"
+
+        echo "::group::Install video drivers"
+        yum install -y \
+          libX11-devel \
+          libXcursor-devel \
+          libXext-devel \
+          libXfixes-devel \
+          libXi-devel \
+          libxkbcommon-devel \
+          libXrandr-devel \
+          libXScrnSaver-devel \
+          mesa-libEGL-devel \
+          mesa-libGL-devel \
+          mesa-libGLES-devel \
+          wayland-devel \
+          wayland-protocols-devel \
+          # EOF
+        echo "::endgroup::"
+
+    - name: Setup vcpkg
+      id: vcpkg
+      uses: OpenTTD/actions/setup-vcpkg@v8
+      with:
+        vcpkg-location: /vcpkg
+        mono-install-command: 'yum install -y mono-complete'
+
+    - name: Get OpenGFX
+      run: |
+        tools/fetch_opengfx.sh build
+
+    - name: Install GCC problem matcher
+      uses: ammaraskar/gcc-problem-matcher@master
+
+    - name: Build
+      run: |
+        cd build
+
+        echo "::group::CMake"
+        cmake ${GITHUB_WORKSPACE} \
+          -DCMAKE_TOOLCHAIN_FILE=${{ steps.vcpkg.outputs.vcpkg-cmake }} \
+          -DCMAKE_BUILD_TYPE=Release \
+          -DOPTION_PACKAGE_DEPENDENCIES=ON \
+          # EOF
+        echo "::endgroup::"
+
+        echo "::group::Build"
+        cmake --build . -j $(nproc)
+        echo "::endgroup::"
+
+    - name: Test
+      run: |
+        cd build
+        ctest -j $(nproc) --timeout 120
+
+    - name: Create bundles
+      run: |
+        cd build
+        cpack
+
+    - name: Store bundles
+      uses: actions/upload-artifact@v7
+      with:
+        name: opengtd-linux-generic
+        path: build/bundles
+        retention-days: 14
+
+  linux-distro:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+        - name: deb
+          image: ubuntu:24.04
+        - name: rpm
+          image: fedora:42
+
+    name: Linux (${{ matrix.name }})
+
+    runs-on: ubuntu-latest
+    container:
+      image: ${{ matrix.image }}
+
+    steps:
+    - name: Install dependencies (deb)
+      if: matrix.name == 'deb'
+      env:
+        DEBIAN_FRONTEND: noninteractive
+      run: |
+        apt-get update
+        apt-get install -y --no-install-recommends \
+          build-essential \
+          ca-certificates \
+          cmake \
+          curl \
+          dpkg-dev \
+          file \
+          git \
+          libcurl4-openssl-dev \
+          libfluidsynth-dev \
+          libfontconfig-dev \
+          libharfbuzz-dev \
+          libicu-dev \
+          liblzma-dev \
+          liblzo2-dev \
+          libogg-dev \
+          libopus-dev \
+          libopusfile-dev \
+          libsdl2-dev \
+          libsoxr-dev \
+          ninja-build \
+          pkg-config \
+          unzip \
+          zlib1g-dev \
+          # EOF
+
+    - name: Install dependencies (rpm)
+      if: matrix.name == 'rpm'
+      run: |
+        dnf install -y \
+          SDL2-devel \
+          cmake \
+          curl \
+          fluidsynth-devel \
+          fontconfig-devel \
+          gcc-c++ \
+          git \
+          harfbuzz-devel \
+          libcurl-devel \
+          libicu-devel \
+          libogg-devel \
+          lzo-devel \
+          ninja-build \
+          opus-devel \
+          opusfile-devel \
+          rpm-build \
+          soxr-devel \
+          unzip \
+          xz-devel \
+          zlib-devel \
+          # EOF
+
+    - name: Checkout
+      uses: actions/checkout@v7
+      with:
+        fetch-depth: 0
+
+    - name: Mark workspace as safe
+      run: |
+        git config --global --add safe.directory ${GITHUB_WORKSPACE}
+
+    - name: Get OpenGFX
+      run: |
+        tools/fetch_opengfx.sh build
+
+    - name: Install GCC problem matcher
+      uses: ammaraskar/gcc-problem-matcher@master
+
+    - name: Build
+      run: |
+        cd build
+
+        echo "::group::CMake"
+        # FHS layout under /usr: /usr/bin/opengtd, /usr/share/opengtd, opengtd.desktop.
+        cmake ${GITHUB_WORKSPACE} \
+          -GNinja \
+          -DCMAKE_BUILD_TYPE=Release \
+          -DCMAKE_INSTALL_PREFIX=/usr \
+          # EOF
+        echo "::endgroup::"
+
+        echo "::group::Build"
+        cmake --build . -j $(nproc)
+        echo "::endgroup::"
+
+    - name: Test
+      run: |
+        cd build
+        ctest -j $(nproc) --timeout 120
+
+    - name: Create bundles
+      run: |
+        cd build
+        cpack
+
+    - name: Check package
+      run: |
+        cd build/bundles
+        if [ "${{ matrix.name }}" = "deb" ]; then
+          dpkg-deb -c opengtd-*.deb | tee contents.txt
+        else
+          rpm -qlp opengtd-*.rpm | tee contents.txt
+        fi
+        grep -q "share/opengtd/baseset/opengfx-7.1.tar" contents.txt
+        grep -q "share/opengtd/scenario/opengtd_tutorial.scn" contents.txt
+        grep -q "share/applications/opengtd.desktop" contents.txt
+        rm contents.txt
+
+    - name: Store bundles
+      uses: actions/upload-artifact@v7
+      with:
+        name: opengtd-linux-${{ matrix.name }}
+        path: build/bundles
+        retention-days: 14

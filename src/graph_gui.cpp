@@ -31,6 +31,10 @@
 #include "town.h"
 
 #include "widgets/graph_widget.h"
+#include "dropdown_type.h"
+#include "dropdown_func.h"
+#include "company_func.h"
+#include "grid/grid_base.h"
 
 #include "table/strings.h"
 #include "table/sprites.h"
@@ -2136,4 +2140,383 @@ void InitializeGraphGui()
 	_legend_excluded_companies = CompanyMask{};
 	PaymentRatesGraphWindow::excluded_cargo_types = {};
 	IndustryProductionGraphWindow::excluded_cargo_types = {};
+}
+
+/***************************/
+/* OPENGTD GRID STATISTICS */
+/***************************/
+
+/** Graph of the monthly power grid statistics of one company or of the whole map. */
+struct GridStatisticsGraphWindow : BaseGraphWindow {
+	/** One line of the graph. */
+	struct Series {
+		StringID label; ///< Name of the series.
+		Colours colour; ///< Colour of the line.
+		OverflowSafeInt64 (*value)(const GridMonthStats &st); ///< Value of a month, or #INVALID_DATAPOINT when undefined.
+		uint8_t dash; ///< Dash length of the line, 0 = solid.
+	};
+
+	/** A selectable set of series sharing one vertical axis. */
+	struct Page {
+		StringID label; ///< Name of the page.
+		StringID format_str_y_axis; ///< Format of the vertical axis labels.
+		std::span<const Series> series; ///< Lines of the page.
+	};
+
+	static OverflowSafeInt64 Demand(const GridMonthStats &st) { return FixToInt(st.demand); }
+	static OverflowSafeInt64 Served(const GridMonthStats &st) { return FixToInt(st.served); }
+	static OverflowSafeInt64 Thermal(const GridMonthStats &st) { return FixToInt(st.generation[to_underlying(GridPlantKind::Thermal)]); }
+	static OverflowSafeInt64 Wind(const GridMonthStats &st) { return FixToInt(st.generation[to_underlying(GridPlantKind::Wind)]); }
+	static OverflowSafeInt64 Solar(const GridMonthStats &st) { return FixToInt(st.generation[to_underlying(GridPlantKind::Solar)]); }
+	static OverflowSafeInt64 Battery(const GridMonthStats &st) { return FixToInt(st.generation[to_underlying(GridPlantKind::Battery)]); }
+	static OverflowSafeInt64 Reliability(const GridMonthStats &st) { return st.demand > 0 ? OverflowSafeInt64(FixToInt(FixDiv(st.served, st.demand) * 100)) : INVALID_DATAPOINT; }
+	static OverflowSafeInt64 Nadir(const GridMonthStats &st) { return FixToInt(st.nadir * 1000); }
+	static OverflowSafeInt64 Income(const GridMonthStats &st) { return st.income; }
+	static OverflowSafeInt64 Costs(const GridMonthStats &st) { return st.costs; }
+	static OverflowSafeInt64 Profit(const GridMonthStats &st) { return st.income - st.costs; }
+	static OverflowSafeInt64 Population(const GridMonthStats &st) { return st.population; }
+	static OverflowSafeInt64 Houses(const GridMonthStats &st) { return st.houses; }
+
+	static constexpr Series ENERGY_SERIES[] = {
+		{STR_GRID_STATS_SERIES_THERMAL, Colours::Brown, &Thermal, 0},
+		{STR_GRID_STATS_SERIES_WIND, Colours::LightBlue, &Wind, 0},
+		{STR_GRID_STATS_SERIES_SOLAR, Colours::Yellow, &Solar, 0},
+		{STR_GRID_STATS_SERIES_BATTERY, Colours::Purple, &Battery, 0},
+		/* Drawn last, on top of the generation they usually equal. */
+		{STR_GRID_STATS_SERIES_DEMAND, Colours::Red, &Demand, 0},
+		{STR_GRID_STATS_SERIES_SERVED, Colours::Green, &Served, 2},
+	};
+	static constexpr Series RELIABILITY_SERIES[] = {
+		{STR_GRID_STATS_SERIES_RELIABILITY, Colours::Green, &Reliability, 0},
+	};
+	static constexpr Series FREQUENCY_SERIES[] = {
+		{STR_GRID_STATS_SERIES_NADIR, Colours::Red, &Nadir, 0},
+	};
+	static constexpr Series MONEY_SERIES[] = {
+		{STR_GRID_STATS_SERIES_INCOME, Colours::Green, &Income, 0},
+		{STR_GRID_STATS_SERIES_COSTS, Colours::Red, &Costs, 0},
+		{STR_GRID_STATS_SERIES_PROFIT, Colours::White, &Profit, 0},
+	};
+	static constexpr Series TOWN_SERIES[] = {
+		{STR_GRID_STATS_SERIES_POPULATION, Colours::Blue, &Population, 0},
+		{STR_GRID_STATS_SERIES_HOUSES, Colours::Orange, &Houses, 0},
+	};
+	static constexpr Page PAGES[] = {
+		{STR_GRID_STATS_PAGE_ENERGY, STR_GRID_STATS_Y_MWH, ENERGY_SERIES},
+		{STR_GRID_STATS_PAGE_RELIABILITY, STR_GRID_STATS_Y_PERCENT, RELIABILITY_SERIES},
+		{STR_GRID_STATS_PAGE_FREQUENCY, STR_GRID_STATS_Y_MHZ, FREQUENCY_SERIES},
+		{STR_GRID_STATS_PAGE_MONEY, STR_JUST_CURRENCY_SHORT, MONEY_SERIES},
+		{STR_GRID_STATS_PAGE_TOWNS, STR_JUST_COMMA, TOWN_SERIES},
+	};
+
+	CompanyID company = CompanyID::Invalid(); ///< Company shown, or invalid for the whole map.
+	uint8_t page = 0; ///< Index in #PAGES.
+	uint line_height = 0; ///< Height of a row of the series list.
+	uint legend_width = 0; ///< Width of the colour blob in the series list.
+
+	GridStatisticsGraphWindow(WindowDesc &desc, WindowNumber window_number) : BaseGraphWindow(desc, PAGES[0].format_str_y_axis)
+	{
+		this->num_on_x_axis = 0;
+		this->num_vert_lines = GRAPH_NUM_MONTHS;
+		this->month_increment = 1;
+		this->x_values_increment = ECONOMY_MONTH_MINUTES;
+		this->draw_dates = !TimerGameEconomy::UsingWallclockUnits();
+		if (Company::IsValidID(_local_company)) this->company = _local_company;
+
+		this->CreateNestedTree();
+		this->GetWidget<NWidgetCore>(WID_GRAPH_FOOTER)->SetString(TimerGameEconomy::UsingWallclockUnits() ? STR_GRAPH_LAST_24_MINUTES_TIME_LABEL : STR_EMPTY);
+		this->FinishInitNested(window_number);
+		this->InvalidateData();
+	}
+
+	/**
+	 * Select what the graph shows.
+	 * @param page Index in #PAGES.
+	 * @param company Company, or invalid for the whole map.
+	 */
+	void Select(uint8_t page, CompanyID company)
+	{
+		page = std::min<uint8_t>(page, static_cast<uint8_t>(std::size(PAGES) - 1));
+		if (page != this->page) this->excluded_data = 0;
+		this->page = page;
+		this->company = company;
+		this->format_str_y_axis = PAGES[this->page].format_str_y_axis;
+		this->highlight_data = UINT8_MAX;
+		this->ReInit();
+		this->InvalidateData();
+	}
+
+	void OnInit() override
+	{
+		this->legend_width = GetCharacterHeight(FontSize::Small) * 9 / 6;
+	}
+
+	std::string GetWidgetString(WidgetID widget, StringID stringid) const override
+	{
+		switch (widget) {
+			case WID_GRAPH_GRID_COMPANY:
+				if (!Company::IsValidID(this->company)) return GetString(STR_GRID_STATS_WHOLE_MAP);
+				return GetString(STR_COMPANY_NAME, this->company);
+
+			case WID_GRAPH_GRID_PAGE:
+				return GetString(PAGES[this->page].label);
+
+			default:
+				return this->Window::GetWidgetString(widget, stringid);
+		}
+	}
+
+	void UpdateWidgetSize(WidgetID widget, Dimension &size, const Dimension &padding, Dimension &fill, Dimension &resize) override
+	{
+		switch (widget) {
+			case WID_GRAPH_MATRIX: {
+				Dimension d{};
+				size_t rows = 0;
+				for (const Page &p : PAGES) {
+					rows = std::max(rows, p.series.size());
+					for (const Series &s : p.series) d = maxdim(d, GetStringBoundingBox(s.label, FontSize::Small));
+				}
+				d.width += this->legend_width + WidgetDimensions::scaled.hsep_normal + WidgetDimensions::scaled.framerect.Horizontal();
+				d.height += WidgetDimensions::scaled.framerect.Vertical();
+				this->line_height = d.height;
+				size.width = std::max(size.width, d.width);
+				size.height = static_cast<uint>(this->line_height * rows);
+				resize.width = 0;
+				resize.height = 0;
+				this->GetWidget<NWidgetCore>(widget)->SetMatrixDimension(1, static_cast<uint32_t>(rows));
+				break;
+			}
+
+			case WID_GRAPH_GRID_COMPANY:
+			case WID_GRAPH_GRID_PAGE: {
+				Dimension d = GetStringBoundingBox(STR_GRID_STATS_WHOLE_MAP);
+				for (const Page &p : PAGES) d = maxdim(d, GetStringBoundingBox(p.label));
+				d.width += padding.width + NWidgetLeaf::dropdown_dimension.width;
+				d.height += padding.height;
+				size = maxdim(size, d);
+				break;
+			}
+
+			default:
+				BaseGraphWindow::UpdateWidgetSize(widget, size, padding, fill, resize);
+				break;
+		}
+	}
+
+	/**
+	 * Row of the series list at a position.
+	 * @param y Vertical position in the window.
+	 * @return Series index, or std::nullopt.
+	 */
+	std::optional<uint8_t> GetSeriesRow(int y) const
+	{
+		int row = this->GetRowFromWidget(y, WID_GRAPH_MATRIX, 0, this->line_height);
+		if (row < 0 || static_cast<size_t>(row) >= PAGES[this->page].series.size()) return std::nullopt;
+		return static_cast<uint8_t>(row);
+	}
+
+	std::optional<uint8_t> GetDatasetIndex(int y) override
+	{
+		return this->GetSeriesRow(y);
+	}
+
+	void DrawWidget(const Rect &r, WidgetID widget) const override
+	{
+		if (widget != WID_GRAPH_MATRIX) {
+			BaseGraphWindow::DrawWidget(r, widget);
+			return;
+		}
+
+		bool rtl = _current_text_dir == TD_RTL;
+		Rect line = r.WithHeight(this->line_height);
+		uint8_t index = 0;
+		for (const Series &s : PAGES[this->page].series) {
+			if (!HasBit(this->excluded_data, index)) DrawFrameRect(line, Colours::Brown, FrameFlag::Lowered);
+
+			const Rect text = line.Shrink(WidgetDimensions::scaled.framerect);
+			const Rect blob = text.WithWidth(this->legend_width, rtl);
+			GfxFillRect(blob, PC_BLACK);
+			PixelColour pc = GetColourGradient(s.colour, Shade::Lighter);
+			if (this->highlight_data == index) pc = this->highlight_state ? PC_WHITE : PC_BLACK;
+			GfxFillRect(blob.Shrink(WidgetDimensions::scaled.bevel), pc);
+			DrawString(text.Indent(this->legend_width + WidgetDimensions::scaled.hsep_normal, rtl), s.label, TextColour::Black, AlignmentH::Start, false, FontSize::Small);
+
+			line = line.Translate(0, this->line_height);
+			++index;
+		}
+	}
+
+	void OnClick(Point pt, WidgetID widget, int click_count) override
+	{
+		switch (widget) {
+			case WID_GRAPH_GRID_COMPANY: {
+				DropDownList list;
+				list.push_back(MakeDropDownListStringItem(STR_GRID_STATS_WHOLE_MAP, CompanyID::Invalid().base()));
+				for (const Company *c : Company::Iterate()) {
+					list.push_back(MakeDropDownListStringItem(GetString(STR_COMPANY_NAME, c->index), c->index.base()));
+				}
+				ShowDropDownList(this, std::move(list), this->company.base(), widget);
+				break;
+			}
+
+			case WID_GRAPH_GRID_PAGE: {
+				DropDownList list;
+				for (uint i = 0; i < std::size(PAGES); i++) list.push_back(MakeDropDownListStringItem(PAGES[i].label, i));
+				ShowDropDownList(this, std::move(list), this->page, widget);
+				break;
+			}
+
+			case WID_GRAPH_MATRIX: {
+				auto row = this->GetSeriesRow(pt.y);
+				if (!row.has_value()) break;
+				ToggleBit(this->excluded_data, *row);
+				SndClickBeep();
+				this->SetDirty();
+				break;
+			}
+
+			default:
+				BaseGraphWindow::OnClick(pt, widget, click_count);
+				break;
+		}
+	}
+
+	void OnDropdownSelect(WidgetID widget, int index, int) override
+	{
+		switch (widget) {
+			case WID_GRAPH_GRID_COMPANY: this->Select(this->page, Company::IsValidID(index) ? CompanyID(index) : CompanyID::Invalid()); break;
+			case WID_GRAPH_GRID_PAGE: this->Select(static_cast<uint8_t>(index), this->company); break;
+			default: break;
+		}
+	}
+
+	/**
+	 * Whether a company's statistics are shown.
+	 * @param cid The company.
+	 * @return True when the company is the selected one, or any valid company for the whole map.
+	 */
+	bool IsShown(CompanyID cid) const
+	{
+		if (!Company::IsValidID(cid)) return false;
+		return !Company::IsValidID(this->company) || cid == this->company;
+	}
+
+	/**
+	 * Statistics of one month of the selected company, or the sum over all companies.
+	 * @param j Months ago, 0 = last month.
+	 * @param[out] st The statistics.
+	 * @return False when no data exists for that month.
+	 */
+	bool GetMonth(uint j, GridMonthStats &st) const
+	{
+		bool valid = false;
+		st = {};
+		for (const auto &[cid, cs] : _grid_companies) {
+			if (!this->IsShown(cid) || j >= cs.num_old_stats) continue;
+			const GridMonthStats &m = cs.old_stats[j];
+			st.demand += m.demand;
+			st.served += m.served;
+			for (uint k = 0; k < st.generation.size(); k++) st.generation[k] += m.generation[k];
+			st.nadir = std::min(st.nadir, m.nadir);
+			st.income += m.income;
+			st.costs += m.costs;
+			st.population += m.population;
+			st.houses += m.houses;
+			valid = true;
+		}
+		return valid;
+	}
+
+	void UpdateStatistics(bool initialize) override
+	{
+		uint8_t nums = 0;
+		for (const auto &[cid, cs] : _grid_companies) {
+			if (this->IsShown(cid)) nums = std::max(nums, cs.num_old_stats);
+		}
+		nums = std::min(nums, this->num_vert_lines);
+
+		int mo = TimerGameEconomy::month - nums;
+		auto yr = TimerGameEconomy::year;
+		while (mo < 0) {
+			yr--;
+			mo += 12;
+		}
+
+		if (!initialize && this->num_on_x_axis == nums && this->year == yr && this->month == mo) return;
+
+		this->num_on_x_axis = nums;
+		this->year = yr;
+		this->month = mo;
+
+		this->data.clear();
+		uint8_t index = 0;
+		for (const Series &s : PAGES[this->page].series) {
+			DataSet &dataset = this->data.emplace_back();
+			dataset.colour = GetColourGradient(s.colour, Shade::Lighter);
+			dataset.exclude_bit = index++;
+			dataset.range_bit = 0;
+			dataset.dash = s.dash;
+			for (int i = 0; i < nums; i++) {
+				/* Oldest month on the left. */
+				GridMonthStats st;
+				dataset.values[i] = this->GetMonth(nums - 1 - i, st) ? std::min(s.value(st), INVALID_DATAPOINT - 1) : INVALID_DATAPOINT;
+			}
+		}
+		this->SetDirty();
+	}
+};
+
+static constexpr std::initializer_list<NWidgetPart> _nested_grid_statistics_graph_widgets = {
+	NWidget(NWID_HORIZONTAL),
+		NWidget(WWT_CLOSEBOX, Colours::Brown),
+		NWidget(WWT_CAPTION, Colours::Brown, WID_GRAPH_CAPTION), SetStringTip(STR_GRID_STATS_CAPTION, STR_TOOLTIP_WINDOW_TITLE_DRAG_THIS),
+		NWidget(WWT_SHADEBOX, Colours::Brown),
+		NWidget(WWT_DEFSIZEBOX, Colours::Brown),
+		NWidget(WWT_STICKYBOX, Colours::Brown),
+	EndContainer(),
+	NWidget(NWID_HORIZONTAL),
+		NWidget(WWT_DROPDOWN, Colours::Brown, WID_GRAPH_GRID_COMPANY), SetFill(1, 0), SetResize(1, 0), SetToolTip(STR_GRID_STATS_COMPANY_TOOLTIP),
+		NWidget(WWT_DROPDOWN, Colours::Brown, WID_GRAPH_GRID_PAGE), SetFill(1, 0), SetResize(1, 0), SetToolTip(STR_GRID_STATS_PAGE_TOOLTIP),
+	EndContainer(),
+	NWidget(WWT_PANEL, Colours::Brown, WID_GRAPH_BACKGROUND), SetMinimalSize(568, 128),
+		NWidget(NWID_HORIZONTAL),
+			NWidget(WWT_EMPTY, Colours::Invalid, WID_GRAPH_GRAPH), SetMinimalSize(495, 0), SetFill(1, 1), SetResize(1, 1),
+			NWidget(NWID_VERTICAL),
+				NWidget(NWID_SPACER), SetMinimalSize(0, 24), SetFill(0, 1),
+				NWidget(WWT_MATRIX, Colours::Brown, WID_GRAPH_MATRIX), SetFill(1, 0), SetResize(0, 0), SetMatrixDataTip(1, 0, STR_GRID_STATS_SERIES_TOOLTIP),
+				NWidget(NWID_SPACER), SetMinimalSize(0, 24), SetFill(0, 1),
+			EndContainer(),
+			NWidget(NWID_SPACER), SetMinimalSize(5, 0), SetFill(0, 1), SetResize(0, 1),
+		EndContainer(),
+		NWidget(NWID_HORIZONTAL),
+			NWidget(WWT_TEXT, Colours::Invalid, WID_GRAPH_FOOTER), SetFill(1, 0), SetResize(1, 0), SetPadding(2, 0, 2, 0), SetTextStyle(TextColour::Black, FontSize::Small), SetAlignment({AlignmentH::Centre, AlignmentV::Middle}),
+			NWidget(WWT_RESIZEBOX, Colours::Brown, WID_GRAPH_RESIZE), SetResizeWidgetTypeTip(ResizeWidgetType::HideBevel, STR_TOOLTIP_RESIZE),
+		EndContainer(),
+	EndContainer(),
+};
+
+/** Window definition for the grid statistics graph window. */
+static WindowDesc _grid_statistics_graph_desc(
+	WindowPosition::Automatic, "graph_grid_statistics", 0, 0,
+	WindowClass::GridStatisticsGraph, WindowClass::None,
+	{},
+	_nested_grid_statistics_graph_widgets
+);
+
+/** Open the grid statistics graph. */
+void ShowGridStatisticsGraph()
+{
+	AllocateWindowDescFront<GridStatisticsGraphWindow>(_grid_statistics_graph_desc, 0);
+}
+
+/**
+ * Open the grid statistics graph with a given selection.
+ * @param page Statistics page (0 = energy, 1 = reliability, 2 = frequency, 3 = money, 4 = supplied towns).
+ * @param company Company, or invalid for the whole map.
+ */
+void ShowGridStatisticsGraph(uint8_t page, CompanyID company)
+{
+	ShowGridStatisticsGraph();
+	GridStatisticsGraphWindow *w = dynamic_cast<GridStatisticsGraphWindow *>(FindWindowById(WindowClass::GridStatisticsGraph, 0));
+	if (w != nullptr) w->Select(page, company);
 }
