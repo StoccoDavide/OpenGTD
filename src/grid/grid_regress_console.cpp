@@ -320,6 +320,20 @@ static std::string GridRegressChangeOwner()
 	return {};
 }
 
+/**
+ * Starting a new game or loading one resets the test-only demand scale and rating divisor.
+ * @return Empty string on success, else the failure reason.
+ */
+static std::string GridRegressInitReset()
+{
+	_grid_test_demand_scale = 7;
+	_grid_test_rating_divisor = 3;
+	InitializeGrid();
+	GridConsoleReport(fmt::format("GTD_REGRESS init_reset demand_scale={} rating_divisor={}", _grid_test_demand_scale, _grid_test_rating_divisor));
+	if (_grid_test_demand_scale != 1 || _grid_test_rating_divisor != 1) return "test scales not reset";
+	return {};
+}
+
 /** A regression test case. */
 struct GridRegressCase {
 	std::string_view name; ///< Name on the console.
@@ -334,6 +348,7 @@ static const GridRegressCase _grid_regress_cases[] = {
 	{ "readonly_company", GridRegressReadOnlyCompany },
 	{ "thermal_orphan", GridRegressThermalOrphan },
 	{ "change_owner", GridRegressChangeOwner },
+	{ "init_reset", GridRegressInitReset },
 };
 
 /** @copydoc IConsoleCmdProc */

@@ -1100,6 +1100,8 @@ void GridSimInitialize()
 {
 	_grid_topo = {};
 	_grid_topo_dirty = true;
+	_grid_test_demand_scale = 1;
+	_grid_test_rating_divisor = 1;
 	_grid_bus_hour.clear();
 	_grid_towns.clear();
 	_grid_industries.clear();
