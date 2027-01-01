@@ -2270,10 +2270,10 @@ struct GridStatisticsGraphWindow : BaseGraphWindow {
 	{
 		switch (widget) {
 			case WID_GRAPH_MATRIX: {
+				/* As wide as the longest label of all pages, but only as many rows as the shown page has. */
 				Dimension d{};
-				size_t rows = 0;
+				size_t rows = PAGES[this->page].series.size();
 				for (const Page &p : PAGES) {
-					rows = std::max(rows, p.series.size());
 					for (const Series &s : p.series) d = maxdim(d, GetStringBoundingBox(s.label, FontSize::Small));
 				}
 				d.width += this->legend_width + WidgetDimensions::scaled.hsep_normal + WidgetDimensions::scaled.framerect.Horizontal();

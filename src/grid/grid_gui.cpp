@@ -495,10 +495,11 @@ void DrawGridViewportOverlay(const Viewport &vp, const DrawPixelInfo *dpi)
 			} else if (st.damping < FixFromRatio(15, 100)) {
 				c = Colours::Yellow;
 			}
-			/* Size grows with the angle swing of the bus. */
-			int size = GridScreenLen(vp, 3 + static_cast<int>(std::min<int64_t>(8, FixToInt(st.angle_dev * 20))));
-			GfxFillRect(p.x - size, p.y - size, p.x + size, p.y + size, GetColourGradient(c, Shade::Normal));
-			GfxDrawLine(p.x - size, p.y - size, p.x + size, p.y - size, GetColourGradient(Colours::Grey, Shade::Darkest));
+			/* Size grows with the angle swing of the bus; it stays readable when zoomed out. */
+			int size = std::max(ScaleGUITrad(4), GridScreenLen(vp, 4 + static_cast<int>(std::min<int64_t>(8, FixToInt(st.angle_dev * 20)))));
+			int border = std::max(1, ScaleGUITrad(1));
+			GfxFillRect(p.x - size - border, p.y - size - border, p.x + size + border, p.y + size + border, GetColourGradient(Colours::Grey, Shade::Darkest));
+			GfxFillRect(p.x - size, p.y - size, p.x + size, p.y + size, GetColourGradient(c, Shade::Lighter));
 		}
 	}
 
@@ -809,23 +810,28 @@ static constexpr std::initializer_list<NWidgetPart> _nested_grid_toolbar_widgets
 		NWidget(WWT_CAPTION, Colours::DarkGreen, WID_GRT_CAPTION), SetStringTip(STR_GRID_TOOLBAR_CAPTION, STR_TOOLTIP_WINDOW_TITLE_DRAG_THIS),
 		NWidget(WWT_STICKYBOX, Colours::DarkGreen),
 	EndContainer(),
-	NWidget(NWID_HORIZONTAL),
-		NWidget(WWT_TEXTBTN, Colours::DarkGreen, WID_GRT_PYLON), SetFill(0, 1), SetStringTip(STR_GRID_TOOLBAR_PYLON, STR_GRID_TOOLBAR_PYLON_TOOLTIP),
-		NWidget(WWT_TEXTBTN, Colours::DarkGreen, WID_GRT_SUBSTATION), SetFill(0, 1), SetStringTip(STR_GRID_TOOLBAR_SUBSTATION, STR_GRID_TOOLBAR_SUBSTATION_TOOLTIP),
-		NWidget(WWT_TEXTBTN, Colours::DarkGreen, WID_GRT_LINE), SetFill(0, 1), SetStringTip(STR_GRID_TOOLBAR_LINE, STR_GRID_TOOLBAR_LINE_TOOLTIP),
-		NWidget(WWT_TEXTBTN, Colours::DarkGreen, WID_GRT_REMOVE_LINE), SetFill(0, 1), SetStringTip(STR_GRID_TOOLBAR_REMOVE_LINE, STR_GRID_TOOLBAR_REMOVE_LINE_TOOLTIP),
-		NWidget(WWT_DROPDOWN, Colours::DarkGreen, WID_GRT_LINE_TYPE), SetFill(0, 1), SetToolTip(STR_GRID_TOOLBAR_LINE_TYPE_TOOLTIP),
-		NWidget(WWT_TEXTBTN, Colours::DarkGreen, WID_GRT_UPGRADE_LINE), SetFill(0, 1), SetStringTip(STR_GRID_TOOLBAR_UPGRADE_LINE, STR_GRID_TOOLBAR_UPGRADE_LINE_TOOLTIP),
-		NWidget(WWT_TEXTBTN, Colours::DarkGreen, WID_GRT_WIND), SetFill(0, 1), SetStringTip(STR_GRID_TOOLBAR_WIND, STR_GRID_TOOLBAR_WIND_TOOLTIP),
-		NWidget(WWT_TEXTBTN, Colours::DarkGreen, WID_GRT_SOLAR), SetFill(0, 1), SetStringTip(STR_GRID_TOOLBAR_SOLAR, STR_GRID_TOOLBAR_SOLAR_TOOLTIP),
-		NWidget(WWT_TEXTBTN, Colours::DarkGreen, WID_GRT_BATTERY), SetFill(0, 1), SetStringTip(STR_GRID_TOOLBAR_BATTERY, STR_GRID_TOOLBAR_BATTERY_TOOLTIP),
-		NWidget(WWT_TEXTBTN, Colours::DarkGreen, WID_GRT_PLANNER), SetFill(0, 1), SetStringTip(STR_GRID_TOOLBAR_PLANNER, STR_GRID_TOOLBAR_PLANNER_TOOLTIP),
-		NWidget(WWT_TEXTBTN, Colours::DarkGreen, WID_GRT_INTERCONNECTOR), SetFill(0, 1), SetStringTip(STR_GRID_TOOLBAR_INTERCONNECTOR, STR_GRID_TOOLBAR_INTERCONNECTOR_TOOLTIP),
-		NWidget(WWT_IMGBTN, Colours::DarkGreen, WID_GRT_DEMOLISH), SetToolbarMinimalSize(1), SetFill(0, 1), SetSpriteTip(SPR_IMG_DYNAMITE, STR_TOOLTIP_DEMOLISH_BUILDINGS_ETC),
-		NWidget(WWT_PUSHTXTBTN, Colours::DarkGreen, WID_GRT_OVERLAY), SetFill(0, 1), SetToolTip(STR_GRID_TOOLBAR_OVERLAY_TOOLTIP),
-		NWidget(WWT_PUSHTXTBTN, Colours::DarkGreen, WID_GRT_OVERVIEW), SetFill(0, 1), SetStringTip(STR_GRID_TOOLBAR_OVERVIEW, STR_GRID_TOOLBAR_OVERVIEW_TOOLTIP),
-		NWidget(WWT_PUSHTXTBTN, Colours::DarkGreen, WID_GRT_STATISTICS), SetFill(0, 1), SetStringTip(STR_GRID_STATS_BUTTON, STR_GRID_STATS_BUTTON_TOOLTIP),
-		NWidget(WWT_PUSHTXTBTN, Colours::DarkGreen, WID_GRT_HELP), SetFill(0, 1), SetStringTip(STR_GRID_TOOLBAR_HELP, STR_GRID_TOOLBAR_HELP_TOOLTIP),
+	/* Two rows, so the toolbar fits on small screens: building the network, then plants and views. */
+	NWidget(NWID_VERTICAL),
+		NWidget(NWID_HORIZONTAL),
+			NWidget(WWT_TEXTBTN, Colours::DarkGreen, WID_GRT_PYLON), SetFill(1, 1), SetStringTip(STR_GRID_TOOLBAR_PYLON, STR_GRID_TOOLBAR_PYLON_TOOLTIP),
+			NWidget(WWT_TEXTBTN, Colours::DarkGreen, WID_GRT_SUBSTATION), SetFill(1, 1), SetStringTip(STR_GRID_TOOLBAR_SUBSTATION, STR_GRID_TOOLBAR_SUBSTATION_TOOLTIP),
+			NWidget(WWT_TEXTBTN, Colours::DarkGreen, WID_GRT_LINE), SetFill(1, 1), SetStringTip(STR_GRID_TOOLBAR_LINE, STR_GRID_TOOLBAR_LINE_TOOLTIP),
+			NWidget(WWT_TEXTBTN, Colours::DarkGreen, WID_GRT_REMOVE_LINE), SetFill(1, 1), SetStringTip(STR_GRID_TOOLBAR_REMOVE_LINE, STR_GRID_TOOLBAR_REMOVE_LINE_TOOLTIP),
+			NWidget(WWT_DROPDOWN, Colours::DarkGreen, WID_GRT_LINE_TYPE), SetFill(1, 1), SetToolTip(STR_GRID_TOOLBAR_LINE_TYPE_TOOLTIP),
+			NWidget(WWT_TEXTBTN, Colours::DarkGreen, WID_GRT_UPGRADE_LINE), SetFill(1, 1), SetStringTip(STR_GRID_TOOLBAR_UPGRADE_LINE, STR_GRID_TOOLBAR_UPGRADE_LINE_TOOLTIP),
+			NWidget(WWT_TEXTBTN, Colours::DarkGreen, WID_GRT_PLANNER), SetFill(1, 1), SetStringTip(STR_GRID_TOOLBAR_PLANNER, STR_GRID_TOOLBAR_PLANNER_TOOLTIP),
+			NWidget(WWT_TEXTBTN, Colours::DarkGreen, WID_GRT_INTERCONNECTOR), SetFill(1, 1), SetStringTip(STR_GRID_TOOLBAR_INTERCONNECTOR, STR_GRID_TOOLBAR_INTERCONNECTOR_TOOLTIP),
+		EndContainer(),
+		NWidget(NWID_HORIZONTAL),
+			NWidget(WWT_TEXTBTN, Colours::DarkGreen, WID_GRT_WIND), SetFill(1, 1), SetStringTip(STR_GRID_TOOLBAR_WIND, STR_GRID_TOOLBAR_WIND_TOOLTIP),
+			NWidget(WWT_TEXTBTN, Colours::DarkGreen, WID_GRT_SOLAR), SetFill(1, 1), SetStringTip(STR_GRID_TOOLBAR_SOLAR, STR_GRID_TOOLBAR_SOLAR_TOOLTIP),
+			NWidget(WWT_TEXTBTN, Colours::DarkGreen, WID_GRT_BATTERY), SetFill(1, 1), SetStringTip(STR_GRID_TOOLBAR_BATTERY, STR_GRID_TOOLBAR_BATTERY_TOOLTIP),
+			NWidget(WWT_IMGBTN, Colours::DarkGreen, WID_GRT_DEMOLISH), SetToolbarMinimalSize(1), SetFill(1, 1), SetSpriteTip(SPR_IMG_DYNAMITE, STR_TOOLTIP_DEMOLISH_BUILDINGS_ETC),
+			NWidget(WWT_PUSHTXTBTN, Colours::DarkGreen, WID_GRT_OVERLAY), SetFill(1, 1), SetToolTip(STR_GRID_TOOLBAR_OVERLAY_TOOLTIP),
+			NWidget(WWT_PUSHTXTBTN, Colours::DarkGreen, WID_GRT_OVERVIEW), SetFill(1, 1), SetStringTip(STR_GRID_TOOLBAR_OVERVIEW, STR_GRID_TOOLBAR_OVERVIEW_TOOLTIP),
+			NWidget(WWT_PUSHTXTBTN, Colours::DarkGreen, WID_GRT_STATISTICS), SetFill(1, 1), SetStringTip(STR_GRID_STATS_BUTTON, STR_GRID_STATS_BUTTON_TOOLTIP),
+			NWidget(WWT_PUSHTXTBTN, Colours::DarkGreen, WID_GRT_HELP), SetFill(1, 1), SetStringTip(STR_GRID_TOOLBAR_HELP, STR_GRID_TOOLBAR_HELP_TOOLTIP),
+		EndContainer(),
 	EndContainer(),
 };
 
@@ -863,12 +869,51 @@ struct GridTextWindow : Window {
 	/** Rebuild the text lines. */
 	virtual void BuildLines() = 0;
 
-	/** Rebuild the lines and update the scrollbar. */
+	/**
+	 * Build the lines and finish the window, so its first size fits the text.
+	 * @param number Window number.
+	 */
+	void FinishInitWithLines(WindowNumber number)
+	{
+		this->BuildLines();
+		this->FinishInitNested(number);
+		this->Refresh();
+	}
+
+	/**
+	 * Width the panel needs for the widest line, limited to most of the screen.
+	 * @return Width of the text in pixels.
+	 */
+	uint GetTextWidth() const
+	{
+		uint width = ScaleGUITrad(420);
+		for (const std::string &line : this->lines) width = std::max(width, GetStringBoundingBox(line).width);
+		return std::min<uint>(width, std::max(ScaleGUITrad(420), _screen.width - ScaleGUITrad(40)));
+	}
+
+	/**
+	 * Number of text rows the panel shows without resizing.
+	 * Windows with a scrollbar keep a fixed height; the others grow with their text.
+	 * @return Number of rows.
+	 */
+	uint GetTextRows() const
+	{
+		if (this->vscroll != nullptr) return 14;
+		return std::max<uint>(4, static_cast<uint>(this->lines.size()));
+	}
+
+	/** Rebuild the lines and update the scrollbar; grow the window when the text no longer fits. */
 	void Refresh()
 	{
 		this->lines.clear();
 		this->BuildLines();
 		if (this->vscroll != nullptr) this->vscroll->SetCount(this->lines.size());
+		const NWidgetBase *nwid = this->GetWidget<NWidgetBase>(this->panel);
+		uint rows_shown = (nwid->current_y - WidgetDimensions::scaled.framerect.Vertical()) / GetCharacterHeight(FontSize::Normal);
+		if (this->GetTextWidth() + WidgetDimensions::scaled.framerect.Horizontal() > nwid->current_x || (this->vscroll == nullptr && this->lines.size() > rows_shown)) {
+			this->ReInit();
+			return;
+		}
 		this->SetDirty();
 	}
 
@@ -876,8 +921,8 @@ struct GridTextWindow : Window {
 	{
 		if (widget != this->panel) return;
 		resize.height = GetCharacterHeight(FontSize::Normal);
-		size.height = std::max<uint>(size.height, 14 * resize.height + WidgetDimensions::scaled.framerect.Vertical());
-		size.width = std::max<uint>(size.width, ScaleGUITrad(420));
+		size.height = std::max<uint>(size.height, this->GetTextRows() * resize.height + WidgetDimensions::scaled.framerect.Vertical());
+		size.width = std::max<uint>(size.width, this->GetTextWidth() + WidgetDimensions::scaled.framerect.Horizontal());
 	}
 
 	void DrawWidget(const Rect &r, WidgetID widget) const override
@@ -909,8 +954,7 @@ struct GridTextWindow : Window {
 struct GridOverviewWindow : GridTextWindow {
 	GridOverviewWindow(WindowDesc &desc, WindowNumber number) : GridTextWindow(desc, WID_GRO_PANEL, WID_GRO_SCROLLBAR)
 	{
-		this->FinishInitNested(number);
-		this->Refresh();
+		this->FinishInitWithLines(number);
 	}
 
 	void BuildLines() override
@@ -1018,8 +1062,7 @@ static void DrawGridPlannerPreview(const Viewport &vp, const DrawPixelInfo *dpi)
 struct GridPlannerWindow : GridTextWindow {
 	GridPlannerWindow(WindowDesc &desc, WindowNumber number) : GridTextWindow(desc, WID_GRP_PANEL, INVALID_WIDGET)
 	{
-		this->FinishInitNested(number);
-		this->Refresh();
+		this->FinishInitWithLines(number);
 	}
 
 	void Close(int data = 0) override
@@ -1034,15 +1077,18 @@ struct GridPlannerWindow : GridTextWindow {
 		this->lines.push_back(GetString(STR_GRID_PLANNER_FROM_TO, TileX(_grid_preview_from), TileY(_grid_preview_from), TileX(_grid_preview_to), TileY(_grid_preview_to)));
 		this->lines.push_back(GetString(STR_GRID_PLANNER_LINE_TYPE, GetGridLineTypeSpec(_grid_preview_type).name));
 		static const StringID names[] = { STR_GRID_PLANNER_CHEAP, STR_GRID_PLANNER_BALANCED, STR_GRID_PLANNER_ACCEPTED };
+		bool missing = false;
 		for (uint i = 0; i < _grid_preview_plans.size(); i++) {
 			const GridRoutePlan &plan = _grid_preview_plans[i];
 			if (!plan.found) {
 				this->lines.push_back(GetString(STR_GRID_PLANNER_NOT_FOUND, names[i]));
+				missing = true;
 				continue;
 			}
 			this->lines.push_back(GetString(STR_GRID_PLANNER_OPTION, names[i], plan.cost, plan.length_tiles, plan.pylons.size(), plan.opposition, plan.houses_near));
 		}
 		this->lines.push_back(GetString(STR_GRID_PLANNER_HINT));
+		if (missing) this->lines.push_back(GetString(STR_GRID_PLANNER_NOT_FOUND_HINT));
 	}
 
 	void OnClick([[maybe_unused]] Point pt, WidgetID widget, [[maybe_unused]] int click_count) override
@@ -1111,8 +1157,11 @@ struct GridStructureWindow : GridTextWindow {
 
 	GridStructureWindow(WindowDesc &desc, WindowNumber number) : GridTextWindow(desc, WID_GRS_PANEL, INVALID_WIDGET), tile(TileIndex(static_cast<uint32_t>(number)))
 	{
-		this->FinishInitNested(number);
-		this->Refresh();
+		/* Governors are tuned at substations; phase shifters sit on the lines of pylons and substations. */
+		ObjectType type = GetGridStructureType(this->tile);
+		this->GetWidget<NWidgetStacked>(WID_GRS_SEL_GOV)->SetDisplayedPlane(type == OBJECT_SUBSTATION ? 0 : SZSP_HORIZONTAL);
+		this->GetWidget<NWidgetStacked>(WID_GRS_SEL_PST)->SetDisplayedPlane(IsGridLineEndpoint(this->tile) ? 0 : SZSP_HORIZONTAL);
+		this->FinishInitWithLines(number);
 	}
 
 	/**
@@ -1226,16 +1275,20 @@ static constexpr std::initializer_list<NWidgetPart> _nested_grid_structure_widge
 		NWidget(WWT_STICKYBOX, Colours::Grey),
 	EndContainer(),
 	NWidget(WWT_PANEL, Colours::Grey, WID_GRS_PANEL), SetResize(1, 1), EndContainer(),
+	NWidget(NWID_SELECTION, Colours::Invalid, WID_GRS_SEL_GOV),
 	NWidget(NWID_HORIZONTAL),
 		NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_GRS_GOV_GAIN_DOWN), SetFill(1, 1), SetStringTip(STR_GRID_STRUCTURE_GOV_GAIN_DOWN, STR_GRID_STRUCTURE_GOV_TOOLTIP),
 		NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_GRS_GOV_GAIN_UP), SetFill(1, 1), SetStringTip(STR_GRID_STRUCTURE_GOV_GAIN_UP, STR_GRID_STRUCTURE_GOV_TOOLTIP),
 		NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_GRS_GOV_DELAY_DOWN), SetFill(1, 1), SetStringTip(STR_GRID_STRUCTURE_GOV_DELAY_DOWN, STR_GRID_STRUCTURE_GOV_TOOLTIP),
 		NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_GRS_GOV_DELAY_UP), SetFill(1, 1), SetStringTip(STR_GRID_STRUCTURE_GOV_DELAY_UP, STR_GRID_STRUCTURE_GOV_TOOLTIP),
 	EndContainer(),
+	EndContainer(),
+	NWidget(NWID_SELECTION, Colours::Invalid, WID_GRS_SEL_PST),
 	NWidget(NWID_HORIZONTAL),
 		NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_GRS_PST_LINE), SetFill(1, 1), SetStringTip(STR_GRID_STRUCTURE_PST_LINE, STR_GRID_STRUCTURE_PST_LINE_TOOLTIP),
 		NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_GRS_PST_DOWN), SetFill(1, 1), SetStringTip(STR_GRID_STRUCTURE_PST_DOWN, STR_GRID_STRUCTURE_PST_TOOLTIP),
 		NWidget(WWT_PUSHTXTBTN, Colours::Grey, WID_GRS_PST_UP), SetFill(1, 1), SetStringTip(STR_GRID_STRUCTURE_PST_UP, STR_GRID_STRUCTURE_PST_TOOLTIP),
+	EndContainer(),
 	EndContainer(),
 };
 
