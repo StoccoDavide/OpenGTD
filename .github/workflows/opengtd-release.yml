@@ -103,8 +103,16 @@ jobs:
     - name: Test arm64
       run: |
         cd build-arm64
-        set -o pipefail
-        ( ctest -j $(sysctl -n hw.logicalcpu) --timeout 120 --output-on-failure ) 2>&1 | tee /tmp/test-arm64.log || { echo "::error title=test-arm64 failed::$(tail -n 80 /tmp/test-arm64.log | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"; exit 1; }
+        if ! ctest -j $(sysctl -n hw.logicalcpu) --timeout 120 --output-on-failure > /tmp/test-arm64.log 2>&1; then
+          echo "::error title=test-arm64 failed::$(grep -E '^(FAIL|PASS)' /tmp/test-arm64.log | grep -m1 -B2 FAIL | awk '{printf "%s%%0A", $0}')"
+          # First failing headless game log (crash, assert or missing output).
+          L=$(ls -t ${GITHUB_WORKSPACE}/run/tests/linetest.log ${GITHUB_WORKSPACE}/run/tests/*.log 2>/dev/null | head -n 1)
+          echo "::error title=headless log linetest::$(tail -n 60 ${GITHUB_WORKSPACE}/run/tests/linetest.log 2>/dev/null | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"
+          for c in $(ls ${GITHUB_WORKSPACE}/run/tests/linetest/crash*.log ${GITHUB_WORKSPACE}/run/tests/linetest/crash*.json.log 2>/dev/null | head -n 1); do
+            echo "::error title=crash log::$(head -c 6000 $c | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"
+          done
+          exit 1
+        fi
 
     - name: Build x64
       run: |
@@ -528,7 +536,7 @@ jobs:
         else
           rpm -qlp opengtd-*.rpm | tee contents.txt
         fi
-        for f in "share/opengtd/baseset/opengfx-7.1.tar" "share/opengtd/scenario/opengtd_tutorial.scn" "share/applications/opengtd.desktop"; do
+        for f in "opengtd/baseset/opengfx-7.1.tar" "opengtd/scenario/opengtd_tutorial.scn" "share/applications/opengtd.desktop"; do
           if ! grep -q "$f" contents.txt; then
             echo "::error title=missing in ${{ matrix.name }} package::$f not found. Package contents:%0A$(grep -v '/usr/share/doc\|/lang/\|/ai/\|/game/' contents.txt | head -n 120 | awk '{printf "%s%%0A", $0}')"
             exit 1
