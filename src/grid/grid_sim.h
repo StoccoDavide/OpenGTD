@@ -82,6 +82,7 @@ void GridOnFuelDelivered(Industry *ind, CargoType cargo, uint amount);
 /* grid_society.cpp */
 void GridOnMonthSociety();
 uint GridTownGrowthFactor(const Town *t);
+int GridTownServiceLevel(const Town *t);
 uint16_t GridAdjustTownGrowthRate(const Town *t, uint16_t rate);
 CommandCost GridCheckOpposition(TileIndex tile, uint &extra);
 void GridBuildTownLines(const Town *t, std::vector<std::string> &lines);

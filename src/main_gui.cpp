@@ -43,6 +43,8 @@
 #include "table/sprites.h"
 #include "table/strings.h"
 
+#include "grid/grid_gui.h"
+
 #include "safeguards.h"
 
 /**
@@ -583,6 +585,9 @@ void ShowVitalWindows()
 	if (_game_mode == GameMode::Editor) return;
 
 	ShowStatusBar();
+
+	/* OpenGTD: the power grid is the heart of the game, so its toolbar is always at hand. */
+	if (_game_mode == GameMode::Normal) ShowGridToolbar();
 }
 
 /**

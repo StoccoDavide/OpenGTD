@@ -84,7 +84,10 @@ was chosen each time.
 ## 27. Shipped identity is "opengtd"
 The executable, package, bundle (OpenGTD.app, io.github.opengtd.opengtd), install directory and desktop entry are named OpenGTD/opengtd, so an install never overwrites or shadows a real OpenTTD. The CMake target stays `openttd` so upstream tests and scripts keep working. The package homepage points at the upstream OpenTTD repository as the source this fork is based on; the description says "not an official OpenTTD project".
 
-## 28. Installers ship a self-sufficient game
+## 28. Grid-only gameplay: the player builds only the power grid
+The main toolbar no longer shows rail, road, tram, water and airport construction, vehicle lists, stations or subsidies (and their hotkeys are ignored). A Power grid button is added and the grid toolbar opens at game start. Towns develop on their own: a town's grid service level (0-5, from last month's reliability and the tariff) counts like served stations in OpenTTD's town growth (GetNormalGrowthRate and the "unserved town" malus in UpdateTownGrowth). Fuel comes from the market or from vehicles/industries without player-built transport. Measured: same seed, 30000 ticks, powered town 76 houses vs 59 without a grid.
+
+## 29. Installers ship a self-sufficient game
 Every package (DMG, NSIS/ZIP, deb/rpm/tar.xz) contains the OpenGFX 7.1 base set (the tar as
 downloaded, plus its license/readme/changelog extracted to `docs/opengfx/`), the shipped
 scenarios and the OpenGTD docs (README, INSTALL, REPORT, COPYING, CREDITS and the whole
@@ -93,7 +96,7 @@ CMake change). Configuring without `baseset/opengfx-*.tar` only warns (so upstre
 and tools-only builds keep working); `cmake --install`/`cpack` then fail with a clear
 message, because a package without base graphics cannot start.
 
-## 29. Scenarios are installed as .scn
+## 30. Scenarios are installed as .scn
 "Play Scenario" lists only `*.scn` (and TTD `.sv0/.ss0`) files from the `scenario/`
 directories of all search paths (`FiosGetScenarioListCallback`). The scenarios are kept as
 `scenario/*.sav` in the source tree (tests and docs use those paths) and are installed (and
@@ -102,13 +105,13 @@ same. Loading them as a scenario only adds `OnStartScenario()` (industry closure
 and the company inauguration year reset, which does not affect the OpenGTD state; verified
 with `gtd_report` on the installed tutorial. No source change was needed.
 
-## 30. macOS bundle is signed ad-hoc
+## 31. macOS bundle is signed ad-hoc
 Without a Developer ID certificate `CPACK_BUNDLE_APPLE_CERT_APP` defaults to `-`, so CPack
 signs the finished bundle ad-hoc after `fixup_bundle()` rewrote the library install names
 (an invalid signature gets the binary killed on Apple Silicon). Not notarized: users open
 it once via right-click > Open or `xattr -dr com.apple.quarantine` (INSTALL.md).
 
-## 31. Release CI builds artifacts only
+## 32. Release CI builds artifacts only
 All upstream workflows that publish, upload to OpenTTD infrastructure or need OpenTTD
 secrets were removed (upload-*, release*, preview*, ci-nightly, commit-checker).
 `opengtd-release.yml` (manual or on tags) builds macOS universal DMG, Windows NSIS+ZIP
@@ -121,7 +124,7 @@ the dedicated-server CI build. Release packages use CMAKE_BUILD_TYPE=Release.
 No AppImage recipe: the generic tar.xz with bundled libraries already covers "any
 distribution", and an untestable recipe would only add maintenance.
 
-## 32. Windows installer identity
+## 33. Windows installer identity
 NSIS: install dir `OpenGTD` under `$PROGRAMFILES64` (`$PROGRAMFILES` for win32), Start menu
 folder and shortcut `OpenGTD`, uninstall registry key `...\Uninstall\OpenGTD`
 (`CPACK_PACKAGE_INSTALL_REGISTRY_KEY`, without version so "uninstall before install"

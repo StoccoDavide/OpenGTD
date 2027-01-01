@@ -178,6 +178,9 @@ if(WIN32)
 endif()
 if(APPLE AND CMAKE_OSX_ARCHITECTURES)
     string(TOLOWER "${CMAKE_OSX_ARCHITECTURES}" ARCHITECTURE)
+elseif(APPLE)
+    # OpenGTD: name macOS packages x86_64/arm64 like Apple does, not amd64.
+    string(TOLOWER "${CMAKE_SYSTEM_PROCESSOR}" ARCHITECTURE)
 endif()
 
 set(CPACK_SYSTEM_NAME "${ARCHITECTURE}")

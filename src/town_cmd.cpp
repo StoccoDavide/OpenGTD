@@ -3903,7 +3903,8 @@ static uint GetNormalGrowthRate(Town *t)
 		{ 320, 420, 300, 220, 160, 100 }  // Normal values
 	};
 
-	int n = CountActiveStations(t);
+	/* OpenGTD: reliable power supply counts like served stations. */
+	int n = std::max(CountActiveStations(t), GridTownServiceLevel(t));
 	uint16_t m = _grow_count_values[t->fund_buildings_months != 0 ? 0 : 1][std::min(n, 5)];
 
 	uint growth_multiplier = _settings_game.economy.town_growth_rate != 0 ? _settings_game.economy.town_growth_rate - 1 : 1;
@@ -3963,7 +3964,7 @@ static void UpdateTownGrowth(Town *t)
 		return;
 	}
 
-	if (t->fund_buildings_months == 0 && CountActiveStations(t) == 0 && !Chance16(1, 12)) return;
+	if (t->fund_buildings_months == 0 && CountActiveStations(t) == 0 && GridTownServiceLevel(t) == 0 && !Chance16(1, 12)) return;
 
 	t->flags.Set(TownFlag::IsGrowing);
 	SetWindowDirty(WindowClass::TownView, t->index);
