@@ -331,6 +331,26 @@ static std::string GridRegressChangeOwner()
 }
 
 /**
+ * Companies have a name from their founding, not "Unnamed" until their first station, and no
+ * two companies share a name.
+ * @return Empty string on success, else the failure reason.
+ */
+static std::string GridRegressCompanyName()
+{
+	const Company *first = Company::GetIfValid(_current_company);
+	if (first == nullptr) return "no company";
+	if (first->name_1 == STR_SV_UNNAMED) return "the company is unnamed";
+	const Company *other = DoStartupNewCompany(false, CompanyID::Invalid());
+	if (other == nullptr) return "could not create a second company";
+	if (other->name_1 == STR_SV_UNNAMED) return "the new company is unnamed";
+	std::string first_name = GetString(STR_COMPANY_NAME, first->index);
+	std::string other_name = GetString(STR_COMPANY_NAME, other->index);
+	GridConsoleReport(fmt::format("GTD_REGRESS company_name first='{}' new='{}'", first_name, other_name));
+	if (first_name == other_name) return "two companies share a name";
+	return {};
+}
+
+/**
  * Starting a new game or loading one resets the test-only demand scale and rating divisor.
  * @return Empty string on success, else the failure reason.
  */
@@ -451,6 +471,7 @@ static const GridRegressCase _grid_regress_cases[] = {
 	{ "readonly_company", GridRegressReadOnlyCompany },
 	{ "thermal_orphan", GridRegressThermalOrphan },
 	{ "change_owner", GridRegressChangeOwner },
+	{ "company_name", GridRegressCompanyName },
 	{ "init_reset", GridRegressInitReset },
 	{ "missing_plants", GridRegressMissingPlants },
 	{ "story_titles", GridRegressStoryTitles },

@@ -10814,6 +10814,16 @@ ERROR: IsEnd() is invalid as Begin() is never called
   GetNextEvent:          instance
     GetEventType:        33
       EventName:         CompanyRenamed
+      CompanyID:         0
+      CompanyName:       Gintborough Power
+  GetNextEvent:          instance
+    GetEventType:        33
+      EventName:         CompanyRenamed
+      CompanyID:         1
+      CompanyName:       Gribble & Co.
+  GetNextEvent:          instance
+    GetEventType:        33
+      EventName:         CompanyRenamed
       CompanyID:         1
       CompanyName:       Regression
   GetNextEvent:          instance
@@ -10821,11 +10831,6 @@ ERROR: IsEnd() is invalid as Begin() is never called
       EventName:         PresidentRenamed
       CompanyID:         1
       PresidentName:     Regression AI
-  GetNextEvent:          instance
-    GetEventType:        33
-      EventName:         CompanyRenamed
-      CompanyID:         1
-      CompanyName:       Little Frutford Transport
   GetNextEvent:          instance
     GetEventType:        28
       EventName:         RoadReconstruction

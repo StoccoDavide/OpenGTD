@@ -2001,10 +2001,10 @@ static bool GetSpecialNameString(StringBuilder &builder, StringID string, String
 			return true;
 	}
 
-	/* TownName Transport company names, with the appropriate town name. */
+	/* TownName Power company names (OpenGTD; "Transport" in OpenTTD), with the appropriate town name. */
 	if (IsInsideMM(string, SPECSTR_COMPANY_NAME_START, SPECSTR_COMPANY_NAME_END)) {
 		GenerateTownNameString(builder, (string - SPECSTR_COMPANY_NAME_START).base(), args.GetNextParameter<uint32_t>());
-		builder += " Transport";
+		builder += " Power";
 		return true;
 	}
 

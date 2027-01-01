@@ -461,20 +461,36 @@ static bool SetCompanyName(std::span<const std::string> other_names, Company *c,
 
 	auto cni = std::make_unique<CompanyNewsInformation>(STR_NEWS_COMPANY_LAUNCH_TITLE, c);
 	EncodedString headline = GetEncodedString(STR_NEWS_COMPANY_LAUNCH_DESCRIPTION, cni->company_name, t->index);
+	/* OpenGTD: a company is named when it is founded, before it builds anything; then the news shows the town. */
+	TileIndex location = c->last_build_coordinate != 0 ? c->last_build_coordinate : t->xy;
 	AddNewsItem(std::move(headline),
-		NewsType::CompanyInfo, NewsStyle::Company, {}, c->last_build_coordinate, {}, std::move(cni));
+		NewsType::CompanyInfo, NewsStyle::Company, {}, location, {}, std::move(cni));
 
 	return true;
 }
 
 /**
+ * Get the largest town of the map, the lowest id among equally large towns.
+ * @return The town, or \c nullptr when the map has no towns.
+ */
+static const Town *GetLargestTown()
+{
+	const Town *largest = nullptr;
+	for (const Town *t : Town::Iterate()) {
+		if (largest == nullptr || t->cache.population > largest->cache.population) largest = t;
+	}
+	return largest;
+}
+
+/**
  * Generate the name of a company from the last build coordinate.
+ * OpenGTD: a company that has not built anything yet is named after the largest town, so it
+ * has a name from the start instead of "Unnamed" until its first construction.
  * @param c Company to give a name.
  */
 static void GenerateCompanyName(Company *c)
 {
 	if (c->name_1 != STR_SV_UNNAMED) return;
-	if (c->last_build_coordinate == 0) return;
 
 	/* Collect existing company names. */
 	std::vector<std::string> other_names;
@@ -482,7 +498,8 @@ static void GenerateCompanyName(Company *c)
 		if (cc != c) other_names.emplace_back(GetString(STR_COMPANY_NAME, cc->index));
 	}
 
-	const Town *t = ClosestTownFromTile(c->last_build_coordinate, UINT_MAX);
+	const Town *t = c->last_build_coordinate != 0 ? ClosestTownFromTile(c->last_build_coordinate, UINT_MAX) : GetLargestTown();
+	if (t == nullptr) return;
 
 	if (t->name.empty() && IsInsideMM(t->townnametype, SPECSTR_TOWNNAME_START, SPECSTR_TOWNNAME_END)) {
 		if (SetCompanyName(other_names, c, t, SPECSTR_COMPANY_NAME_START + (t->townnametype - SPECSTR_TOWNNAME_START), t->townnameparts)) return;
@@ -678,6 +695,9 @@ Company *DoStartupNewCompany(bool is_ai, CompanyID company = CompanyID::Invalid(
 
 	AI::BroadcastNewEvent(new ScriptEventCompanyNew(c->index), c->index);
 	Game::NewEvent(new ScriptEventCompanyNew(c->index));
+
+	/* OpenGTD: name the company when it is founded (a power company has no first station to name it after). */
+	if (_game_mode == GameMode::Normal) GenerateCompanyName(c);
 
 	return c;
 }
