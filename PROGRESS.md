@@ -188,3 +188,8 @@ Resume: for each branch `git merge wip/<name>` (installers first), build, `cd bu
 - Five parallel worktree agents: installers, docs/tutorials, e2e tests (incl. multiplayer), rendering + statistics window, NEW: phase-angle probe tool/overlay + realistic economics (docs/opengtd/ECONOMICS.md).
 - Integrator merges each branch into main, renumbers SaveLoadVersions (GridStatistics, GridPhaseEconomy, tutorials), runs full suite after each merge, then updates REPORT.md.
 - 1c77f91 logo/icons; 377ccb8 installers merged (packaging prepared, not tested per user request). ctest 119/119.
+
+### Round 3 (running in parallel)
+- main fd59277: render-stats merged (GridStatistics = 376), ctest 119/119, headless 31/31.
+- Agents (worktrees in .claude/worktrees): phase-economics (resumed), e2e-tests (resumed), NEW player-built plants (GridPlayerPlants), NEW line types + interconnectors (GridLineTypes), NEW demand by era + industry demand + CO2 + regulator (GridDemandCarbon).
+- Integrator merges in this order: e2e-tests, phase-economics (price table), plants, line types, demand/carbon; renumbers SaveLoadVersions after 376 in merge order; unifies price tables; full suite after each merge.
