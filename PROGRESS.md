@@ -25,21 +25,18 @@ Build and test:
     cd build && ctest -j8                 # 119 tests incl. 29 headless game checks
     build/opengtd                         # play; Load Game > opengtd_tutorial.sav
 
-## State on main (2027-01-01)
+## State on main (2027-01-02)
 
-Verified: builds, ctest 119/119, `tools/run_headless_tests.sh` 29/29 PASS.
-Done: grid-only gameplay (no transport UI; towns grow from reliable power), Power grid toolbar
-button, logo/icons, installer code (untested by request), manual + in-game help, three tutorials
-(first grid, stability and governors, economy and public opinion) plus weak region.
-
-Not pushed yet: `origin` = git@github.com:StoccoDavide/OpenGTD.git; GitHub's initial commit is
-already merged locally. Port 22 is blocked here, so push over 443 (host key verified):
-
-    GIT_SSH_COMMAND="ssh -p 443 -o Hostname=ssh.github.com" git push origin main
-
-If GitHub answers "shallow update not allowed": `git fetch --unshallow upstream`, then push.
-The local `.claude/settings.local.json` denies `git push` for Claude; remove that rule if
-Claude should push.
+`main` = `1bdb811` on GitHub (git@github.com:StoccoDavide/OpenGTD.git, pushed; tag `v0.1.0` = `dbb78ff`).
+Verified: ctest 131/131, `tools/run_headless_tests.sh` 111/111 PASS (incl. multiplayer hash check,
+determinism, resume, 4 soak seeds x 200k ticks on dbb78ff).
+In the game: grid-only gameplay; player-built plants (coal, oil, OCGT, CCGT, hydro, nuclear, pumped
+hydro, wind, solar, battery) with unlock years and siting; line types (light, standard, heavy, cable);
+interconnectors; Probe tool and phase-angle overlay; statistics window; 1950-based prices and fuel
+market; demand by era and industry demand; CO2, carbon price, targets; reliability regulator; scores;
+three tutorials + weak region; manual; logo; installer code (macOS DMG tested locally on macOS 26).
+Pushing: this repo's `core.sshCommand` uses GitHub SSH on port 443 (port 22 is blocked here), so
+`git push origin main` just works; Claude may push `main` after the full suite passes.
 
 ## Decisions from the user (2027-01-01) - design for the next rounds
 
@@ -70,40 +67,28 @@ Claude should push.
     daily curve shape changes with the year).
 15. **Storage**: pumped hydro (height difference + water, early) and batteries (late).
 
-## Next steps (in this order)
+## TODO (in this order)
 
-Unfinished work lives on branches; their worktrees are in `.claude/worktrees/` (ignored).
-For each: `git merge wip/<name>`, fix conflicts, rebuild, `ctest`, commit. Then delete the
-branch and `git worktree remove` its worktree.
-
-1. (done) `wip/render-stats` merged into main (GridStatistics = 376).
-   buildings (procedural viewport sprites), Grid statistics graph window with monthly history.
-   Merge conflicts to expect: `DECISIONS.md`/`REPORT.md` moved to `docs/opengtd/dev/`;
-   savegame version: it adds `GridStatistics = 375`, main already has `GridTutorials = 375`
-   -> make `GridStatistics` 376 (after GridTutorials) and check `grid_sl.cpp` conditions;
-   `english.txt` blocks; `grid_console.cpp`.
-2. `wip/phase-economics` - WIP, unverified, stopped mid-task: Probe tool window
-   (`grid_probe_gui.cpp`: phase angle per bus, line angle difference/flow/limit/heating,
-   frequency), Phase angle overlay, `gtd_probe`, realistic prices (`grid_prices.h`,
-   `docs/opengtd/ECONOMICS.md`), headless tests `tests/headless/probe`, `econ`.
-   To do: build, finish GUI hooks, check playability with the new prices (a small grid must
-   be near break-even within a few years at default tariff), run tests, update MANUAL.md
-   placeholders for Probe / Phase angle and the price links.
-3. `wip/e2e-tests` - WIP, unverified: solar/battery day curve and wind/storm tests
-   (`tests/headless/renew`), NewGRF old-save conversion unit test
-   (`src/tests/grid_object_convert.cpp`, `object_sl_grid.h`), multiplayer test
-   `tools/mp_test.sh` (dedicated server + client, desync check) just started.
-   To do: build, finish and run the MP test, add to `run_headless_tests.sh`.
-4. Push main and run the CI release workflow (decisions 3, 4).
-5. New design features, in this order: player-built plants with year unlocks and siting (1, 12),
-   1950-based prices and fuel market (2, 9), line types (6), industry demand (10),
-   demand by era (14), pumped hydro (15), interconnectors (13), CO2 and regulator (7).
-   Each as its own tested, committed step; versioned saves; headless tests.
-6. After merging: update `docs/opengtd/dev/REPORT.md` (what works / tested / not working),
-   regenerate manual screenshots (`tools/make_manual_screenshots.sh`), push.
-7. Open issues noted by agents: stability overlay squares are tiny at normal zoom; town
-   window's "Causes" line is cut off at default height; installers for Windows/Linux never
-   built (CI workflow prepared); macOS DMG built once before the last merges.
+1. **Distinct pylons and wires per line type** (user, 2027-01-02: "pylons are ugly with only one line").
+   Three-phase look: light = wooden pole, 3 conductors on a crossarm, low; standard = steel lattice
+   tower, 2 crossarms, 3 conductors (+ earth wire); heavy = tall double-circuit lattice, 6 conductors
+   + earth wire, wider; cable = no pylons, cable terminal/sealing-end structures and a buried trace.
+   Wires sag between attachment points of the right pylon type; spans that change type use the
+   pylon that fits both. Depth-sorted like now. Procedural/original sprites only (no TTD assets).
+   Check at all zoom levels with headless screenshots; update manual images.
+2. **GitHub release build** `v0.1.0` (run 53190808050): fix failing platforms, rerun until the
+   macOS DMG, Windows x86/x64/arm64 and Linux deb/rpm/tar.xz all build; then document downloads.
+3. **Small clean-ups:** town window still shows OpenTTD "Passengers/Mail" lines; company is named
+   "Unnamed" (name it at company start, e.g. "<Town> Power"); remove unused strings flagged by the
+   "Unused strings" workflow; turn off inherited Dependabot (`.github/dependabot.yml`) and upstream
+   workflows that target `master`; tutorial news text still saved via GetDecodedString
+   (grid_scenario.cpp ~362, language-dependent).
+4. **Balance follow-ups** (docs/opengtd/BALANCE.md): 2020 start pays back slowly (~10 years);
+   nuclear and batteries do not fit the default loan as a first build; interconnector inertia maybe
+   too strong (a 500 MW link almost removes frequency dips).
+5. **Not verified yet:** GUI clicked by a human (toolbar dropdowns, picker, probe tooltip); Windows
+   and Linux packages; Gatekeeper on a downloaded DMG; a real NewGRF-object save (no tools here).
+6. **Later design ideas** (from user decisions): AI rivals (after single player), translations.
 
 Rules kept throughout: player actions via commands, deterministic fixed-point game state,
 versioned saves, never weaken tests, GPLv2 and credits kept, not presented as official OpenTTD.
