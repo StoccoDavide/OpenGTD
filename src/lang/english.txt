@@ -382,7 +382,7 @@ STR_GOTO_ORDER_VIEW                                             :{BLACK}Orders
 STR_GOTO_ORDER_VIEW_TOOLTIP                                     :{BLACK}Open the order view
 
 # Tooltips for the main toolbar
-###length 31
+###length 32
 STR_TOOLBAR_TOOLTIP_PAUSE_GAME                                  :{BLACK}Pause game
 STR_TOOLBAR_TOOLTIP_FORWARD                                     :{BLACK}Fast forward the game
 STR_TOOLBAR_TOOLTIP_OPTIONS                                     :{BLACK}Options and settings
@@ -6101,10 +6101,12 @@ STR_GRID_TOOLBAR_BATTERY_TOOLTIP                                :{BLACK}Build a 
 STR_GRID_TOOLBAR_PLANNER                                        :Planner
 STR_GRID_TOOLBAR_PLANNER_TOOLTIP                                :{BLACK}Route planner: click two of your substations to compare a cheap, a balanced and an accepted route
 STR_GRID_TOOLBAR_OVERLAY_TOOLTIP                                :{BLACK}Change what the grid overlay shows: hidden, wires, line loading, stability or phase angles
+###length 4
 STR_GRID_TOOLBAR_OVERLAY_OFF                                    :Hidden
 STR_GRID_TOOLBAR_OVERLAY_WIRES                                  :Wires
 STR_GRID_TOOLBAR_OVERLAY_LOADING                                :Loading
 STR_GRID_TOOLBAR_OVERLAY_STABILITY                              :Stability
+
 STR_GRID_TOOLBAR_OVERVIEW                                       :Overview
 STR_GRID_TOOLBAR_OVERVIEW_TOOLTIP                               :{BLACK}Show the overview of your power grid
 
