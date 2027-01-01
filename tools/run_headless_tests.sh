@@ -82,6 +82,14 @@ PN=$(grep "GTD_TOWNPOP 3 " "$LN" | tail -1 | sed -E 's/.*houses=([0-9]+).*/\1/')
 if [ -n "$PG" ] && [ -n "$PN" ] && [ "$PG" -gt "$PN" ]; then echo "PASS powered town grows faster ($PG vs $PN houses)"; else echo "FAIL powered town grows faster (grid=$PG nogrid=$PN houses)"; FAIL=1; fi
 check "powered town has full service level" "GTD_TOWNPOP 3 .*service=5" "$LG"
 
+# Grid statistics: monthly history recorded and restored by a save/load round trip.
+SV=$(grep "GTD_SAVED" "$LG" | tail -1 | sed 's/.*GTD_SAVED //')
+HS=$(grep -E "GTD_HASH|GTD_SAVED" "$LG" | tail -2 | head -1 | sed 's/.*GTD_HASH //' | cut -d' ' -f1)
+printf 'gtd_hash\ngtd_stats\n' > "$S/stats.scr"
+L=$(run stats_rt 1 1 "$S/stats.scr" -g "$ROOT/run/tests/growth_grid/save/$SV.sav")
+check "grid statistics round trip" "GTD_HASH $HS" "$L"
+check "grid statistics recorded" "GTD_STATS_MONTH company=0 ago=1 demand=[1-9][0-9]* served=[1-9][0-9]* thermal=[1-9]" "$L"
+
 # Determinism and resume.
 if tools/test_determinism.sh 4242 12000 > run/tests/determinism.log 2>&1; then echo "PASS determinism and resume"; else echo "FAIL determinism and resume"; cat run/tests/determinism.log; FAIL=1; fi
 

@@ -44,6 +44,7 @@
 #include "../window_func.h"
 #include "../viewport_func.h"
 #include "grid_gui.h"
+#include "../graph_gui.h"
 
 #include "../safeguards.h"
 
@@ -670,9 +671,112 @@ static bool ConGridShow(std::span<std::string_view> argv)
 	return true;
 }
 
+/**
+ * Build a small grid across the largest town for visual checks: lines over houses and one of each plant.
+ * @return Report line.
+ */
+static std::string GridShowcaseInner()
+{
+	Company::Get(_local_company)->money = INT64_MAX / 4;
+	const Town *town = nullptr;
+	for (const Town *t : Town::Iterate()) {
+		if (town == nullptr || t->cache.population > town->cache.population) town = t;
+	}
+	if (town == nullptr) return "GTD_SHOWCASE FAIL no town";
+
+	/* A substation north of the centre, a line across the town to a pylon south of it and a second line crossing it. */
+	auto near = [&](int dx, int dy, ObjectType type) {
+		TileIndex t = TileAddWrap(town->xy, dx, dy);
+		return t == INVALID_TILE ? INVALID_TILE : GridConsoleBuildNear(t, type, 2);
+	};
+	TileIndex sub = near(-4, -4, OBJECT_SUBSTATION);
+	TileIndex p1 = near(4, 4, OBJECT_PYLON);
+	TileIndex p2 = near(-4, 4, OBJECT_PYLON);
+	TileIndex p3 = near(4, -4, OBJECT_PYLON);
+	uint spans = 0;
+	for (auto [a, b] : { std::pair{sub, p1}, std::pair{sub, p2}, std::pair{sub, p3}, std::pair{p2, p1}, std::pair{p3, p1} }) {
+		if (a != INVALID_TILE && b != INVALID_TILE && Command<Commands::BuildPowerLine>::Do(DoCommandFlag::Execute, a, b).Succeeded()) spans++;
+	}
+	uint plants = 0;
+	if (sub != INVALID_TILE) {
+		for (ObjectType type : { OBJECT_WIND_TURBINE, OBJECT_WIND_TURBINE, OBJECT_SOLAR_FARM, OBJECT_SOLAR_FARM, OBJECT_BATTERY }) {
+			TileIndex t = TileAddWrap(sub, -3, -1);
+			if (t != INVALID_TILE && GridConsoleBuildNear(t, type, 3) != INVALID_TILE) plants++;
+		}
+	}
+	ScrollMainWindowToTile(town->xy, true);
+	return fmt::format("GTD_SHOWCASE town={} xy={} sub={} spans={} plants={}", town->index.base(), town->xy.base(), sub.base(), spans, plants);
+}
+
+/** @copydoc IConsoleCmdProc */
+static bool ConGridShowcase(std::span<std::string_view> argv)
+{
+	if (argv.empty()) {
+		IConsolePrint(CC_HELP, "Build a small grid across the largest town and centre the main view on it (for screenshots). Usage: 'gtd_showcase'.");
+		return true;
+	}
+	if (!Company::IsValidID(_local_company)) return false;
+	Backup<CompanyID> cur_company(_current_company, _local_company);
+	std::string result = GridShowcaseInner();
+	cur_company.Restore();
+	GridConsoleReport(result);
+	return true;
+}
+
+/** @copydoc IConsoleCmdProc */
+static bool ConGridStats(std::span<std::string_view> argv)
+{
+	if (argv.empty()) {
+		IConsolePrint(CC_HELP, "Print the monthly grid statistics of all companies, newest month first. Usage: 'gtd_stats'.");
+		return true;
+	}
+	for (const auto &[cid, cs] : _grid_companies) {
+		GridConsoleReport(fmt::format("GTD_STATS company={} months={}", cid.base(), cs.num_old_stats));
+		for (uint i = 0; i < cs.num_old_stats; i++) {
+			const GridMonthStats &st = cs.old_stats[i];
+			GridConsoleReport(fmt::format("GTD_STATS_MONTH company={} ago={} demand={} served={} thermal={} wind={} solar={} battery={} nadir_mhz={} income={} costs={} population={} houses={}",
+				cid.base(), i + 1, FixToInt(st.demand), FixToInt(st.served),
+				FixToInt(st.generation[to_underlying(GridPlantKind::Thermal)]), FixToInt(st.generation[to_underlying(GridPlantKind::Wind)]),
+				FixToInt(st.generation[to_underlying(GridPlantKind::Solar)]), FixToInt(st.generation[to_underlying(GridPlantKind::Battery)]),
+				FixToInt(st.nadir * 1000), st.income, st.costs, st.population, st.houses));
+		}
+	}
+	return true;
+}
+
+/** @copydoc IConsoleCmdProc */
+static bool ConGridStatsWindow(std::span<std::string_view> argv)
+{
+	if (argv.empty() || argv.size() > 3) {
+		IConsolePrint(CC_HELP, "Open the grid statistics graph. Usage: 'gtd_stats_window [<page 0-4> [<company number> | all]]'.");
+		return true;
+	}
+	uint8_t page = 0;
+	CompanyID company = _local_company;
+	if (argv.size() >= 2) {
+		auto p = ParseInteger(argv[1]);
+		if (!p.has_value()) return false;
+		page = static_cast<uint8_t>(*p);
+	}
+	if (argv.size() == 3) {
+		if (argv[2] == "all") {
+			company = CompanyID::Invalid();
+		} else {
+			auto c = ParseInteger(argv[2]);
+			if (!c.has_value() || *c < 1 || *c > MAX_COMPANIES) return false;
+			company = CompanyID(*c - 1);
+		}
+	}
+	ShowGridStatisticsGraph(page, company);
+	return true;
+}
+
 /** Register the power grid console commands. */
 void GridRegisterConsoleCommands()
 {
+	IConsole::CmdRegister("gtd_stats", ConGridStats);
+	IConsole::CmdRegister("gtd_stats_window", ConGridStatsWindow);
+	IConsole::CmdRegister("gtd_showcase", ConGridShowcase, ConHookGridNoNetwork);
 	IConsole::CmdRegister("gtd_company", ConGridCompany, ConHookGridNoNetwork);
 	IConsole::CmdRegister("gtd_hash", ConGridHash);
 	IConsole::CmdRegister("gtd_cmdtest", ConGridCommandTest, ConHookGridNoNetwork);

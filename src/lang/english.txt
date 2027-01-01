@@ -6262,3 +6262,33 @@ STR_GRID_TUTORIAL3_DONE                                         :You know the le
 
 STR_GRID_WEAK_INTRO_TITLE                                       :Challenge: the weak region
 STR_GRID_WEAK_INTRO                                             :{TOWN} hangs on one long line from {INDUSTRY}, with wind turbines and a battery in the town. The governors of the power station are tuned badly (gain 300 MW/Hz, delay 1.2 s), so every morning ramp and every line trip can collapse the region.{}{}Retune the governors (click your substation at the power station) so that the region survives the next morning ramp, then keep it supplied reliably. The manual ("?" on the Power Grid toolbar) has a walkthrough.
+
+# ## OpenGTD statistics
+STR_GRID_STATS_CAPTION                                          :{WHITE}Grid statistics
+STR_GRID_STATS_BUTTON                                           :Statistics
+STR_GRID_STATS_BUTTON_TOOLTIP                                   :{BLACK}Show graphs of the monthly power grid statistics
+STR_GRID_STATS_COMPANY_TOOLTIP                                  :{BLACK}Show the statistics of one company or of the whole map
+STR_GRID_STATS_WHOLE_MAP                                        :Whole map
+STR_GRID_STATS_PAGE_TOOLTIP                                     :{BLACK}Select which statistics to show
+STR_GRID_STATS_PAGE_ENERGY                                      :Energy per month
+STR_GRID_STATS_PAGE_RELIABILITY                                 :Reliability
+STR_GRID_STATS_PAGE_FREQUENCY                                   :Frequency nadir
+STR_GRID_STATS_PAGE_MONEY                                       :Income and costs
+STR_GRID_STATS_SERIES_TOOLTIP                                   :{BLACK}Click to show or hide this line of the graph
+STR_GRID_STATS_SERIES_DEMAND                                    :Demand
+STR_GRID_STATS_SERIES_SERVED                                    :Served
+STR_GRID_STATS_SERIES_THERMAL                                   :Thermal
+STR_GRID_STATS_SERIES_WIND                                      :Wind
+STR_GRID_STATS_SERIES_SOLAR                                     :Solar
+STR_GRID_STATS_SERIES_BATTERY                                   :Battery
+STR_GRID_STATS_SERIES_RELIABILITY                               :Demand served
+STR_GRID_STATS_SERIES_NADIR                                     :Lowest frequency
+STR_GRID_STATS_SERIES_INCOME                                    :Income
+STR_GRID_STATS_SERIES_COSTS                                     :Costs
+STR_GRID_STATS_SERIES_PROFIT                                    :Profit
+STR_GRID_STATS_Y_MWH                                            :{COMMA} MWh
+STR_GRID_STATS_Y_PERCENT                                        :{COMMA}%
+STR_GRID_STATS_Y_MHZ                                            :{COMMA} mHz
+STR_GRID_STATS_PAGE_TOWNS                                       :Supplied towns
+STR_GRID_STATS_SERIES_POPULATION                                :Population
+STR_GRID_STATS_SERIES_HOUSES                                    :Houses

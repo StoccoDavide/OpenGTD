@@ -767,6 +767,12 @@ enum class WindowClass : uint16_t {
 	 */
 	GridPlanner,
 
+	/**
+	 * OpenGTD grid statistics graph; %Window numbers:
+	 *   - 0 = #GraphWidgets
+	 */
+	GridStatisticsGraph,
+
 	Invalid = 0xFFFF, ///< Invalid window.
 };
 

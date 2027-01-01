@@ -61,6 +61,26 @@ inline void AddSortableSpriteToDraw(SpriteID image, PaletteID pal, const Coord3D
 	AddSortableSpriteToDraw(image, pal, world.x, world.y, world.z, bounds, transparent, sub);
 }
 
+struct ViewportProceduralSprite;
+/**
+ * Draw procedure of a procedural sprite (OpenGTD).
+ * It draws into the current #DrawPixelInfo, whose coordinates are viewport coordinates unscaled by the zoom level; see #ViewportProceduralPoint.
+ * @param ps The procedural sprite.
+ * @param zoom Zoom level of the viewport.
+ */
+using ViewportProceduralProc = void(const ViewportProceduralSprite &ps, ZoomLevel zoom);
+
+/** Something drawn with drawing primitives instead of a sprite, but depth sorted like a parent sprite (OpenGTD). */
+struct ViewportProceduralSprite {
+	ViewportProceduralProc *proc; ///< Draw procedure.
+	Coord3D<int32_t> a; ///< First world point, meaning defined by the draw procedure.
+	Coord3D<int32_t> b; ///< Second world point, meaning defined by the draw procedure.
+	uint32_t param; ///< Extra parameter of the draw procedure.
+};
+
+void AddSortableProceduralToDraw(const ViewportProceduralSprite &sprite, const Coord3D<int32_t> &bb_min, const Coord3D<int32_t> &bb_max, const Rect &screen);
+Point ViewportProceduralPoint(int x, int y, int z, ZoomLevel zoom);
+
 void StartSpriteCombine();
 void EndSpriteCombine();
 
