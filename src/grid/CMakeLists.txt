@@ -23,6 +23,10 @@ add_files(
     grid_sim.cpp
     grid_sim.h
     grid_society.cpp
+    grid_plant_console.cpp
+    grid_plant_types.cpp
+    grid_plant_types.h
+    grid_plants.cpp
     grid_planner.cpp
     grid_planner.h
     grid_prices.h

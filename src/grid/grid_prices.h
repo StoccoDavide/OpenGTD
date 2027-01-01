@@ -97,16 +97,25 @@ constexpr int64_t GridPriceReal(GridPriceItem item)
 	return _grid_price_table[static_cast<size_t>(item)].real_2020s;
 }
 
-/** Fuels on the market. */
+/** Fuels on the market (and burnt by plants). */
 enum class GridFuel : uint8_t {
+	None, ///< No fuel (renewables, hydro, storage).
 	Coal, ///< Steam coal.
 	Oil, ///< Heavy fuel oil.
+	Gas, ///< Natural gas.
+	Uranium, ///< Nuclear fuel (enriched uranium fuel assemblies).
 	End, ///< End marker.
 };
 
-/** Reference fuel prices and heat contents (2020s pounds). */
-static constexpr int64_t GRID_FUEL_PRICE_PER_TONNE[] = { 80, 450 }; ///< Coal, oil: per real tonne at a real price index of 100.
-static constexpr int64_t GRID_FUEL_GJ_PER_TONNE[] = { 24, 41 }; ///< Coal, oil: heat content.
+/**
+ * Reference fuel prices and heat contents (2020s pounds), per fuel: per real tonne at a real price
+ * index of 100 (uranium: per kg of fuel, with the heat of one kg at 45 GWd/t burn-up). Per MWh of
+ * heat this is coal 12, oil 39.5, gas 17.3 and uranium 1.4 pounds.
+ */
+static constexpr int64_t GRID_FUEL_PRICE_PER_TONNE[] = { 0, 80, 450, 240, 1500 };
+static constexpr int64_t GRID_FUEL_GJ_PER_TONNE[] = { 1, 24, 41, 50, 3900 }; ///< Heat content per unit of #GRID_FUEL_PRICE_PER_TONNE.
+static_assert(std::size(GRID_FUEL_PRICE_PER_TONNE) == static_cast<size_t>(GridFuel::End));
+static_assert(std::size(GRID_FUEL_GJ_PER_TONNE) == static_cast<size_t>(GridFuel::End));
 static constexpr int64_t GRID_LOCAL_FUEL_PERCENT = 60; ///< A plant near a coal mine or oil well pays this share of the market price (no long haul).
 static constexpr uint GRID_LOCAL_FUEL_RADIUS = 24; ///< Tiles from a power station to a mine or well for the local fuel price.
 
@@ -115,29 +124,37 @@ struct GridFuelYear {
 	int32_t year; ///< Calendar year.
 	uint16_t coal_index; ///< Real coal price, percent of the reference.
 	uint16_t oil_index; ///< Real oil price, percent of the reference.
-	uint16_t efficiency_permille; ///< Net efficiency of the average new thermal plant.
+	uint16_t gas_index; ///< Real natural gas price, percent of the reference.
+	uint16_t uranium_index; ///< Real nuclear fuel price, percent of the reference.
+	uint16_t efficiency_permille; ///< Net efficiency of the average new steam (coal and oil) plant.
 };
 
-/** Approximate real fuel price history (constant money) and thermal plant efficiency. */
+/**
+ * Approximate real fuel price history (constant money) and steam plant efficiency. Gas is dear
+ * before North Sea gas (late 1960s), cheap in the 1970s and 1990s, and spikes in 2022; early nuclear
+ * fuel is dear (small enrichment capacity) and follows the uranium booms of 1980 and 2008.
+ */
 static constexpr GridFuelYear _grid_fuel_years[] = {
-	{ 1950, 100,  35, 250 },
-	{ 1960, 100,  30, 300 },
-	{ 1970,  90,  30, 340 },
-	{ 1974, 130, 110, 345 },
-	{ 1980, 140, 200, 350 },
-	{ 1986, 110,  60, 355 },
-	{ 1999,  60,  50, 370 },
-	{ 2008, 160, 150, 380 },
-	{ 2015,  70,  80, 385 },
-	{ 2020,  70,  60, 390 },
-	{ 2022, 250, 130, 390 },
-	{ 2025, 120, 100, 390 },
+	{ 1950, 100,  35, 150, 300, 250 },
+	{ 1960, 100,  30, 130, 250, 300 },
+	{ 1970,  90,  30,  60, 120, 340 },
+	{ 1974, 130, 110,  80, 150, 345 },
+	{ 1980, 140, 200, 110, 200, 350 },
+	{ 1986, 110,  60,  90, 100, 355 },
+	{ 1999,  60,  50,  50,  60, 370 },
+	{ 2008, 160, 150, 130, 150, 380 },
+	{ 2015,  70,  80,  90,  80, 385 },
+	{ 2020,  70,  60,  60,  80, 390 },
+	{ 2022, 250, 130, 400, 100, 390 },
+	{ 2025, 120, 100, 180, 120, 390 },
 };
 
 Money GridCapitalPrice(GridPriceItem item, int64_t units = 1);
 Fix GridRunningPrice(GridPriceItem item);
 Fix GridMonthlyOM(GridPriceItem item, int64_t units = 1);
-Fix GridFuelCostPerMWh(GridFuel fuel, int32_t year);
+Fix GridFuelCostPerMWh(GridFuel fuel, int32_t year, uint efficiency_permille = 0);
+uint GridSteamEfficiency(int32_t year);
+uint GridPlantEfficiency(const GridPlant *p);
 Fix GridPlantFuelCost(const GridPlant *p);
 
 #endif /* GRID_PRICES_H */

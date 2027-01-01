@@ -34,6 +34,7 @@
 #include "grid_line_types.h"
 #include "grid_interconnector.h"
 #include "grid_prices.h"
+#include "grid_plant_types.h"
 
 #include "../table/strings.h"
 
@@ -88,14 +89,13 @@ Fix GridMonthlyOM(GridPriceItem item, int64_t units)
 }
 
 /**
- * Market fuel cost of one MWh of electricity in a year (real prices, reference money).
- * @param fuel Fuel.
+ * Interpolate a column of the fuel year table.
  * @param year Calendar year.
- * @return 2020s pounds per MWh (fixed point, not deflated).
+ * @param column Column of a row.
+ * @return Value times 1000.
  */
-Fix GridFuelCostPerMWh(GridFuel fuel, int32_t year)
+static int64_t GridFuelYearValue(int32_t year, uint16_t GridFuelYear::*column)
 {
-	/* Interpolate price index and efficiency between the table years. */
 	const GridFuelYear *lo = &_grid_fuel_years[0];
 	const GridFuelYear *hi = lo;
 	for (const GridFuelYear &fy : _grid_fuel_years) {
@@ -105,36 +105,107 @@ Fix GridFuelCostPerMWh(GridFuel fuel, int32_t year)
 	}
 	int64_t span = hi->year - lo->year;
 	int64_t t = span > 0 ? Clamp<int64_t>(year - lo->year, 0, span) : 0;
-	auto lerp = [&](int64_t a, int64_t b) { return span > 0 ? a * 1000 + (b - a) * 1000 * t / span : a * 1000; };
-	int64_t index = fuel == GridFuel::Coal ? lerp(lo->coal_index, hi->coal_index) : lerp(lo->oil_index, hi->oil_index); // percent * 1000
-	int64_t eff = lerp(lo->efficiency_permille, hi->efficiency_permille); // permille * 1000
+	int64_t a = lo->*column;
+	int64_t b = hi->*column;
+	return span > 0 ? a * 1000 + (b - a) * 1000 * t / span : a * 1000;
+}
+
+/**
+ * Net efficiency of the average new steam (coal or oil) plant in a year.
+ * @param year Calendar year.
+ * @return Permille.
+ */
+uint GridSteamEfficiency(int32_t year)
+{
+	return static_cast<uint>(GridFuelYearValue(year, &GridFuelYear::efficiency_permille) / 1000);
+}
+
+/**
+ * Market fuel cost of one MWh of electricity in a year (real prices, reference money).
+ * @param fuel Fuel.
+ * @param year Calendar year.
+ * @param efficiency_permille Net efficiency of the plant, or 0 for the average new steam plant of the year.
+ * @return 2020s pounds per MWh (fixed point, not deflated); 0 without fuel.
+ */
+Fix GridFuelCostPerMWh(GridFuel fuel, int32_t year, uint efficiency_permille)
+{
+	uint16_t GridFuelYear::*column;
+	switch (fuel) {
+		case GridFuel::Coal: column = &GridFuelYear::coal_index; break;
+		case GridFuel::Oil: column = &GridFuelYear::oil_index; break;
+		case GridFuel::Gas: column = &GridFuelYear::gas_index; break;
+		case GridFuel::Uranium: column = &GridFuelYear::uranium_index; break;
+		default: return 0;
+	}
+	int64_t index = GridFuelYearValue(year, column); // percent * 1000
+	int64_t eff = efficiency_permille == 0 ? GridFuelYearValue(year, &GridFuelYear::efficiency_permille) : efficiency_permille * 1000; // permille * 1000
 	size_t f = static_cast<size_t>(fuel);
 	/* Pounds per tonne / (GJ per tonne / 3.6 GJ per MWh * efficiency). */
 	return FixFromRatio(GRID_FUEL_PRICE_PER_TONNE[f] * index * 36 * 1000, GRID_FUEL_GJ_PER_TONNE[f] * eff * 10 * 100);
 }
 
 /**
- * Market fuel cost of a thermal plant per MWh, with the local discount near a coal mine or oil well.
- * @param p Thermal plant.
- * @return Game money per MWh (fixed point, including inflation).
+ * Net efficiency of a fuel burning plant. Map power stations and player-built steam plants (coal,
+ * oil) have the efficiency of the average new steam plant of the year (capped by the technology's
+ * value of the plant table); gas turbines and nuclear plants have the value of the plant table.
+ * @param p Plant.
+ * @return Permille, 0 without fuel.
+ */
+uint GridPlantEfficiency(const GridPlant *p)
+{
+	const GridPlantTypeInfo &info = GetGridPlantTypeInfo(p->type);
+	if (info.fuel == GridFuel::None || info.efficiency == 0) return 0;
+	uint steam = GridSteamEfficiency(TimerGameCalendar::year.base());
+	if (p->IsIndustryPlant()) return steam;
+	if (info.fuel == GridFuel::Coal || info.fuel == GridFuel::Oil) return std::min<uint>(steam, info.efficiency);
+	return info.efficiency;
+}
+
+/**
+ * Whether an industry producing a cargo lies within the local fuel distance of a tile.
+ * @param tile Tile of the plant.
+ * @param cargo Cargo label (coal or oil).
+ * @param self Industry to ignore (the power station itself), or nullptr.
+ * @return True when a mine or well is close.
+ */
+static bool GridLocalFuelNear(TileIndex tile, CargoLabel cargo, const Industry *self)
+{
+	CargoType ct = GetCargoTypeByLabel(cargo);
+	if (!IsValidCargoType(ct)) return false;
+	for (const Industry *ind : Industry::Iterate()) {
+		if (ind == self || DistanceMax(ind->location.tile, tile) > GRID_LOCAL_FUEL_RADIUS) continue;
+		for (const auto &pc : ind->produced) {
+			if (pc.cargo == ct) return true;
+		}
+	}
+	return false;
+}
+
+/**
+ * Market fuel cost of a fuel burning plant per MWh, with the local discount near a coal mine (coal)
+ * or oil well (oil). Map power stations burn whichever of coal and oil is cheaper for them. This is
+ * also the plant's marginal cost in the merit order.
+ * @param p Plant.
+ * @return Game money per MWh (fixed point, including inflation); 0 for plants without fuel.
  */
 Fix GridPlantFuelCost(const GridPlant *p)
 {
 	int32_t year = TimerGameCalendar::year.base();
-	Fix coal = GridFuelCostPerMWh(GridFuel::Coal, year);
-	Fix best = coal;
-	const Industry *station = Industry::GetIfValid(p->industry);
-	if (station != nullptr) {
-		CargoType ct_coal = GetCargoTypeByLabel(CT_COAL);
-		CargoType ct_oil = GetCargoTypeByLabel(CT_OIL);
-		Fix oil = GridFuelCostPerMWh(GridFuel::Oil, year);
-		for (const Industry *ind : Industry::Iterate()) {
-			if (ind == station || DistanceManhattan(ind->location.tile, station->location.tile) > GRID_LOCAL_FUEL_RADIUS * 2) continue;
-			if (DistanceMax(ind->location.tile, station->location.tile) > GRID_LOCAL_FUEL_RADIUS) continue;
-			for (const auto &pc : ind->produced) {
-				if (IsValidCargoType(ct_coal) && pc.cargo == ct_coal) best = std::min(best, coal * GRID_LOCAL_FUEL_PERCENT / 100);
-				if (IsValidCargoType(ct_oil) && pc.cargo == ct_oil) best = std::min(best, oil * GRID_LOCAL_FUEL_PERCENT / 100);
-			}
+	uint eff = GridPlantEfficiency(p);
+	if (eff == 0) return 0;
+	Fix best;
+	if (p->IsIndustryPlant()) {
+		best = GridFuelCostPerMWh(GridFuel::Coal, year);
+		const Industry *station = Industry::GetIfValid(p->industry);
+		if (station != nullptr) {
+			if (GridLocalFuelNear(station->location.tile, CT_COAL, station)) best = std::min(best, best * GRID_LOCAL_FUEL_PERCENT / 100);
+			if (GridLocalFuelNear(station->location.tile, CT_OIL, station)) best = std::min(best, GridFuelCostPerMWh(GridFuel::Oil, year) * GRID_LOCAL_FUEL_PERCENT / 100);
+		}
+	} else {
+		GridFuel fuel = GetGridPlantTypeInfo(p->type).fuel;
+		best = GridFuelCostPerMWh(fuel, year, eff);
+		if ((fuel == GridFuel::Coal && GridLocalFuelNear(p->tile, CT_COAL, nullptr)) || (fuel == GridFuel::Oil && GridLocalFuelNear(p->tile, CT_OIL, nullptr))) {
+			best = best * GRID_LOCAL_FUEL_PERCENT / 100;
 		}
 	}
 	return FixMul(best, GridMoneyUnit()) / GRID_PRICE_DEFLATOR;
@@ -217,8 +288,11 @@ void GridAccountUnserved(Owner owner, Fix unserved)
  */
 static Fix GridMonthlyMaintenance(ObjectType type)
 {
-	if (!IsGridObjectType(type)) return 0;
-	return GridMonthlyOM(GridGetStructurePriceItem(type));
+	switch (type) {
+		case OBJECT_PYLON: return GridMonthlyOM(GridPriceItem::Pylon);
+		case OBJECT_SUBSTATION: return GridMonthlyOM(GridPriceItem::Substation);
+		default: return GridPlantMonthlyMaintenance(type); // power plants (wind, solar and battery from the price table), 0 for others
+	}
 }
 
 /** Finance window category of each ledger entry, so the finances read naturally (see DECISIONS.md). */
@@ -263,8 +337,8 @@ void GridOnMonthEconomy()
 			+ (s->flags.Test(GridSpanFlag::PhaseShifter) ? GridMonthlyOM(GridPriceItem::PhaseShifter) : 0);
 	}
 	for (const GridPlant *p : GridPlant::Iterate()) {
-		/* Fixed O&M of the thermal plants a company operates, by capacity. */
-		if (p->kind != GridPlantKind::Thermal || !Company::IsValidID(p->owner)) continue;
+		/* Fixed O&M of the map power stations a company operates, by capacity (player-built plants pay the O&M of the plant table as structures). */
+		if (!p->IsIndustryPlant() || !Company::IsValidID(p->owner)) continue;
 		GridGetCompanyState(p->owner).pending[to_underlying(GridLedger::Maintenance)] += FixMul(p->GetCapacity(), GridRunningPrice(GridPriceItem::ThermalFixedOM)) / 12;
 	}
 	for (auto &[cid, cs] : _grid_companies) {

@@ -1,0 +1,3 @@
+gtd_show closeall
+gtd_plantwindow pumped
+schedule on-next-calendar-month scripts/shot4.scr

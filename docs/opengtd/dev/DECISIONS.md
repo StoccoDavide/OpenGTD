@@ -327,3 +327,114 @@ The English labels of those three categories are renamed to "Electricity Sales",
 "Blackout Penalties", because the player builds no transport (decision 28). Any AI company
 that runs trains or road vehicles would see its costs under those labels too. There are no AI
 rivals for now (user decision 5).
+
+## 52. Player-built power plants are single-tile grid objects (GridPlayerPlants)
+Coal, oil, open cycle gas, combined cycle gas, hydro, nuclear and pumped hydro are new object types 10-16
+(one tile each, like wind, solar and batteries) built with the normal BuildObject command; a larger
+plant is "a tile with a higher capacity" rather than a multi-tile object, so every grid hook (build,
+demolish, owner change, drawing, structure window) keeps working per tile. `NEW_OBJECT_OFFSET` moves
+from 10 to 32: types 17-31 are reserved (disabled specs) so further OpenGTD structures need no
+renumbering. Saves before `GridBase` shift NewGRF object types from 5, saves from `GridBase` to before
+`GridPlayerPlants` from 10 (object types in afterload, id mappings in the OBID chunk). Merge note: the
+`wip/e2e-tests` branch adds `object_sl_grid.h` helpers and a unit test for the pre-GridBase shift;
+they must learn the second offset (`GRID_BASE_NEW_OBJECT_OFFSET`).
+`GridPlant` gets a saved `type` (technology, `GridPlantType`); older saves derive it from the kind.
+The saved `kind` stays a coarse class with its four values (the statistics array is saved with
+that length): coal, oil, gas, hydro and nuclear are `Thermal` (synchronous machines with governors,
+default gain 30 MW/Hz per 80 MW), pumped hydro is `Battery` (storage). Map power station industries
+keep working as before (`GridPlantType::IndustryThermal`) but are optional: a game without any
+industry is playable with player-built plants (headless test `plants`).
+
+## 53. One table for all plant technologies; gameplay scale
+`src/grid/grid_plant_types.cpp` holds capacity, minimum stable output, ramp, fuel, efficiency,
+direct CO2 per MWh, capex and O&M per MW, storage hours, availability years, siting rules and
+opposition of every technology, including wind, solar and batteries (their build cost,
+maintenance and opposition are read from it; values unchanged). Units are scaled to the game (10 kW per inhabitant, 200 MW line
+rating): coal 30 MW, oil 20, gas turbine 25, combined cycle 80, hydro 20, nuclear 150, pumped hydro
+40 MW. Costs are in pounds of the base year with inflation (same unit as the existing structures);
+their order follows generic public figures (IEA/NEA projected costs, EIA capital costs, IPCC AR5
+emission factors), their level is calibrated so a first coal grid is affordable: per MW nuclear
+12000, hydro 6000, pumped hydro 5000, coal 3500, combined cycle 3200, oil 3000, gas turbine 2500 pounds.
+Headless test `plants_starter`: a new company in 1950 on a map without industries takes the maximum
+loan (300,000) and pays a coal plant, two substations and the line to the largest town (about
+211,000), and the town is then supplied reliably. The economics work (1950-based historic price table) is to be unified with this table at
+merge: prices there, technology data here. Fuel of player-built plants is bought on the market each
+hour at a price per MWh of heat (coal matches the existing 150 pounds per tonne at 36 %); cheaper
+fuel near mines and wells is left to the fuel market work.
+
+## 54. Unlock years apply in free play only
+Each technology can be built from its first year (coal, oil, hydro always; pumped hydro 1930; gas
+turbine 1955; nuclear 1960; wind 1980; combined cycle 1990; solar 2000; batteries 2010), including
+the existing wind, solar and battery buttons. The tutorials and the weak region (any game with a
+scenario set) are exempt, because they were designed with all technologies available from 1950.
+Merge note: headless tests that build wind, solar or batteries in a free 1950 game (the e2e
+`renew` test) must start in a later year (`-t 2015`).
+
+## 55. Siting rules are checked by the build command
+Within DistanceMax: coal, oil and combined cycle need water (sea, lake, river or canal) within 4
+tiles for cooling, nuclear within 3; the open cycle gas turbine needs none (air cooled). Hydro needs
+a river within 2 tiles and a height difference of 2 levels within 3 tiles; pumped hydro needs
+water within 3 tiles and 3 levels within 4 tiles. Nuclear adds 70 % opposition inside a town's
+concern radius (always refused) and 35 % up to twice that distance (refused when the town's
+opposition reaches 60 %, else a permit surcharge). Plants inside a town's concern radius add lasting
+opposition to its "structures" cause (coal and oil 4 %, gas 3 %, hydro and pumped hydro 2 %, wind 6 %,
+batteries 1 %; nuclear can never be there), and fuel burning plants pollute as the map power stations
+do (nuclear and hydro do not).
+
+## 56. Merit order dispatch with ramps, must-run, hydro water and pumped storage
+Per island and hour: must-run output first (nuclear at least 70 % and at most 10 %/h down; hydro
+minimum flow 20 %), then wind and solar, then in the evening peak (17-21 h) hydro and storage, then
+fuel burning plants by fuel cost per MWh (fuel price / efficiency; plants of equal cost share in
+proportion to availability, which reproduces the previous dispatch exactly for map power stations),
+then outside the peak hydro and storage. Plants ramp up by their ramp rate per hour from the previous
+hour's output and down by at most the same rate (map power stations are unlimited, as before). In
+the peak, ramp-limited cheapest plants stay on before storage, so pumped hydro shaves the peak above
+them instead of shutting a coal plant down for a few hours. Only the cheapest plants charge storage at
+night. Hydro has 12 full-power hours of water
+per day (refilled at midnight, saved in the plant's `soc`). Surplus must-run and renewable output
+and, at night (0-5 h), spare capacity of the cheapest fuel-burning plants charge batteries and pumped hydro
+(round trip 90 % and 75 %); what cannot be used is curtailed.
+
+## 57. One price scale for structures and power stations (merge of plants and historic prices)
+The plant table keeps the technology data; its money columns were moved to the scale of the
+price table (grid_prices.h): capex and fixed O&M per MW are 2020s references / 40. Capex per MW:
+coal 50,000 (2.0M), oil 40,000 (1.6M), open cycle gas 20,000 (0.8M), combined cycle 25,000 (1.0M),
+hydro 75,000 (3.0M), nuclear 150,000 (6.0M), pumped hydro 50,000 (2.0M); O&M per MW and year coal
+750 (30k, as `ThermalFixedOM`), oil 625, open cycle 375, combined cycle 500, hydro 1,000, nuclear
+2,500, pumped hydro 500. Wind, solar and batteries stay rows of the price table: their plant table
+capex equals the row (`static_assert`), `GridPlantBuildCost` returns `GridCapitalPrice` of the row so
+the Plant picker and the build command show the same price, and their maintenance is the O&M of the
+row. Pylons and substations are priced by the price table only; `ThermalFixedOM` is charged only for
+map power station industries (player-built plants pay their table O&M as structures, never both).
+Fuel: one `GridFuel` enum (none, coal, oil, gas, uranium) and one fuel market by year; gas and
+nuclear fuel got reference prices and year indices. `GridPlantFuelCost` is the single marginal cost:
+merit order, fuel booking, the plant window and the interconnector test use it. Player-built coal
+and oil plants use the average new steam plant efficiency of the year capped by their technology
+(25 % in 1950, 36 % for coal from about 1990), other technologies their table efficiency; player coal
+and oil plants within 24 tiles of a coal mine or oil well pay 60 % (the local discount of decision 49).
+All fuel burning plants pay `ThermalVariableOM`. See docs/opengtd/ECONOMICS.md.
+
+## 58. Interconnectors are a source in the merit order
+`GridDispatchPlants` (decision 56) takes the island's interconnector capacity and the market price.
+The import is a block in the merit order placed before the first fuel-burning group dearer than
+the market (plants of equal cost run first); whatever is still missing after all plants, hydro and
+storage is imported rather than shed. Without import, the interconnectors export the renewable and
+must-run surplus that no storage takes, then spare capacity of the groups cheaper than the market
+(in cost order, within their ramps). Booking is unchanged: imports as Fuel, exports as Sales. The
+market price follows the reference coal cost of the year (`GridThermalMarginalCost`, now from the
+fuel market instead of a constant): 1.8 × that cost times the daily, seasonal, yearly and daily
+random factors, which keeps the previous relation (below fuel at night, above it by day) on the
+historic scale in every year. gtd_ictest now compares the market with the actual fuel cost of the
+power station in the test (`GridPlantFuelCost`, which includes the local discount), the same number
+the dispatch uses.
+
+## 59. Default maximum initial loan is 2,000,000
+With the historic prices a 30 MW coal plant costs 1.5M (1950 pounds), and OpenTTD's default maximum
+loan of 300,000 cannot pay for a first own power station. Electricity utilities were capital
+intensive and financed by borrowing (the nationalised British boards borrowed most of their
+investment), so OpenGTD's default `difficulty.max_loan` is 2,000,000 (range unchanged:
+LOAN_INTERVAL to MAX_LOAN_LIMIT). A new company still starts with OpenTTD's initial loan of 100,000;
+taking over a map power station (about 220,000 for substations and line) stays the cheap start.
+Checked by the headless tests `plants_starter` (a 1950 coal plant, two substations and the line to
+the largest town fit in the maximum loan, and the town is then supplied reliably) and `econ` (the
+first connection with the full maximum loan, interest included, is profitable in year 3).

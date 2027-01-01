@@ -47,6 +47,25 @@ enum class GridLineType : uint8_t {
 	End, ///< End marker.
 };
 
+/**
+ * Technology of a power plant. The coarse #GridPlantKind is derived from it (see grid_plant_types.cpp);
+ * the values are saved, so only append.
+ */
+enum class GridPlantType : uint8_t {
+	IndustryThermal, ///< Power station industry of the map, taken over by a substation (legacy, coal and oil).
+	Wind, ///< Wind turbine.
+	Solar, ///< Solar farm.
+	Battery, ///< Battery storage.
+	Coal, ///< Player-built coal fired steam plant.
+	Oil, ///< Player-built oil fired steam plant.
+	GasOCGT, ///< Player-built open cycle gas turbine (peaker).
+	GasCCGT, ///< Player-built combined cycle gas turbine.
+	Hydro, ///< Player-built hydro plant with a reservoir (limited energy per day).
+	Nuclear, ///< Player-built nuclear plant (baseload).
+	PumpedHydro, ///< Player-built pumped hydro storage.
+	End, ///< End marker.
+};
+
 static constexpr uint GRID_MAX_SPAN_LENGTH = 10; ///< Maximum length of one span in tiles (of any line type).
 static constexpr uint GRID_MAX_PYLON_SPANS = 4; ///< Maximum number of spans on a pylon.
 static constexpr uint GRID_MAX_SUBSTATION_SPANS = 8; ///< Maximum number of spans on a substation.

@@ -16,6 +16,7 @@
 #include "../grid/grid_sim.h"
 #include "../grid/grid_line_types.h"
 #include "../grid/grid_interconnector.h"
+#include "../grid/grid_plant_types.h"
 
 #include "../safeguards.h"
 
@@ -69,6 +70,7 @@ static const SaveLoad _grid_plant_desc[] = {
 	SaveLoad::Variable<VarFileType::I64>("output", SLE_OBJECT_ADDRESS(GridPlant, output), SaveLoadVersion::GridSimulation),
 	SaveLoad::Variable<VarFileType::I64>("gov_gain", SLE_OBJECT_ADDRESS(GridPlant, gov_gain), SaveLoadVersion::GridSimulation),
 	SaveLoad::Variable<VarFileType::U8>("gov_delay", SLE_OBJECT_ADDRESS(GridPlant, gov_delay), SaveLoadVersion::GridSimulation),
+	SaveLoad::Variable<VarFileType::U8>("type", SLE_OBJECT_ADDRESS(GridPlant, type), SaveLoadVersion::GridPlayerPlants),
 };
 
 /** Power plants. */
@@ -91,6 +93,8 @@ struct GPLTChunkHandler : ChunkHandler {
 		while ((index = SlIterateArray()) != -1) {
 			GridPlant *p = GridPlant::CreateAtIndex(GridPlantID(index));
 			SlObject(p, slt);
+			/* Before player-built plants the technology followed from the kind. */
+			if (IsSavegameVersionBefore(SaveLoadVersion::GridPlayerPlants)) p->type = GridPlantTypeFromLegacyKind(p->kind);
 		}
 	}
 };

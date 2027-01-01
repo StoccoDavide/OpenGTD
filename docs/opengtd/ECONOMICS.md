@@ -47,8 +47,30 @@ any inflation.
 | Value of lost load (reference only) | about 17,000 per MWh (UK regulator estimates) | — | — | — | — |
 
 - **Demolition** costs 10 % of the build cost.
-- **Wind, solar and batteries** are 2020s technologies priced at today's costs. Unlocking
-  them by year is the job of the player-built plants feature.
+- **Wind, solar and batteries** are 2020s technologies priced at today's costs. They unlock
+  in 1980, 2000 and 2010 (plant table). Their capex in the plant table equals these rows
+  (a `static_assert` checks it), so the Plant picker shows the build price.
+
+### Player-built power stations
+
+The technology data (capacity, fuel, efficiency, CO2, ramps, siting, unlock years) is in the
+plant table, `_grid_plant_types` in `src/grid/grid_plant_types.cpp`. Its money columns are on
+the same scale as the price table: the 2020s reference divided by 40. Build cost is capex per
+MW × capacity; fixed O&M per MW and year is charged monthly as infrastructure.
+
+| Technology | MW | Reference capex (2020s £ per MW) | Game capex per MW | Game build price (1950 £) | Reference fixed O&M (per MW·year) | Game O&M per year |
+|---|---|---|---|---|---|---|
+| Coal | 30 | 2.0M | £50,000 | £1,500,000 | 30k (as `ThermalFixedOM`) | £22,500 |
+| Oil | 20 | 1.6M | £40,000 | £800,000 | 25k | £12,500 |
+| Gas turbine (open cycle) | 25 | 0.8M | £20,000 | £500,000 | 15k | £9,375 |
+| Combined cycle gas | 80 | 1.0M | £25,000 | £2,000,000 | 20k | £40,000 |
+| Hydro (reservoir) | 20 | 3.0M | £75,000 | £1,500,000 | 40k | £20,000 |
+| Nuclear | 150 | 6.0M | £150,000 | £22,500,000 | 100k | £375,000 |
+| Pumped hydro | 40 (320 MWh) | 2.0M | £50,000 | £2,000,000 | 20k | £20,000 |
+| Wind, solar, battery | 6, 5, 20 | price table rows | £35,000, £17,500, £30,000 | £210,000, £87,500, £600,000 | price table O&M | price table O&M |
+
+Map power station industries have no build price (they are taken over) and pay
+`ThermalFixedOM` per MW. All fuel burning plants pay `ThermalVariableOM` per MWh.
 - **Historic check.** The 1950 tariff of £3/MWh is close to the real post-war UK domestic
   price of about 1d per kWh, which is £4.2/MWh.
 
@@ -61,8 +83,22 @@ market. The real cost per MWh of electricity is:
 
 The reference fuel prices are:
 
-- steam coal: £80 per tonne, 24 GJ/t
-- heavy fuel oil: £450 per tonne, 41 GJ/t
+- steam coal: £80 per tonne, 24 GJ/t (£12 per MWh of heat)
+- heavy fuel oil: £450 per tonne, 41 GJ/t (£39.5 per MWh of heat)
+- natural gas: £240 per tonne, 50 GJ/t (£17.3 per MWh of heat, about 50p per therm)
+- nuclear fuel: £1,500 per kg of fuel, 3,900 GJ/kg at 45 GWd/t burn-up (£1.4 per MWh of heat)
+
+Map power stations and player-built coal and oil plants use the efficiency of the average new
+steam plant of the year (below), capped by the technology's efficiency (coal 36 %, oil 33 %).
+Gas turbines (30 %), combined cycle (52 %) and nuclear (33 %) use the value of the plant table.
+The fuel cost per MWh is also the plant's marginal cost in the merit order. Gas and nuclear
+fuel have their own indices (gas dear before North Sea gas, cheap in the 1970s and 1990s,
+400 % in 2022; nuclear fuel dear in the early years, then following the uranium booms):
+
+| Year | 1950 | 1960 | 1970 | 1974 | 1980 | 1986 | 1999 | 2008 | 2015 | 2020 | 2022 | 2025 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Gas index | 150 % | 130 % | 60 % | 80 % | 110 % | 90 % | 50 % | 130 % | 90 % | 60 % | 400 % | 180 % |
+| Nuclear fuel index | 300 % | 250 % | 120 % | 150 % | 200 % | 100 % | 60 % | 150 % | 80 % | 80 % | 100 % | 120 % |
 
 The price indices and the efficiency of the average plant are set at key years and
 interpolated linearly between them (`_grid_fuel_years`). The figures are approximate real
@@ -88,7 +124,17 @@ All game prices above are before OpenTTD inflation.
 - **Local fuel.** A power station with a coal mine or an oil well (any industry that produces
   coal or oil) within 24 tiles gets that fuel at **60 % of the market price**, with no
   transport to build (user decision 9). It burns whichever of market coal, local coal and
-  local oil is cheapest. In 1950, local coal costs £0.72/MWh in the game.
+  local oil is cheapest. In 1950, local coal costs £0.72/MWh in the game. A player-built coal
+  plant gets the discount near a coal mine, an oil plant near an oil well (within 24 tiles of
+  the plant tile).
+
+### Neighbouring grid market
+
+The market price of the interconnectors follows the reference coal cost of the year (the
+average new steam plant, no local discount): 1.8 × that cost × a daily profile (0.40 at night
+to 1.40 at the evening peak), a seasonal factor (0.88 to 1.2), a yearly factor (0.85 to 1.15)
+and a daily variation (0.9 to 1.1). So it is below the fuel cost of a coal plant at night and
+above it by day, in every year. Imports are booked as fuel, exports as sales.
 
 ## Finance window
 
@@ -112,7 +158,7 @@ A town of about 1,000 inhabitants is supplied from a 40 MW coal station 30 tiles
 away.
 
 - **Build:** 2 substations (£120k), 30 tiles of line (£94k) and 3 pylons (£4.5k), about
-  £218k in total. This fits in the default £300k maximum loan.
+  £218k in total. This fits in the starting loan alone.
 - **Sales:** 10 MW peak, about 7.9 MW on average, is 69 GWh a year. At £3 per MWh that is
   about £207k a year.
 - **Costs:**
@@ -122,5 +168,12 @@ away.
   - loan interest: about £6k
 - **Result:** about £80k a year, a payback of about 3 years. A mine-mouth plant saves a
   further £33k a year.
+
+**Building your own coal plant instead** (a map without a power station, test
+`plants_starter`): a 30 MW coal plant costs £1.5M, with substations and line about £1.65M.
+OpenTTD's default £300k maximum loan cannot pay for it, so OpenGTD's default maximum initial
+loan is **£2,000,000** (decision 59): electricity utilities are capital intensive and were
+financed by borrowing. At the default 2 % interest the full loan costs £40k a year. Taking over
+a map power station stays the cheap way to start.
 
 The measured playability run is in `tests/headless/econ`, and its numbers are in DECISIONS.md.

@@ -60,12 +60,13 @@ extern GridPlantPool _grid_plant_pool;
 
 /** A generator or storage unit connected to the grid. */
 struct GridPlant : GridPlantPool::PoolItem<&_grid_plant_pool> {
-	GridPlantKind kind = GridPlantKind::Thermal; ///< Kind of plant.
+	GridPlantKind kind = GridPlantKind::Thermal; ///< Kind of plant (simulation class and statistics bucket).
+	GridPlantType type = GridPlantType::IndustryThermal; ///< Technology of the plant (see grid_plant_types.h).
 	Owner owner = INVALID_OWNER; ///< Owner (company whose grid it feeds).
 	TileIndex tile = INVALID_TILE; ///< Object tile (renewables, batteries) or industry location (thermal).
 	IndustryID industry = IndustryID::Invalid(); ///< Industry of a thermal plant.
 	Fix fuel = 0; ///< Fuel stock in tonnes (thermal).
-	Fix soc = 0; ///< State of charge in MWh (battery).
+	Fix soc = 0; ///< State of charge in MWh (battery, pumped hydro) or water left today in MWh (hydro).
 	Fix output = 0; ///< Output of the last hour in MW (negative = charging).
 	Fix gov_gain = 0; ///< Governor gain in MW per Hz of frequency deviation (thermal).
 	uint8_t gov_delay = 0; ///< Governor delay in tenths of a second (thermal).
@@ -76,6 +77,12 @@ struct GridPlant : GridPlantPool::PoolItem<&_grid_plant_pool> {
 
 	Fix GetCapacity() const;
 	Fix GetEnergyCapacity() const;
+
+	/**
+	 * Whether this plant is a power station industry of the map (not built by a player).
+	 * @return True for taken over power station industries.
+	 */
+	bool IsIndustryPlant() const { return this->type == GridPlantType::IndustryThermal; }
 };
 
 /** Per-town grid statistics. */

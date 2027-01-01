@@ -21,9 +21,11 @@
 #include "../viewport_func.h"
 #include "../window_func.h"
 #include "../timer/timer_game_economy.h"
+#include "../timer/timer_game_calendar.h"
 #include "grid.h"
 #include "grid_sim.h"
 #include "grid_interconnector.h"
+#include "grid_prices.h"
 
 #include "../table/strings.h"
 
@@ -89,19 +91,20 @@ Fix GridMarketPrice(uint hour)
 	int64_t year = TimerGameEconomy::year.base();
 	int64_t yearly = 850 + GridMarketHash(static_cast<uint32_t>(year) * 2654435761U) % 301; // 850..1150
 	int64_t day = 900 + GridMarketHash(static_cast<uint32_t>(TimerGameEconomy::date.base()) ^ 0x5bd1e995U) % 201; // 900..1100
-	/* 0.9 pounds per MWh on an average day: above the fuel cost of thermal plants at day, below it at night. */
+	/* 1.8 times the market fuel cost of a steam plant on an average day: above it at day, below it at night. */
 	int64_t permille = static_cast<int64_t>(daily[hour % GRID_HOURS_PER_DAY]) * season[TimerGameEconomy::month % 12] / 1000 * yearly / 1000 * day / 1000;
-	return FixMul(GridMoneyUnit(), FixFromRatio(permille * 9, 10000));
+	return FixMul(GridThermalMarginalCost(), FixFromRatio(permille * 18, 10000));
 }
 
 /**
- * Marginal cost of thermal generation: the fuel bought per MWh.
+ * Reference marginal cost of thermal generation: the market coal bought per MWh by the average new
+ * steam plant of the year (fuel market of grid_prices.h, without local discount). The market price of
+ * the neighbouring grids follows it. The merit order uses the cost of each plant (#GridPlantFuelCost).
  * @return Cost in money units per MWh (fixed point).
- * @note Mirrors GridConsumeFuel (150 pounds per tonne, 300 MWh per tonne); to be unified with the economics price table.
  */
 Fix GridThermalMarginalCost()
 {
-	return FixMul(GridMoneyUnit(), FixFromRatio(150, 300));
+	return FixMul(GridFuelCostPerMWh(GridFuel::Coal, TimerGameCalendar::year.base()), GridMoneyUnit()) / GRID_PRICE_DEFLATOR;
 }
 
 /**

@@ -38,6 +38,7 @@
 #include "grid_gui.h"
 #include "grid_line_types.h"
 #include "grid_interconnector.h"
+#include "grid_plant_types.h"
 
 #include "../table/strings.h"
 
@@ -90,18 +91,13 @@ Fix GridSolarCurve(uint hour)
  */
 Fix GridPlant::GetCapacity() const
 {
-	switch (this->kind) {
-		case GridPlantKind::Thermal: {
-			const Industry *ind = Industry::GetIfValid(this->industry);
-			if (ind == nullptr) return 0;
-			/* Bigger power stations (by production level) have more units. */
-			return FixFromInt(40) * std::max<int>(1, ind->prod_level / 16);
-		}
-		case GridPlantKind::Wind: return FixFromInt(6);
-		case GridPlantKind::Solar: return FixFromInt(5);
-		case GridPlantKind::Battery: return FixFromInt(20);
-		default: NOT_REACHED();
+	if (this->IsIndustryPlant()) {
+		const Industry *ind = Industry::GetIfValid(this->industry);
+		if (ind == nullptr) return 0;
+		/* Bigger power stations (by production level) have more units. */
+		return FixFromInt(40) * std::max<int>(1, ind->prod_level / 16);
 	}
+	return FixFromInt(GetGridPlantTypeInfo(this->type).capacity);
 }
 
 /**
@@ -110,7 +106,7 @@ Fix GridPlant::GetCapacity() const
  */
 Fix GridPlant::GetEnergyCapacity() const
 {
-	return this->kind == GridPlantKind::Battery ? FixFromInt(80) : 0;
+	return this->IsIndustryPlant() ? 0 : GridPlantEnergyCapacity(this->type);
 }
 
 /**
@@ -269,7 +265,7 @@ static void GridRebuildTopology()
 	/* Thermal plants: one per power station industry; owned by the company of the closest substation. */
 	std::set<IndustryID> have_plant;
 	for (GridPlant *p : GridPlant::Iterate()) {
-		if (p->kind != GridPlantKind::Thermal) continue;
+		if (!p->IsIndustryPlant()) continue;
 		if (!Industry::IsValidID(p->industry) || have_plant.contains(p->industry)) {
 			delete p;
 			continue;
@@ -287,7 +283,7 @@ static void GridRebuildTopology()
 
 	for (GridPlant *p : GridPlant::Iterate()) {
 		TileIndex sub = INVALID_TILE;
-		if (p->kind == GridPlantKind::Thermal) {
+		if (p->IsIndustryPlant()) {
 			const Industry *ind = Industry::Get(p->industry);
 			uint best = UINT_MAX;
 			for (TileIndex s : t.bus_tiles) {
@@ -387,24 +383,6 @@ struct GridBusHour {
 static std::vector<GridBusHour> _grid_bus_hour; ///< Results of the last hour per bus.
 
 /**
- * Availability of a plant in an hour (before dispatch).
- * @param p Plant.
- * @param hour Hour of the day.
- * @return Available power in MW.
- */
-static Fix GridPlantAvailable(const GridPlant *p, uint hour)
-{
-	Fix cap = p->GetCapacity();
-	switch (p->kind) {
-		case GridPlantKind::Thermal: return cap;
-		case GridPlantKind::Wind: return FixMul(cap, GridWindFactor());
-		case GridPlantKind::Solar: return FixMul(FixMul(cap, GridSolarCurve(hour)), GridSunFactor());
-		case GridPlantKind::Battery: return std::min(cap, p->soc);
-		default: NOT_REACHED();
-	}
-}
-
-/**
  * Dispatch all plants of one island and compute the served load.
  * @param buses Buses of the island.
  * @param hour Hour of the day.
@@ -413,99 +391,29 @@ static Fix GridPlantAvailable(const GridPlant *p, uint hour)
 static void GridDispatchHourIsland(const std::vector<uint32_t> &buses, uint hour, std::vector<Fix> &injections)
 {
 	const GridTopology &t = _grid_topo;
-	Fix load = 0, renewable = 0, battery = 0, thermal = 0, link = 0;
+	Fix load = 0, link = 0;
+	std::vector<GridPlant *> plants;
 	for (uint32_t b : buses) {
 		load += _grid_bus_hour[b].load;
 		link += GridInterconnectorCapacityAt(t.bus_tiles[b], t.bus_owner[b]);
-		for (GridPlantID id : t.bus_plants[b]) {
-			const GridPlant *p = GridPlant::Get(id);
-			Fix avail = GridPlantAvailable(p, hour);
-			switch (p->kind) {
-				case GridPlantKind::Thermal: thermal += avail; break;
-				case GridPlantKind::Battery: battery += avail; break;
-				default: renewable += avail; break;
-			}
-		}
+		for (GridPlantID id : t.bus_plants[b]) plants.push_back(GridPlant::Get(id));
 	}
 
-	/* Merit order: renewables, thermal, then batteries; batteries also cover the evening peak.
-	 * Interconnectors import before thermal plants when the market is cheaper than fuel, and
-	 * always import rather than leave demand unserved. */
-	bool peak = hour >= 17 && hour <= 21;
+	/* Merit order dispatch of the island with its interconnectors as a source at the market price; sets the output of every plant. */
 	Fix price = link > 0 ? GridMarketPrice(hour) : 0;
-	Fix marginal = link > 0 ? GridThermalMarginalCost() : 0;
-	Fix use_renewable = std::min(renewable, load);
-	Fix rest = load - use_renewable;
-	Fix use_battery = peak ? std::min(battery, rest) : 0;
-	rest -= use_battery;
-	Fix use_import = 0;
-	if (link > 0 && price < marginal) {
-		use_import = std::min(link, rest);
-		rest -= use_import;
-	}
-	Fix use_thermal = std::min(thermal, rest);
-	rest -= use_thermal;
-	if (rest > 0 && !peak) {
-		Fix extra = std::min(battery, rest);
-		use_battery += extra;
-		rest -= extra;
-	}
-	if (rest > 0 && link > use_import) {
-		Fix extra = std::min(link - use_import, rest);
-		use_import += extra;
-		rest -= extra;
-	}
-	Fix supplied = load - rest;
-	Fix surplus = renewable - use_renewable; // available for charging
+	Fix trade = 0;
+	Fix supplied = GridDispatchPlants(plants, load, hour, link, price, &trade);
 
-	/* Charging capacity of batteries for the surplus (and cheap night charging from thermal). */
-	Fix charge_room = 0;
-	for (uint32_t b : buses) {
-		for (GridPlantID id : t.bus_plants[b]) {
-			const GridPlant *p = GridPlant::Get(id);
-			if (p->kind == GridPlantKind::Battery) charge_room += std::min(p->GetCapacity(), p->GetEnergyCapacity() - p->soc);
-		}
-	}
-	Fix night_charge = (hour < 6) ? std::min(charge_room, thermal - use_thermal) : 0;
-	Fix use_charge = std::min(charge_room, surplus + night_charge);
-	Fix extra_thermal = std::max<Fix>(0, use_charge - surplus);
-	use_thermal += extra_thermal;
-
-	/* Export: renewable surplus that no battery takes, and spare thermal capacity when the market pays more than fuel. */
-	Fix export_renewable = 0, use_export = 0;
-	if (link > 0 && use_import == 0) {
-		export_renewable = std::min(link, surplus - std::min(surplus, use_charge));
-		Fix export_thermal = price > marginal ? std::min(link - export_renewable, thermal - use_thermal) : 0;
-		use_thermal += export_thermal;
-		use_export = export_renewable + export_thermal;
-	}
-
-	/* Generation per plant, proportional to availability within each class. */
+	/* Served load and generation per bus. */
 	for (uint32_t b : buses) {
 		GridBusHour &bh = _grid_bus_hour[b];
 		bh.served = load > 0 ? FixMul(bh.load, FixDiv(supplied, load)) : 0;
 		bh.gen = 0;
-		for (GridPlantID id : t.bus_plants[b]) {
-			GridPlant *p = GridPlant::Get(id);
-			Fix avail = GridPlantAvailable(p, hour);
-			Fix out = 0;
-			switch (p->kind) {
-				case GridPlantKind::Thermal: out = thermal > 0 ? FixMul(avail, FixDiv(use_thermal, thermal)) : 0; break;
-				case GridPlantKind::Battery: {
-					Fix room = std::min(p->GetCapacity(), p->GetEnergyCapacity() - p->soc);
-					out = battery > 0 ? FixMul(avail, FixDiv(use_battery, battery)) : 0;
-					if (charge_room > 0) out -= FixMul(room, FixDiv(use_charge, charge_room));
-					break;
-				}
-				default: out = renewable > 0 ? FixMul(avail, FixDiv(use_renewable + std::min(surplus, use_charge) + export_renewable, renewable)) : 0; break;
-			}
-			p->output = out;
-			bh.gen += out;
-		}
+		for (GridPlantID id : t.bus_plants[b]) bh.gen += GridPlant::Get(id)->output;
 		/* Interconnectors share the trade in proportion to their capacity. */
 		Fix cap = link > 0 ? GridInterconnectorCapacityAt(t.bus_tiles[b], t.bus_owner[b]) : 0;
 		if (cap > 0) {
-			Fix flow = FixMul(use_import - use_export, FixDiv(cap, link));
+			Fix flow = FixMul(trade, FixDiv(cap, link));
 			GridInterconnectorSetFlow(t.bus_tiles[b], flow, price);
 			bh.gen += flow;
 		}
@@ -917,6 +825,7 @@ void GridRunHour(uint hour)
 			if (Industry::IsValidID(iid)) _grid_bus_hour[b].load += GridIndustryDemand();
 		}
 	}
+	GridPlantsBeginHour(hour);
 	for (GridPlant *p : GridPlant::Iterate()) p->output = 0;
 	for (auto &[tile, ic] : _grid_interconnectors) ic.flow = 0;
 
@@ -983,11 +892,15 @@ void GridRunHour(uint hour)
 
 	/* Storage state of charge, fuel use. */
 	for (GridPlant *p : GridPlant::Iterate()) {
-		if (p->kind == GridPlantKind::Battery) {
-			/* Charging at 90% efficiency. */
-			p->soc = Clamp<Fix>(p->soc - (p->output > 0 ? p->output : p->output * 9 / 10), 0, p->GetEnergyCapacity());
+		/* Storage charge and hydro water (round trip efficiency of storage from the plant table). */
+		GridPlantAfterHour(p);
+		if (p->kind == GridPlantKind::Thermal && p->output > 0) {
+			if (p->IsIndustryPlant()) {
+				GridConsumeFuel(p, p->output);
+			} else {
+				GridPlantBurnFuel(p, p->output);
+			}
 		}
-		if (p->kind == GridPlantKind::Thermal && p->output > 0) GridConsumeFuel(p, p->output);
 		if (p->output > 0 && Company::IsValidID(p->owner)) GridGetCompanyState(p->owner).cur_stats.generation[to_underlying(p->kind)] += p->output;
 	}
 
@@ -1172,6 +1085,10 @@ void GridBuildStructureLines(TileIndex tile, std::vector<std::string> &lines)
 		}
 		for (GridPlantID id : GridGetBusPlants(tile)) {
 			const GridPlant *p = GridPlant::Get(id);
+			if (p->type >= GridPlantType::Coal) {
+				lines.push_back(GridPlantSummaryLine(p));
+				continue;
+			}
 			switch (p->kind) {
 				case GridPlantKind::Thermal:
 					lines.push_back(GetString(STR_GRID_STRUCTURE_PLANT_THERMAL, p->industry, FixToInt(p->output), FixToInt(p->GetCapacity()), FixToInt(p->fuel), FixToInt(p->gov_gain), p->gov_delay / 10, p->gov_delay % 10));
@@ -1202,11 +1119,15 @@ void GridBuildStructureLines(TileIndex tile, std::vector<std::string> &lines)
 		return;
 	}
 
-	/* Wind, solar and batteries. */
+	/* Plants built as objects. */
 	for (const GridPlant *p : GridPlant::Iterate()) {
-		if (p->tile != tile || p->kind == GridPlantKind::Thermal) continue;
+		if (p->tile != tile || p->IsIndustryPlant()) continue;
 		if (FindClosestSubstation(tile, GRID_PLANT_CONNECT_RADIUS, p->owner) == INVALID_TILE) {
 			lines.push_back(GetString(STR_GRID_STRUCTURE_PLANT_UNCONNECTED, GRID_PLANT_CONNECT_RADIUS));
+		}
+		if (p->type >= GridPlantType::Coal) {
+			GridPlantBuildDetailLines(p, lines);
+			continue;
 		}
 		switch (p->kind) {
 			case GridPlantKind::Wind: lines.push_back(GetString(STR_GRID_STRUCTURE_PLANT_WIND, FixToInt(p->output), FixToInt(p->GetCapacity()))); break;

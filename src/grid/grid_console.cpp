@@ -961,4 +961,5 @@ void GridRegisterConsoleCommands()
 	IConsole::CmdRegister("gtd_show", ConGridShow);
 	GridPlannerRegisterConsoleCommands();
 	GridLineTypesRegisterConsoleCommands();
+	GridPlantRegisterConsoleCommands();
 }

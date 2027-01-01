@@ -68,13 +68,17 @@ batteries, and keep the reliability at 98% or more.
 | **Substation** (2) | Builds a substation: the node where towns, industries, power stations and plants connect. At most 8 spans. |
 | **Line** (3) | Click a pylon or substation, then further pylons/substations. A click on empty land builds a pylon and connects it. A white rubber band shows the next span; red means it is longer than 10 tiles. |
 | **Cut** (4) | Removes one span: click both ends. |
+| **Line type** (dropdown) | Selects the line type built by the line tool, the planner and *Rebuild*: light (wooden poles, cheap, low capacity), standard, heavy double circuit (tall pylons, high capacity, more opposition) or underground cable (expensive, invisible, immune to storms, short runs only). |
+| **Rebuild** (9) | Rebuilds a span as the selected line type: click both ends. You pay the difference of the build costs. |
 | **Wind** (5), **Solar** (6), **Battery** (7) | Build a wind turbine (6 MW), a solar farm (5 MW) or a battery (20 MW, 80 MWh). They connect to your closest substation within 6 tiles. |
+| **Plant** (P) | Opens the list of power station technologies (section 8a): capacity, build cost, fuel and CO2 of those available this year; the others are greyed with their unlock year. Pick one, then click the site. |
 | **Planner** (8) | Click two of your substations: the planner proposes three routes (section 11). |
+| **Interconnector** (0) | Click one of your substations near the map edge to build an interconnector to the neighbouring grid or raise its capacity (100, 250, 500 MW); Ctrl+click lowers it. It imports when the market price is below the cost of your most expensive running plant or when you are short of power, and exports surplus when the market pays more than your fuel. Imports are booked as fuel, exports as sales. |
 | **Dynamite** (D) | Demolishes structures (their spans are removed with them). |
 | **Overlay** (O) | Cycles what the map overlay shows: *Hidden*, *Wires*, *Loading*, *Stability*, *Phase angle* (section 4). |
 | **Overview** (Shift+G, also a global hotkey) | Opens the grid overview window. |
 | **?** | Opens this manual. |
-| **Probe** (9) | Click a substation, pylon, power plant or line to open a live window with phase angles, line flows, heating and frequency there (section 4). While the probe is active, hovering a line shows its flow and angle difference. |
+| **Probe** (I) | Click a substation, pylon, power plant or line to open a live window with phase angles, line flows, heating and frequency there (section 4). While the probe is active, hovering a line shows its flow and angle difference. |
 
 Clicking any of your grid structures on the map opens its **structure window**.
 
@@ -307,6 +311,34 @@ blackouts.
 - **Storms** arrive on average every two months, last 6-15 hours and cover a radius of
   12-31 tiles. Every hour each line in the storm has a 1 in 40 chance of a fault; faulted
   lines reclose after 8 hours. The news warns you.
+
+## 8a. Building power stations
+
+You build and own your generation. The map's power station industries still work (a
+substation within 6 tiles takes one over), but a game needs none of them.
+
+| Technology | MW | From | Fuel, efficiency | CO2 kg/MWh | Site |
+|---|---|---|---|---|---|
+| Coal | 30 | always | coal, 36% | 950 | water within 4 tiles (cooling) |
+| Oil | 20 | always | oil, 33% | 800 | water within 4 tiles |
+| Gas turbine (open cycle) | 25 | 1955 | gas, 30% | 650 | anywhere (air cooled) |
+| Combined cycle gas | 80 | 1990 | gas, 52% | 380 | water within 4 tiles |
+| Hydro (reservoir) | 20 | always | none | 0 | river within 2 tiles and 2 height levels within 3 tiles |
+| Nuclear | 150 | 1960 | uranium, 33% | 0 | water within 3 tiles; never near a town (see below) |
+| Pumped hydro storage | 40 (320 MWh) | 1930 | stores energy, 75% round trip | 0 | water within 3 tiles and 3 height levels within 4 tiles |
+| Wind, solar, battery | 6, 5, 20 | 1980, 2000, 2010 | none | 0 | anywhere |
+
+The unlock years apply in free play; the tutorials and the weak region have everything.
+Nuclear plants face strong opposition: inside a town's concern radius they are always refused,
+up to twice that distance they are refused when the town already opposes you by 25% or more.
+Fuel burning plants pollute nearby towns like the map's power stations.
+
+**Dispatch.** Every hour each island runs: the must-run part first (nuclear never below 70%,
+hydro minimum flow 20%), then wind and solar, then the plants with the cheapest fuel per MWh
+(nuclear, coal, combined cycle, gas turbine, oil); in the evening peak (17:00-21:00) hydro and
+storage come before fuel. Plants ramp up at a limited rate per hour (nuclear 10%, coal 50%, gas
+turbine 100%), so start them before the peak. Hydro has water for 12 full-power hours per day.
+Pumped hydro and batteries charge from surplus and at night from spare capacity.
 
 ## 9. Frequency and governors
 
