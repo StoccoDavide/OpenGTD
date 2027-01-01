@@ -363,20 +363,20 @@ static void CDECL HandleSavegameLoadCrash(int signum)
 
 	std::string message;
 	message.reserve(1024);
-	message += "Loading your savegame caused OpenTTD to crash.\n";
+	message += "Loading your savegame caused OpenGTD to crash.\n";
 
 	_saveload_crash_with_missing_newgrfs = std::ranges::any_of(_grfconfig, [](const auto &c) { return c->flags.Test(GRFConfigFlag::Compatible) || c->status == GRFStatus::NotFound; });
 
 	if (_saveload_crash_with_missing_newgrfs) {
 		message +=
 			"This is most likely caused by a missing NewGRF or a NewGRF that\n"
-			"has been loaded as replacement for a missing NewGRF. OpenTTD\n"
+			"has been loaded as replacement for a missing NewGRF. OpenGTD\n"
 			"cannot easily determine whether a replacement NewGRF is of a newer\n"
 			"or older version.\n"
 			"It will load a NewGRF with the same GRF ID as the missing NewGRF.\n"
 			"This means that if the author makes incompatible NewGRFs with the\n"
-			"same GRF ID, OpenTTD cannot magically do the right thing. In most\n"
-			"cases, OpenTTD will load the savegame and not crash, but this is an\n"
+			"same GRF ID, OpenGTD cannot magically do the right thing. In most\n"
+			"cases, OpenGTD will load the savegame and not crash, but this is an\n"
 			"exception.\n"
 			"Please load the savegame with the appropriate NewGRFs installed.\n"
 			"The missing/compatible NewGRFs are:\n";

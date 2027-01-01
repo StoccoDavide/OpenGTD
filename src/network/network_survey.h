@@ -37,11 +37,12 @@ public:
 
 	/**
 	 * Check whether a survey is possible.
-	 * @return \c true.
+	 * OpenGTD: never; the survey server belongs to OpenTTD and must not receive data of this unofficial fork.
+	 * @return \c false.
 	 */
 	static constexpr bool IsSurveyPossible()
 	{
-		return true;
+		return false;
 	}
 
 private:
