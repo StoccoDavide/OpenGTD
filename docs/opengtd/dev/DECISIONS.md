@@ -217,3 +217,113 @@ get a machine with inertia M = 3 x capacity (MW s^2/rad), damping capacity/2 and
 directions. A machine can only produce, so it runs at capacity + import against an extra fixed
 load of the capacity at the same bus. Measured effect: see REPORT (gtd_ictest, nadir after the
 morning ramp with and without the interconnector).
+## 46. Probe tool and phase angle overlay read a copy of the solution
+After every grid hour, the final DC solution is copied into `_grid_probe` (`GridProbeState` in
+grid_sim.h). The copy holds, per bus, the angle relative to the island's slack bus, the
+injection, demand, served load and generation; per branch, the susceptance, phase shift,
+flow, rating and hottest span; and per island, the slack bus and totals. The copy is never
+saved, hashed or read by the simulation, so deterministic results do not change.
+
+The Probe toolbar button (hotkey 9) opens a live window for the tile that is clicked. A bus
+shows its own data. A plant shows the bus it feeds. A pass-through pylon or a wire over the
+tile shows its branch.
+
+The "Phase angle" overlay mode colours the buses by angle, labels them in degrees (at normal
+zoom or closer) and draws a flow arrow on every span. While the probe tool is active,
+hovering a line shows a tooltip with its flow and angle difference.
+
+Frequency is shown as what the model has: every island is balanced at 50 Hz each hour, with
+load shed when generation is short, plus the last disturbance of the swing simulation at
+that bus.
+
+The console command `gtd_probe <tile>|all` prints the same data. The `probe` headless test
+checks three things on the meshed stress grid:
+- flow = B(θa−θb−ψ) within 100 kW + 0.5 %
+- every bus's injection equals its outflow (Kirchhoff's current law)
+- every slack angle is 0
+
+The GUI code is in the new file grid_probe_gui.cpp. grid_gui.cpp has only the toolbar button,
+one overlay call and one mouse-loop call.
+
+## 47. Historic prices: one price table, 2020s references deflated to 1950
+All grid prices are rows of `_grid_price_table` (grid_prices.h), so new plant and line types
+add rows. Each row is a typical public 2020s figure in pounds. The game divides it by one
+deflator, `GRID_PRICE_DEFLATOR` = 40 (UK retail prices rose about 36 to 40 times from 1950 to
+the 2020s). From the 1950 start, OpenTTD inflation and the construction cost setting apply
+through `Price::BuildObject`.
+
+The standard line, pylon and substation are 66 kV equipment, typical of a 1950s
+sub-transmission grid:
+- line: 250k per km
+- pylon: 60k
+- substation: 66/11 kV, 2 × 30 MVA, 2.4M
+- annual O&M: 1.5 % (lines) and 2 % (substations) of capex
+
+Wind, solar and batteries use 2020s costs (1.4M/MW, 0.7M/MW, 300k/MWh; O&M 3 %, 1.5 %,
+2.5 %).
+
+A thermal plant run by a company pays:
+- fixed O&M: 30k per MW per year
+- variable O&M: 3 per MWh
+
+The standard tariff is £120/MWh. In the game that is £3/MWh, close to the real UK domestic
+price of about 1d per kWh (£4.2/MWh).
+
+The full table is in docs/opengtd/ECONOMICS.md.
+
+Playability was measured with the econ test (seed 4242, default 1950 settings). The test
+takes the maximum loan of £300k and connects the closest station-and-town pair: an
+18-tile line to a town of 559 inhabitants plus industry loads.
+- Cost: £133.6k.
+- 1950: sales £164.8k, fuel £65.9k, maintenance £29.1k, interest £6k. The result is
+  -£70k including construction, so construction was paid off within the first year.
+- 1951: sales £178.4k, fuel £69.9k, maintenance £29.4k, interest £6k. Profit £72.7k.
+- Money rose from £166k after the build to £385k at the end of 1952.
+
+## 48. One tile is 500 m
+Line costs per tile and the km shown by the probe use `GRID_TILE_LENGTH_M` = 500. A maximum
+span of 10 tiles is therefore 5 km, and a typical first connection of 20 to 40 tiles is 10 to
+20 km.
+
+## 49. Fuel market by year, with a local fuel discount
+Market fuel is priced per MWh of electricity:
+
+    price per tonne × real price index(year) / (GJ per tonne / 3.6 × efficiency(year))
+
+The table holds approximate real price history and average plant efficiency at key years,
+interpolated linearly between them:
+- efficiency: 25 % in 1950, 39 % today
+- the 1974 and 1979 oil shocks, 2008 and 2022 are included
+
+Reference prices: coal £80/t at 24 GJ/t, oil £450/t at 41 GJ/t.
+
+A power station that has an industry producing coal or oil within 24 tiles pays 60 % of that
+fuel's market price. It burns the cheapest of market coal, local coal and local oil, with no
+transport to build (user decision 9). Fuel delivered by vehicles stays free.
+
+One game tonne is still 300 MWh (decision 17).
+
+## 50. Blackout penalty is regulated compensation, owed only once connected
+A supplied town that does not get its demand costs £400/MWh (2020s), about 3× the tariff.
+The value of lost load (about £17,000/MWh) is listed only as a reference: at that rate, an
+hour of blackout would wipe out about 140 hours of sales.
+
+Compensation is owed only while the town's bus is in an island with generation capacity, or
+when the town was already served earlier in the month. Without this rule, a town substation
+built before its line was ruinous. The econ test measured penalties of £110k a month, and the
+company was at −£4M after 3 years.
+
+## 51. Grid money in the normal finance categories
+The grid ledger settles into these expense categories:
+- sales → train revenue
+- fuel → train running costs
+- blackout penalties → road vehicle running costs
+- maintenance → property (shown as "Infrastructure")
+
+Sales and costs now count in OpenTTD's income, operating profit and performance graphs. Before,
+they were booked as "Other", which the graphs ignore.
+
+The English labels of those three categories are renamed to "Electricity Sales", "Fuel" and
+"Blackout Penalties", because the player builds no transport (decision 28). Any AI company
+that runs trains or road vehicles would see its costs under those labels too. There are no AI
+rivals for now (user decision 5).

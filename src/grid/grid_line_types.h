@@ -31,8 +31,8 @@ struct GridLineTypeSpec {
 	StringID name; ///< Name of the type.
 	uint16_t rating; ///< Thermal limit in MW.
 	uint16_t reactance; ///< Series reactance per tile in permille of a standard line.
-	uint16_t cost; ///< Build cost per tile, as multiplier of Price::BuildObject.
-	uint16_t maintenance; ///< Monthly maintenance per tile in money units.
+	uint16_t cost; ///< Build cost per tile, relative to the standard line's cost value (which is priced by grid_prices.h).
+	uint16_t maintenance; ///< Monthly maintenance per tile, relative to the standard line's value (priced by grid_prices.h).
 	uint16_t opposition; ///< Visual opposition of its pylons in permille of a standard line.
 	uint16_t storm; ///< Fault chance per hour inside a storm in units of 1/40000 (1000 = one in 40).
 	uint8_t max_span; ///< Longest span in tiles.
@@ -47,6 +47,7 @@ static constexpr uint GRID_CABLE_MAX_RUN = 40; ///< Longest continuous run of un
 const GridLineTypeSpec &GetGridLineTypeSpec(GridLineType type);
 bool IsValidGridLineType(GridLineType type);
 Money GridGetLineTypeBuildCost(GridLineType type, uint length);
+Fix GridLineTypeMonthlyOM(GridLineType type, uint length);
 uint GridGetCableRun(TileIndex tile_a, TileIndex tile_b);
 uint GridPylonVisualWeight(TileIndex tile);
 

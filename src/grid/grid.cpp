@@ -26,6 +26,7 @@
 #include "grid_sim.h"
 #include "grid_line_types.h"
 #include "grid_interconnector.h"
+#include "grid_prices.h"
 
 #include "../safeguards.h"
 
@@ -59,12 +60,22 @@ uint GridSpan::GetLength() const
  */
 Money GridGetStructureBuildCost(ObjectType type)
 {
+	return GridCapitalPrice(GridGetStructurePriceItem(type));
+}
+
+/**
+ * Row of the price table of a grid structure.
+ * @param type Object type of the structure.
+ * @return The price item.
+ */
+GridPriceItem GridGetStructurePriceItem(ObjectType type)
+{
 	switch (type) {
-		case OBJECT_PYLON:        return GetPrice(Price::BuildObject, 100, nullptr);
-		case OBJECT_SUBSTATION:   return GetPrice(Price::BuildObject, 2000, nullptr);
-		case OBJECT_WIND_TURBINE: return GetPrice(Price::BuildObject, 3000, nullptr);
-		case OBJECT_SOLAR_FARM:   return GetPrice(Price::BuildObject, 2500, nullptr);
-		case OBJECT_BATTERY:      return GetPrice(Price::BuildObject, 4000, nullptr);
+		case OBJECT_PYLON:        return GridPriceItem::Pylon;
+		case OBJECT_SUBSTATION:   return GridPriceItem::Substation;
+		case OBJECT_WIND_TURBINE: return GridPriceItem::WindTurbine;
+		case OBJECT_SOLAR_FARM:   return GridPriceItem::SolarFarm;
+		case OBJECT_BATTERY:      return GridPriceItem::Battery;
 		default: NOT_REACHED();
 	}
 }

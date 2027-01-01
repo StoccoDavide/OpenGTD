@@ -8,8 +8,10 @@
 /**
  * @file grid_economy.cpp Money flows of the power grid: electricity sales, fuel, maintenance and blackout penalties.
  *
- * Amounts are accumulated hourly in fixed point per company and settled daily
- * as "Other" income/expenses; the per-category ledger is shown in the grid window.
+ * Amounts are accumulated hourly in fixed point per company and settled daily into
+ * the company finances (sales as revenue, fuel and penalties as running costs,
+ * maintenance as infrastructure); the per-category ledger is shown in the grid window.
+ * Prices are the real world reference prices of grid_prices.h, scaled by one factor.
  */
 
 #include "../stdafx.h"
@@ -24,10 +26,14 @@
 #include "../window_func.h"
 #include "../timer/timer.h"
 #include "../timer/timer_game_economy.h"
+#include "../timer/timer_game_calendar.h"
+#include "../cargotype.h"
+#include "../map_func.h"
 #include "grid.h"
 #include "grid_sim.h"
 #include "grid_line_types.h"
 #include "grid_interconnector.h"
+#include "grid_prices.h"
 
 #include "../table/strings.h"
 
@@ -48,6 +54,93 @@ Fix GridMoneyUnit()
 }
 
 /**
+ * Game capital cost of an item of the price table (for construction).
+ * @param item Item.
+ * @param units Number of units.
+ * @return Game money including inflation and the construction cost setting.
+ */
+Money GridCapitalPrice(GridPriceItem item, int64_t units)
+{
+	/* Price::BuildObject starts at 40 per pound. */
+	return GetPrice(Price::BuildObject, 1, nullptr) * (GridPriceReal(item) * units) / static_cast<Money>(40 * GRID_PRICE_DEFLATOR);
+}
+
+/**
+ * Game price of a running item of the price table (tariff, penalty, O&M rates).
+ * @param item Item.
+ * @return Game money in fixed point, including inflation.
+ */
+Fix GridRunningPrice(GridPriceItem item)
+{
+	return GridMoneyUnit() * GridPriceReal(item) / GRID_PRICE_DEFLATOR;
+}
+
+/**
+ * Monthly operation and maintenance of a capital item: its annual O&M share, charged monthly.
+ * @param item Item.
+ * @param units Number of units.
+ * @return Game money in fixed point, including inflation.
+ */
+Fix GridMonthlyOM(GridPriceItem item, int64_t units)
+{
+	const GridPriceSpec &spec = _grid_price_table[static_cast<size_t>(item)];
+	return GridMoneyUnit() * (spec.real_2020s * spec.om_permille * units) / (GRID_PRICE_DEFLATOR * 1000 * 12);
+}
+
+/**
+ * Market fuel cost of one MWh of electricity in a year (real prices, reference money).
+ * @param fuel Fuel.
+ * @param year Calendar year.
+ * @return 2020s pounds per MWh (fixed point, not deflated).
+ */
+Fix GridFuelCostPerMWh(GridFuel fuel, int32_t year)
+{
+	/* Interpolate price index and efficiency between the table years. */
+	const GridFuelYear *lo = &_grid_fuel_years[0];
+	const GridFuelYear *hi = lo;
+	for (const GridFuelYear &fy : _grid_fuel_years) {
+		if (fy.year <= year) lo = &fy;
+		hi = &fy;
+		if (fy.year >= year) break;
+	}
+	int64_t span = hi->year - lo->year;
+	int64_t t = span > 0 ? Clamp<int64_t>(year - lo->year, 0, span) : 0;
+	auto lerp = [&](int64_t a, int64_t b) { return span > 0 ? a * 1000 + (b - a) * 1000 * t / span : a * 1000; };
+	int64_t index = fuel == GridFuel::Coal ? lerp(lo->coal_index, hi->coal_index) : lerp(lo->oil_index, hi->oil_index); // percent * 1000
+	int64_t eff = lerp(lo->efficiency_permille, hi->efficiency_permille); // permille * 1000
+	size_t f = static_cast<size_t>(fuel);
+	/* Pounds per tonne / (GJ per tonne / 3.6 GJ per MWh * efficiency). */
+	return FixFromRatio(GRID_FUEL_PRICE_PER_TONNE[f] * index * 36 * 1000, GRID_FUEL_GJ_PER_TONNE[f] * eff * 10 * 100);
+}
+
+/**
+ * Market fuel cost of a thermal plant per MWh, with the local discount near a coal mine or oil well.
+ * @param p Thermal plant.
+ * @return Game money per MWh (fixed point, including inflation).
+ */
+Fix GridPlantFuelCost(const GridPlant *p)
+{
+	int32_t year = TimerGameCalendar::year.base();
+	Fix coal = GridFuelCostPerMWh(GridFuel::Coal, year);
+	Fix best = coal;
+	const Industry *station = Industry::GetIfValid(p->industry);
+	if (station != nullptr) {
+		CargoType ct_coal = GetCargoTypeByLabel(CT_COAL);
+		CargoType ct_oil = GetCargoTypeByLabel(CT_OIL);
+		Fix oil = GridFuelCostPerMWh(GridFuel::Oil, year);
+		for (const Industry *ind : Industry::Iterate()) {
+			if (ind == station || DistanceManhattan(ind->location.tile, station->location.tile) > GRID_LOCAL_FUEL_RADIUS * 2) continue;
+			if (DistanceMax(ind->location.tile, station->location.tile) > GRID_LOCAL_FUEL_RADIUS) continue;
+			for (const auto &pc : ind->produced) {
+				if (IsValidCargoType(ct_coal) && pc.cargo == ct_coal) best = std::min(best, coal * GRID_LOCAL_FUEL_PERCENT / 100);
+				if (IsValidCargoType(ct_oil) && pc.cargo == ct_oil) best = std::min(best, oil * GRID_LOCAL_FUEL_PERCENT / 100);
+			}
+		}
+	}
+	return FixMul(best, GridMoneyUnit()) / GRID_PRICE_DEFLATOR;
+}
+
+/**
  * Electricity price per MWh of a company.
  * @param c Company.
  * @return Price in money units per MWh (fixed point).
@@ -56,8 +149,7 @@ Fix GridGetTariff(CompanyID c)
 {
 	auto it = _grid_companies.find(c);
 	uint16_t percent = it == _grid_companies.end() ? 100 : it->second.tariff;
-	/* 1.5 pounds per MWh at the standard tariff. */
-	return FixMul(GridMoneyUnit(), FixFromRatio(3 * percent, 200));
+	return GridRunningPrice(GridPriceItem::Tariff) * percent / 100;
 }
 
 /**
@@ -81,10 +173,15 @@ void GridConsumeFuel(GridPlant *p, Fix mw)
 	Fix from_stock = std::min(tonnes, p->fuel);
 	p->fuel -= from_stock;
 	Fix bought = tonnes - from_stock;
-	if (bought > 0 && Company::IsValidID(p->owner)) {
-		/* Market fuel costs 150 pounds per tonne. */
-		GridGetCompanyState(p->owner).pending[to_underlying(GridLedger::Fuel)] += FixMul(bought, GridMoneyUnit() * 150);
+	if (!Company::IsValidID(p->owner)) return;
+	GridCompanyState &cs = GridGetCompanyState(p->owner);
+	if (bought > 0) {
+		/* Market fuel for the energy not covered by delivered fuel. */
+		Fix mwh = FixMul(bought, GRID_MWH_PER_TONNE);
+		cs.pending[to_underlying(GridLedger::Fuel)] += FixMul(mwh, GridPlantFuelCost(p));
 	}
+	/* Variable (non fuel) operation and maintenance of the plant. */
+	cs.pending[to_underlying(GridLedger::Maintenance)] += FixMul(mw, GridRunningPrice(GridPriceItem::ThermalVariableOM));
 }
 
 /**
@@ -109,8 +206,8 @@ void GridAccountBusHour([[maybe_unused]] uint32_t bus, Owner owner, Fix served)
 void GridAccountUnserved(Owner owner, Fix unserved)
 {
 	if (!Company::IsValidID(owner) || unserved <= 0) return;
-	/* Penalty of 3 pounds per MWh not delivered. */
-	GridGetCompanyState(owner).pending[to_underlying(GridLedger::Penalties)] += FixMul(unserved, GridMoneyUnit() * 3);
+	/* Regulated compensation per MWh not delivered (see grid_prices.h). */
+	GridGetCompanyState(owner).pending[to_underlying(GridLedger::Penalties)] += FixMul(unserved, GridRunningPrice(GridPriceItem::Penalty));
 }
 
 /**
@@ -120,15 +217,18 @@ void GridAccountUnserved(Owner owner, Fix unserved)
  */
 static Fix GridMonthlyMaintenance(ObjectType type)
 {
-	switch (type) {
-		case OBJECT_PYLON: return GridMoneyUnit() * 40;
-		case OBJECT_SUBSTATION: return GridMoneyUnit() * 800;
-		case OBJECT_WIND_TURBINE: return GridMoneyUnit() * 600;
-		case OBJECT_SOLAR_FARM: return GridMoneyUnit() * 400;
-		case OBJECT_BATTERY: return GridMoneyUnit() * 800;
-		default: return 0;
-	}
+	if (!IsGridObjectType(type)) return 0;
+	return GridMonthlyOM(GridGetStructurePriceItem(type));
 }
+
+/** Finance window category of each ledger entry, so the finances read naturally (see DECISIONS.md). */
+static constexpr ExpensesType GRID_LEDGER_EXPENSES[] = {
+	ExpensesType::TrainRevenue, // Sales, shown as "Electricity Sales".
+	ExpensesType::TrainRun, // Fuel, shown as "Fuel".
+	ExpensesType::Property, // Maintenance, shown as "Infrastructure".
+	ExpensesType::RoadVehRun, // Penalties, shown as "Blackout Penalties".
+};
+static_assert(std::size(GRID_LEDGER_EXPENSES) == to_underlying(GridLedger::End));
 
 /** Book the accumulated amounts of all companies (whole money units; fractions are carried). */
 static void GridSettle()
@@ -140,7 +240,7 @@ static void GridSettle()
 			if (amount == 0) continue;
 			cs.pending[i] -= FixFromInt(amount);
 			cs.month_money[i] += amount;
-			SubtractMoneyFromCompany(cid, CommandCost(ExpensesType::Other, amount));
+			SubtractMoneyFromCompany(cid, CommandCost(GRID_LEDGER_EXPENSES[i], amount));
 		}
 	}
 	InvalidateWindowClassesData(WindowClass::GridOverview);
@@ -158,10 +258,14 @@ void GridOnMonthEconomy()
 		GridGetCompanyState(owner).pending[to_underlying(GridLedger::Maintenance)] += GridMonthlyMaintenance(o->type);
 	}
 	for (const GridSpan *s : GridSpan::Iterate()) {
-		if (Company::IsValidID(s->owner)) GridGetCompanyState(s->owner).pending[to_underlying(GridLedger::Maintenance)] += GridMoneyUnit() * GetGridLineTypeSpec(s->line_type).maintenance * static_cast<int>(s->GetLength());
+		if (!Company::IsValidID(s->owner)) continue;
+		GridGetCompanyState(s->owner).pending[to_underlying(GridLedger::Maintenance)] += GridLineTypeMonthlyOM(s->line_type, s->GetLength())
+			+ (s->flags.Test(GridSpanFlag::PhaseShifter) ? GridMonthlyOM(GridPriceItem::PhaseShifter) : 0);
 	}
 	for (const GridPlant *p : GridPlant::Iterate()) {
-		if (p->kind == GridPlantKind::Thermal && Company::IsValidID(p->owner)) GridGetCompanyState(p->owner).pending[to_underlying(GridLedger::Maintenance)] += GridMoneyUnit() * 2000;
+		/* Fixed O&M of the thermal plants a company operates, by capacity. */
+		if (p->kind != GridPlantKind::Thermal || !Company::IsValidID(p->owner)) continue;
+		GridGetCompanyState(p->owner).pending[to_underlying(GridLedger::Maintenance)] += FixMul(p->GetCapacity(), GridRunningPrice(GridPriceItem::ThermalFixedOM)) / 12;
 	}
 	for (auto &[cid, cs] : _grid_companies) {
 		if (Company::IsValidID(cid)) cs.pending[to_underlying(GridLedger::Maintenance)] += GridInterconnectorsMaintenance(cid);

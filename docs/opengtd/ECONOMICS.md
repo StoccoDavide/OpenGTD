@@ -1,0 +1,126 @@
+# OpenGTD economics
+
+OpenGTD is **historic with a 1950 start**. All grid prices are in one table,
+`_grid_price_table` in `src/grid/grid_prices.h`. Each row holds a typical public figure for
+the 2020s in pounds sterling, plus the annual O&M share for capital items. The game deflates
+every row to 1950 pounds with **one deflator, 40**. UK retail prices rose roughly 36 to 40
+times between 1950 and the 2020s.
+
+From the start of the game, OpenTTD's own inflation applies (when it is switched on), and so
+does its construction cost setting. Both work through `Price::BuildObject`. Fuel is bought on
+a market whose real prices change by year.
+
+Because one factor scales construction, O&M, fuel, the tariff and the penalties alike, every
+ratio between them matches the reference figures. That covers payback times, the fuel share
+of revenue and O&M as a share of capex.
+
+To add a plant type or a line type, add a `GridPriceItem` and a row to the table. A
+`static_assert` checks that the rows stay in order.
+
+- **Tile length.** One tile is 500 m (`GRID_TILE_LENGTH_M`), so a 10-tile span is 5 km. This
+  length sets the line cost per tile and the km shown by the probe.
+- **Energy units.** These are the gameplay scales of decision 17 and are unchanged:
+  - Towns draw 10 kW per inhabitant.
+  - Power stations have 40 MW per 16 production levels.
+  - One game tonne of fuel yields 300 MWh of electricity. A real tonne of coal gives about
+    1.7 MWh at 1950 efficiency, or 2.6 MWh today, so a game tonne stands for 100 to 180 real
+    tonnes.
+
+## Price table
+
+The game price applies at the start of a game in 1950, at medium construction cost, before
+any inflation.
+
+| Item (row) | Reference (2020s, £) | Game unit | Game price (1950 £) | O&M per year (share of capex) | Game O&M per month |
+|---|---|---|---|---|---|
+| Line, standard (`LineTile`) | 66 kV overhead line, 250k per km (public figures 0.2–0.35M/km; 132 kV 0.5–1M/km; 400 kV about 2M/km) | per tile (0.5 km) | £3,125 | 1.5 % | £3.91 per tile |
+| Pylon (`Pylon`) | 66 kV angle or terminal tower with foundations, 60k | each | £1,500 | 1.5 % | £1.88 |
+| Substation (`Substation`) | 66/11 kV primary, 2 × 30 MVA, 2.4M (33/11 kV about 20 MVA: 1–2M; 132/33 kV: 4–8M; 400/132 kV: 15–30M) | each | £60,000 | 2 % | £100 |
+| Wind turbine (`WindTurbine`) | onshore wind 1.4M per MW × 6 MW | each | £210,000 | 3 % | £525 |
+| Solar farm (`SolarFarm`) | utility PV 0.7M per MW × 5 MW | each | £87,500 | 1.5 % | £109 |
+| Battery (`Battery`) | 4-hour Li-ion, 300k per MWh × 80 MWh | each | £600,000 | 2.5 % | £1,250 |
+| Phase shifter (`PhaseShifter`) | 66 kV phase-shifting transformer with bay, 4M | per line | £100,000 | 2 % | £167 |
+| Thermal fixed O&M (`ThermalFixedOM`) | coal plant, 30k per MW per year | per MW of capacity | — | — | £62.50 per MW (40 MW: £2,500) |
+| Thermal variable O&M (`ThermalVariableOM`) | 3 per MWh, not counting fuel | per MWh | £0.075 | — | — |
+| Tariff (`Tariff`) | 120 per MWh: between wholesale (50–80) and retail (200+) for a utility that generates, transmits and sells | per MWh | £3.00 at 100 % (adjustable 50–300 %) | — | — |
+| Blackout penalty (`Penalty`) | 400 per MWh not delivered to a supplied town: regulated customer compensation, about 3× the tariff | per MWh | £10 | — | — |
+| Value of lost load (reference only) | about 17,000 per MWh (UK regulator estimates) | — | — | — | — |
+
+- **Demolition** costs 10 % of the build cost.
+- **Wind, solar and batteries** are 2020s technologies priced at today's costs. Unlocking
+  them by year is the job of the player-built plants feature.
+- **Historic check.** The 1950 tariff of £3/MWh is close to the real post-war UK domestic
+  price of about 1d per kWh, which is £4.2/MWh.
+
+### Fuel market
+
+Thermal plants first burn the fuel stock that vehicles deliver. They buy the rest on the
+market. The real cost per MWh of electricity is:
+
+    fuel price per tonne × price index(year) / (heat content / 3.6 × efficiency(year))
+
+The reference fuel prices are:
+
+- steam coal: £80 per tonne, 24 GJ/t
+- heavy fuel oil: £450 per tonne, 41 GJ/t
+
+The price indices and the efficiency of the average plant are set at key years and
+interpolated linearly between them (`_grid_fuel_years`). The figures are approximate real
+price history in constant money:
+
+| Year | Coal index | Oil index | Plant efficiency | Coal, £/MWh (2020s money) | Coal in game, £/MWh |
+|---|---|---|---|---|---|
+| 1950 | 100 % | 35 % | 25 % | 48 | 1.20 |
+| 1960 | 100 % | 30 % | 30 % | 40 | 1.00 |
+| 1970 | 90 % | 30 % | 34 % | 32 | 0.79 |
+| 1974 (oil crisis) | 130 % | 110 % | 34.5 % | 45 | 1.13 |
+| 1980 | 140 % | 200 % | 35 % | 48 | 1.20 |
+| 1986 | 110 % | 60 % | 35.5 % | 37 | 0.93 |
+| 1999 | 60 % | 50 % | 37 % | 19 | 0.49 |
+| 2008 | 160 % | 150 % | 38 % | 51 | 1.26 |
+| 2015 | 70 % | 80 % | 38.5 % | 22 | 0.55 |
+| 2020 | 70 % | 60 % | 39 % | 22 | 0.54 |
+| 2022 | 250 % | 130 % | 39 % | 77 | 1.92 |
+| 2025 and later | 120 % | 100 % | 39 % | 37 | 0.92 |
+
+All game prices above are before OpenTTD inflation.
+
+- **Local fuel.** A power station with a coal mine or an oil well (any industry that produces
+  coal or oil) within 24 tiles gets that fuel at **60 % of the market price**, with no
+  transport to build (user decision 9). It burns whichever of market coal, local coal and
+  local oil is cheapest. In 1950, local coal costs £0.72/MWh in the game.
+
+## Finance window
+
+The grid ledger settles every day into OpenTTD's expense categories. Their labels are
+renamed for the grid, because the player builds no transport.
+
+| Grid ledger | Expense category | Shown as |
+|---|---|---|
+| Electricity sales | Train revenue | Revenue: **Electricity Sales** |
+| Market fuel | Train running costs | Operating expenses: **Fuel** |
+| Blackout penalties | Road vehicle running costs | Operating expenses: **Blackout Penalties** |
+| Maintenance (structures, lines, plant O&M) | Property maintenance | Operating expenses: **Infrastructure** |
+| Building structures and lines | Construction | Capital expenses: **Construction** |
+
+Sales and running costs count in OpenTTD's income, operating profit and performance graphs.
+Before, they were booked as "Other", which the graphs ignore.
+
+## Worked example (1950)
+
+A town of about 1,000 inhabitants is supplied from a 40 MW coal station 30 tiles (15 km)
+away.
+
+- **Build:** 2 substations (£120k), 30 tiles of line (£94k) and 3 pylons (£4.5k), about
+  £218k in total. This fits in the default £300k maximum loan.
+- **Sales:** 10 MW peak, about 7.9 MW on average, is 69 GWh a year. At £3 per MWh that is
+  about £207k a year.
+- **Costs:**
+  - fuel: 69 GWh × £1.20 = £83k
+  - plant O&M: £30k fixed plus £5k variable
+  - grid O&M: about £4k
+  - loan interest: about £6k
+- **Result:** about £80k a year, a payback of about 3 years. A mine-mouth plant saves a
+  further £33k a year.
+
+The measured playability run is in `tests/headless/econ`, and its numbers are in DECISIONS.md.

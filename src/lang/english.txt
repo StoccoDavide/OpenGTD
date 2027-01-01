@@ -4006,12 +4006,12 @@ STR_FINANCES_CAPITAL_EXPENSES_TITLE                             :{WHITE}Capital 
 ###length 13
 STR_FINANCES_SECTION_CONSTRUCTION                               :{GOLD}Construction
 STR_FINANCES_SECTION_NEW_VEHICLES                               :{GOLD}New Vehicles
-STR_FINANCES_SECTION_TRAIN_RUNNING_COSTS                        :{GOLD}Trains
-STR_FINANCES_SECTION_ROAD_VEHICLE_RUNNING_COSTS                 :{GOLD}Road Vehicles
+STR_FINANCES_SECTION_TRAIN_RUNNING_COSTS                        :{GOLD}Fuel
+STR_FINANCES_SECTION_ROAD_VEHICLE_RUNNING_COSTS                 :{GOLD}Blackout Penalties
 STR_FINANCES_SECTION_AIRCRAFT_RUNNING_COSTS                     :{GOLD}Aircraft
 STR_FINANCES_SECTION_SHIP_RUNNING_COSTS                         :{GOLD}Ships
 STR_FINANCES_SECTION_INFRASTRUCTURE                             :{GOLD}Infrastructure
-STR_FINANCES_SECTION_TRAIN_REVENUE                              :{GOLD}Trains
+STR_FINANCES_SECTION_TRAIN_REVENUE                              :{GOLD}Electricity Sales
 STR_FINANCES_SECTION_ROAD_VEHICLE_REVENUE                       :{GOLD}Road Vehicles
 STR_FINANCES_SECTION_AIRCRAFT_REVENUE                           :{GOLD}Aircraft
 STR_FINANCES_SECTION_SHIP_REVENUE                               :{GOLD}Ships
@@ -6100,7 +6100,7 @@ STR_GRID_TOOLBAR_BATTERY                                        :Battery
 STR_GRID_TOOLBAR_BATTERY_TOOLTIP                                :{BLACK}Build a battery storage
 STR_GRID_TOOLBAR_PLANNER                                        :Planner
 STR_GRID_TOOLBAR_PLANNER_TOOLTIP                                :{BLACK}Route planner: click two of your substations to compare a cheap, a balanced and an accepted route
-STR_GRID_TOOLBAR_OVERLAY_TOOLTIP                                :{BLACK}Change what the grid overlay shows: hidden, wires, line loading or stability
+STR_GRID_TOOLBAR_OVERLAY_TOOLTIP                                :{BLACK}Change what the grid overlay shows: hidden, wires, line loading, stability or phase angles
 STR_GRID_TOOLBAR_OVERLAY_OFF                                    :Hidden
 STR_GRID_TOOLBAR_OVERLAY_WIRES                                  :Wires
 STR_GRID_TOOLBAR_OVERLAY_LOADING                                :Loading
@@ -6194,6 +6194,42 @@ STR_GRID_PLANNER_BUILD_BALANCED                                 :Build balanced
 STR_GRID_PLANNER_BUILD_ACCEPTED                                 :Build accepted
 STR_GRID_PLANNER_BUILD_TOOLTIP                                  :{BLACK}Build this route: pylons and lines are placed automatically
 STR_NEWS_GRID_WEAK_REGION                                       :{BIG_FONT}{BLACK}A weak grid feeds {TOWN}!{}One long line and badly tuned governors make the region unstable. Retune the governors and strengthen the grid
+
+# ## OpenGTD probe and economics
+STR_GRID_TOOLBAR_PROBE                                          :Probe
+STR_GRID_TOOLBAR_PROBE_TOOLTIP                                  :{BLACK}Probe: click a substation, pylon, power plant or line to measure phase angles, line flows, heating and frequency there. While the probe is active, hovering a line shows its flow
+STR_GRID_TOOLBAR_OVERLAY_PHASE                                  :Phase angle
+STR_GRID_PROBE_CAPTION                                          :{WHITE}Grid probe at {NUM},{NUM}
+STR_GRID_PROBE_NO_DATA                                          :No measurements yet: the grid has not been simulated
+STR_GRID_PROBE_NOTHING                                          :Nothing electrical here. Click a substation, pylon, power plant or line
+STR_GRID_PROBE_DANGLING                                         :This line does not connect two buses yet, so it carries no power
+STR_GRID_PROBE_PLANT                                            :Power plant: output {NUM} MW of {NUM} MW capacity
+STR_GRID_PROBE_PLANT_UNCONNECTED                                :{RED}The plant is not connected: build a substation within {NUM} tiles
+STR_GRID_PROBE_BUS                                              :Bus at {NUM},{NUM}, in island {NUM} of {NUM} bus{P "" es}
+STR_GRID_PROBE_ANGLE                                            :Phase angle: {RAW_STRING}° (reference bus at {NUM},{NUM} is 0°)
+STR_GRID_PROBE_ANGLE_REFERENCE                                  :Phase angle: 0° - this is the reference (slack) bus of the island, its largest generator
+STR_GRID_PROBE_POWER                                            :Here: demand {NUM} MW, served {NUM} MW, generation {NUM} MW
+STR_GRID_PROBE_ISLAND                                           :Whole island: demand {NUM} MW, served {NUM} MW, generation {NUM} MW
+STR_GRID_PROBE_BLACKOUT                                         :{RED}The island is in a blackout: no demand is served
+STR_GRID_PROBE_SHORT                                            :{ORANGE}Generation is {NUM} MW short: load is shed to hold 50 Hz
+STR_GRID_PROBE_FREQ_OK                                          :Frequency: balanced at 50 Hz (steady state)
+STR_GRID_PROBE_FREQ_EVENT                                       :Last disturbance here: frequency deviation down to {NUM} mHz, angle swing {RAW_STRING}°, damping {NUM}%{STRING}
+STR_GRID_PROBE_UNSTABLE                                         :{RED} - lost stability
+STR_GRID_PROBE_LINES_HEADER                                     :Lines (angle difference = angle here minus angle at the far end):
+STR_GRID_PROBE_NO_LINES                                         :No lines connected
+STR_GRID_PROBE_LINE                                             :  to {NUM},{NUM} ({NUM} tiles): angle difference {RAW_STRING}°, {NUM} MW {STRING}, {NUM}% of {NUM} MW, heating {NUM}%{RAW_STRING}
+STR_GRID_PROBE_LINE_TRIPPED                                     :{RED}  to {NUM},{NUM} ({NUM} tiles): tripped, recloses in {NUM} hour{P "" s}
+STR_GRID_PROBE_LINE_PST                                         :, phase shifter {RAW_STRING}°
+STR_GRID_PROBE_DIR_OUT                                          :out
+STR_GRID_PROBE_DIR_IN                                           :in
+STR_GRID_PROBE_BRANCH                                           :Line between buses at {NUM},{NUM} and {NUM},{NUM}: {NUM} tiles ({DECIMAL} km)
+STR_GRID_PROBE_BRANCH_B                                         :Susceptance {NUM} MW per radian: flow = susceptance × (angle difference - phase shift)
+STR_GRID_PROBE_BRANCH_ENDS                                      :Angles: {NUM},{NUM} at {RAW_STRING}°, {NUM},{NUM} at {RAW_STRING}°
+STR_GRID_PROBE_EXPLAIN                                          :Power flows from the bus with the higher phase angle to the bus with the lower one. The flow on a line is about its susceptance times the angle difference, so a large angle difference means a heavily loaded, stressed line. Long lines have a lower susceptance and need a larger angle for the same flow. Heating follows the loading: at 100% the line runs at its limit and it trips when heating reaches 115%. Angles are measured from the island's reference bus (its largest generator), which is 0°.
+STR_GRID_PROBE_TOOLTIP_LINE                                     :{BLACK}{NUM} MW ({NUM}% of limit) from {NUM},{NUM} to {NUM},{NUM}{}Angle difference {RAW_STRING}°
+STR_GRID_PROBE_TOOLTIP_TRIPPED                                  :{BLACK}Line tripped: no flow
+STR_GRID_PROBE_OVERLAY_ANGLE                                    :{RAW_STRING}°
+STR_GRID_PROBE_OVERLAY_REFERENCE                                :0° ref
 
 # ## OpenGTD help and tutorials
 STR_HELP_WINDOW_OPENGTD_MANUAL                                  :{BLACK}OpenGTD manual

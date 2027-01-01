@@ -580,6 +580,94 @@ static void GridTripBranch(size_t index, int loading)
 
 GridSimStats _grid_stats; ///< Statistics of the simulation (not saved, for tests and GUI).
 
+/** Angles and islands of the last call to #GridSolveAll; only copied into #_grid_probe, never read by the simulation. */
+static struct {
+	std::vector<Fix> theta; ///< Angle per bus (rad).
+	std::vector<Fix> injection; ///< Net injection per bus (MW) used by the solve.
+	std::vector<uint32_t> island_of_bus; ///< Island index per bus.
+	std::vector<uint32_t> slacks; ///< Slack bus per island.
+} _grid_last_solve;
+
+GridProbeState _grid_probe; ///< Read-only copy of the last hour's electrical solution (GUI and tests only).
+
+/**
+ * Find the probe data of a bus.
+ * @param tile Structure tile.
+ * @return The bus or nullptr when the tile is not a bus.
+ */
+const GridProbeBus *GridProbeState::FindBus(TileIndex tile) const
+{
+	auto it = this->bus_of_tile.find(tile);
+	return it == this->bus_of_tile.end() ? nullptr : &this->buses[it->second];
+}
+
+/**
+ * Find the branch that contains a span.
+ * @param span Span.
+ * @return The branch or nullptr.
+ */
+const GridProbeBranch *GridProbeState::FindBranchOfSpan(GridSpanID span) const
+{
+	for (const GridProbeBranch &br : this->branches) {
+		if (std::find(br.spans.begin(), br.spans.end(), span) != br.spans.end()) return &br;
+	}
+	return nullptr;
+}
+
+/**
+ * Copy the final electrical solution of the hour into #_grid_probe for the GUI and tests.
+ * Reads simulation results only, so it cannot influence the game state.
+ * @param branches Solver branches of the final solve.
+ * @param flows Flows of the final solve.
+ */
+static void GridRecordProbe(const std::vector<GridFlowBranch> &branches, const std::vector<Fix> &flows)
+{
+	const GridTopology &t = _grid_topo;
+	GridProbeState &p = _grid_probe;
+	p = {};
+	uint32_t n = static_cast<uint32_t>(t.bus_tiles.size());
+	if (_grid_last_solve.theta.size() != n || _grid_last_solve.injection.size() != n || _grid_last_solve.island_of_bus.size() != n) return;
+	p.bus_of_tile = t.bus_of_tile;
+	p.islands.resize(_grid_last_solve.slacks.size());
+	for (size_t i = 0; i < p.islands.size(); i++) p.islands[i].slack = _grid_last_solve.slacks[i];
+	p.buses.resize(n);
+	for (uint32_t b = 0; b < n; b++) {
+		GridProbeBus &pb = p.buses[b];
+		pb.tile = t.bus_tiles[b];
+		pb.owner = t.bus_owner[b];
+		pb.island = _grid_last_solve.island_of_bus[b];
+		pb.theta = _grid_last_solve.theta[b];
+		pb.injection = _grid_last_solve.injection[b];
+		pb.load = _grid_bus_hour[b].load;
+		pb.served = _grid_bus_hour[b].served;
+		pb.gen = _grid_bus_hour[b].gen;
+		pb.plants = t.bus_plants[b];
+		GridProbeIsland &pi = p.islands[pb.island];
+		pi.num_buses++;
+		pi.load += pb.load;
+		pi.served += pb.served;
+		pi.gen += pb.gen;
+	}
+	p.branches.resize(t.branches.size());
+	for (size_t i = 0; i < t.branches.size() && i < branches.size(); i++) {
+		GridProbeBranch &pb = p.branches[i];
+		const GridTopoBranch &br = t.branches[i];
+		pb.bus_a = br.bus_a;
+		pb.bus_b = br.bus_b;
+		pb.length = br.length;
+		pb.susceptance = branches[i].susceptance;
+		pb.phase_shift = branches[i].phase_shift;
+		pb.rating = branches[i].rating;
+		pb.flow = i < flows.size() ? flows[i] : 0;
+		pb.in_service = branches[i].in_service;
+		for (auto [id, forward] : br.spans) {
+			pb.spans.push_back(id);
+			pb.temperature = std::max(pb.temperature, GridSpan::Get(id)->temperature);
+		}
+	}
+	p.hour = _grid_stats.hours + 1;
+}
+
 /**
  * Solve the flows of the whole grid for the current service state and dispatch.
  * @param hour Hour of the day.
@@ -592,18 +680,24 @@ static void GridSolveAll(uint hour, const std::vector<GridFlowBranch> &branches,
 	std::vector<Fix> injections(n, 0);
 	std::vector<Fix> theta(n, 0);
 	flows.assign(branches.size(), 0);
+	_grid_last_solve = {};
+	_grid_last_solve.island_of_bus.assign(n, 0);
 
 	for (const std::vector<uint32_t> &island : GridFindIslands(n, branches)) {
 		GridDispatchHourIsland(island, hour, injections);
-		if (island.size() < 2) continue;
 		uint32_t slack = island.front();
 		for (uint32_t b : island) {
 			if (_grid_bus_hour[b].gen > _grid_bus_hour[slack].gen) slack = b;
+			_grid_last_solve.island_of_bus[b] = static_cast<uint32_t>(_grid_last_solve.slacks.size());
 		}
+		_grid_last_solve.slacks.push_back(slack);
+		if (island.size() < 2) continue;
 		GridFlowSolver solver;
 		if (!solver.Factorize(island, branches, slack)) continue;
 		solver.Solve(injections, theta);
 	}
+	_grid_last_solve.theta = theta;
+	_grid_last_solve.injection = injections;
 	for (size_t i = 0; i < branches.size(); i++) {
 		if (branches[i].in_service) flows[i] = GridBranchFlow(branches[i], theta);
 	}
@@ -885,6 +979,7 @@ void GridRunHour(uint hour)
 	/* Frequency dynamics after faults and fast load changes. */
 	GridRunDynamics(hour, pre_branches, faulted, pre_hour, pre_output);
 	GridInterconnectorsAccountHour();
+	GridRecordProbe(branches, flows);
 
 	/* Storage state of charge, fuel use. */
 	for (GridPlant *p : GridPlant::Iterate()) {
@@ -894,6 +989,18 @@ void GridRunHour(uint hour)
 		}
 		if (p->kind == GridPlantKind::Thermal && p->output > 0) GridConsumeFuel(p, p->output);
 		if (p->output > 0 && Company::IsValidID(p->owner)) GridGetCompanyState(p->owner).cur_stats.generation[to_underlying(p->kind)] += p->output;
+	}
+
+	/* Islands with generation capacity (after this hour's trips). */
+	std::vector<bool> island_has_gen(n, false);
+	if (_grid_last_solve.island_of_bus.size() == n) {
+		std::vector<bool> has(_grid_last_solve.slacks.size(), false);
+		for (uint32_t b = 0; b < n; b++) {
+			for (GridPlantID id : t.bus_plants[b]) {
+				if (GridPlant::Get(id)->GetCapacity() > 0) has[_grid_last_solve.island_of_bus[b]] = true;
+			}
+		}
+		for (uint32_t b = 0; b < n; b++) island_has_gen[b] = has[_grid_last_solve.island_of_bus[b]];
 	}
 
 	/* Town statistics. */
@@ -910,7 +1017,8 @@ void GridRunHour(uint hour)
 			ts.month_demand += demand;
 			ts.month_served += served;
 			if (served * 10 < demand * 9) ts.month_blackout_hours++;
-			GridAccountUnserved(ts.supplier, demand - served);
+			/* Compensation is owed once the town is connected to generation, or was served earlier this month. */
+			if (island_has_gen[b] || ts.month_served > 0) GridAccountUnserved(ts.supplier, demand - served);
 		}
 		for (IndustryID iid : t.bus_industries[b]) {
 			if (!Industry::IsValidID(iid)) continue;
@@ -1031,6 +1139,7 @@ void GridSimInitialize()
 	_grid_stability.clear();
 	_grid_last_event = {};
 	_grid_interconnectors.clear();
+	_grid_probe = {};
 }
 
 /**

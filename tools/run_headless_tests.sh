@@ -82,6 +82,45 @@ PN=$(grep "GTD_TOWNPOP 3 " "$LN" | tail -1 | sed -E 's/.*houses=([0-9]+).*/\1/')
 if [ -n "$PG" ] && [ -n "$PN" ] && [ "$PG" -gt "$PN" ]; then echo "PASS powered town grows faster ($PG vs $PN houses)"; else echo "FAIL powered town grows faster (grid=$PG nogrid=$PN houses)"; FAIL=1; fi
 check "powered town has full service level" "GTD_TOWNPOP 3 .*service=5" "$LG"
 
+# Probe: on a meshed grid every line flow agrees with the bus angles, flow = B * (theta_a - theta_b - shift),
+# and the reference (slack) bus of every island sits at 0.
+L=$(run probe 2500 4242 tests/headless/probe -g)
+if awk '
+/GTD_PROBE_LINE / {
+	for (i = 1; i <= NF; i++) { split($i, kv, "="); v[kv[1]] = kv[2] }
+	if (v["in_service"] == 1) {
+		n++
+		f = v["flow_kw"] + 0; af = f < 0 ? -f : f
+		expect = v["b_mmw"] * (v["theta_a_urad"] - v["theta_b_urad"] - v["shift_urad"]) / 1000000
+		d = expect - f; if (d < 0) d = -d
+		if (d > 100 + af / 200) { bad++; print "  mismatch: expected_kw=" expect " " $0 }
+		if (af > 1000) loaded++
+		out[v["a"]] += f; out[v["b"]] -= f; tol[v["a"]] += 20 + af / 200; tol[v["b"]] += 20 + af / 200
+	}
+}
+/GTD_PROBE_BUS / {
+	for (i = 1; i <= NF; i++) { split($i, kv, "="); v[kv[1]] = kv[2] }
+	inj[v["tile"]] = v["inj_kw"]; buses++
+}
+/GTD_PROBE_ISLAND / {
+	for (i = 1; i <= NF; i++) { split($i, kv, "="); v[kv[1]] = kv[2] }
+	islands++
+	if (v["slack_theta_urad"] != 0) { bad++; print "  reference bus not at 0: " $0 }
+}
+/GTD_PROBE_TEXT / { text++ }
+END {
+	# Kirchhoff: the net injection of every bus leaves through its lines.
+	for (t in inj) { d = inj[t] - out[t]; if (d < 0) d = -d; if (d > 100 + tol[t]) { bad++; print "  unbalanced bus " t ": injection_kw=" inj[t] " outflow_kw=" out[t] } }
+	printf "  lines=%d loaded=%d buses=%d islands=%d text=%d bad=%d\n", n, loaded, buses, islands, text, bad
+	exit !(n > 0 && loaded > 0 && buses > 0 && islands > 0 && text > 0 && bad == 0)
+}' "$L"; then echo "PASS probe: flows match angle differences, buses balance, reference angle 0"; else echo "FAIL probe: flows match angle differences, buses balance, reference angle 0"; FAIL=1; fi
+
+# Economy: a first connection paid from the default loan (1950 prices) fits the loan and makes a profit in its third year.
+L=$(run econ 82000 4242 tests/headless/econ -g); check "first connection fits the loan" "GTD_ECONTEST PASS" "$L"
+LASTFIN=$(grep "GTD_FINANCE company=0" "$L" | tail -1)
+PROFIT=$(echo "$LASTFIN" | sed -E 's/.*last_year: .* total=(-?[0-9]+).*/\1/')
+if [ -n "$PROFIT" ] && [ "$PROFIT" -gt 0 ]; then echo "PASS grid company profitable in year 3 (profit $PROFIT)"; else echo "FAIL grid company profitable in year 3: $LASTFIN"; FAIL=1; fi
+
 # Grid statistics: monthly history recorded and restored by a save/load round trip.
 SV=$(grep "GTD_SAVED" "$LG" | tail -1 | sed 's/.*GTD_SAVED //')
 HS=$(grep -E "GTD_HASH|GTD_SAVED" "$LG" | tail -2 | head -1 | sed 's/.*GTD_HASH //' | cut -d' ' -f1)

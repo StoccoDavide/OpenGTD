@@ -47,6 +47,55 @@ struct GridDynamicEvent {
 	std::vector<Fix> trace; ///< Sampled frequency deviation (Hz), every 0.5 s.
 };
 
+/** Electrical state of one bus after the last grid hour (GUI and tests only; derived, not saved, never read by the simulation). */
+struct GridProbeBus {
+	TileIndex tile = INVALID_TILE; ///< Structure tile of the bus.
+	Owner owner = INVALID_OWNER; ///< Owner of the bus.
+	uint32_t island = 0; ///< Index into #GridProbeState::islands.
+	Fix theta = 0; ///< Voltage phase angle in rad, relative to the reference (slack) bus of the island.
+	Fix load = 0; ///< Demand (MW).
+	Fix served = 0; ///< Served demand (MW).
+	Fix gen = 0; ///< Generation (MW, negative when storage charges).
+	Fix injection = 0; ///< Net injection (generation - served) in the flow solve (MW); load shedding after a disturbance is not included.
+	std::vector<GridPlantID> plants; ///< Plants connected to this bus.
+};
+
+/** Electrical state of one branch (chain of spans between two buses) after the last grid hour (GUI and tests only). */
+struct GridProbeBranch {
+	uint32_t bus_a = 0; ///< First bus (index into #GridProbeState::buses).
+	uint32_t bus_b = 0; ///< Second bus.
+	uint32_t length = 0; ///< Length in tiles.
+	Fix susceptance = 0; ///< Susceptance in MW/rad.
+	Fix phase_shift = 0; ///< Phase shift in rad.
+	Fix rating = 0; ///< Thermal limit in MW.
+	Fix flow = 0; ///< Flow from bus_a to bus_b in MW, as solved: susceptance * (theta_a - theta_b - phase_shift).
+	Fix temperature = 0; ///< Highest conductor heating of its spans (1.0 = heating of a line at its rating).
+	bool in_service = false; ///< Whether the branch was in service in the final solve of the hour.
+	std::vector<GridSpanID> spans; ///< Spans of the branch, from bus_a to bus_b.
+};
+
+/** Summary of one electrical island after the last grid hour (GUI and tests only). */
+struct GridProbeIsland {
+	uint32_t slack = 0; ///< Reference (slack) bus of the island, angle 0.
+	uint32_t num_buses = 0; ///< Number of buses.
+	Fix load = 0; ///< Total demand (MW).
+	Fix served = 0; ///< Total served demand (MW).
+	Fix gen = 0; ///< Total generation (MW).
+};
+
+/** Read-only copy of the last hour's electrical solution, for the probe tool, the phase overlay and tests. */
+struct GridProbeState {
+	std::vector<GridProbeBus> buses; ///< All buses.
+	std::vector<GridProbeBranch> branches; ///< All branches.
+	std::vector<GridProbeIsland> islands; ///< All islands.
+	std::map<TileIndex, uint32_t> bus_of_tile; ///< Bus index of a structure tile.
+	uint64_t hour = 0; ///< Value of #GridSimStats::hours when this was recorded (0 = nothing yet).
+
+	const GridProbeBus *FindBus(TileIndex tile) const;
+	const GridProbeBranch *FindBranchOfSpan(GridSpanID span) const;
+};
+
+extern GridProbeState _grid_probe;
 extern std::map<TileIndex, GridBusStability> _grid_stability;
 extern GridDynamicEvent _grid_last_event;
 extern GridSimStats _grid_stats;
