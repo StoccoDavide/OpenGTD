@@ -18,6 +18,7 @@ private:
 	uint ticks = 0; ///< Amount of ticks to run.
 	bool blit = false; ///< Render into an off-screen buffer (OpenGTD headless screenshots).
 	uint sleep_ms = 0; ///< Milliseconds to sleep per loop (OpenGTD network tests).
+	std::string end_script{}; ///< Console script to execute after the last tick (OpenGTD headless screenshots of the main menu).
 
 public:
 	std::optional<std::string_view> Start(const StringList &param) override;
