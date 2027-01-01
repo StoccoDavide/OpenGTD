@@ -22,12 +22,12 @@
 
 /** A branch (line, transformer) between two buses for the DC power flow. */
 struct GridFlowBranch {
-	uint32_t from; ///< Bus at the 'from' end.
-	uint32_t to; ///< Bus at the 'to' end.
-	Fix susceptance; ///< Susceptance in MW per radian, must be positive.
-	Fix phase_shift; ///< Phase shift in radians; flow = susceptance * (theta_from - theta_to - phase_shift).
-	Fix rating; ///< Thermal limit in MW.
-	bool in_service; ///< Whether the branch is in service (closed).
+	uint32_t from = 0; ///< Bus at the 'from' end.
+	uint32_t to = 0; ///< Bus at the 'to' end.
+	Fix susceptance = 0; ///< Susceptance in MW per radian, must be positive.
+	Fix phase_shift = 0; ///< Phase shift in radians; flow = susceptance * (theta_from - theta_to - phase_shift).
+	Fix rating = 0; ///< Thermal limit in MW.
+	bool in_service = false; ///< Whether the branch is in service (closed).
 };
 
 std::vector<std::vector<uint32_t>> GridFindIslands(uint32_t num_buses, std::span<const GridFlowBranch> branches);
@@ -53,10 +53,10 @@ public:
 private:
 	/** Compact copy of an in-service branch inside the island. */
 	struct Branch {
-		uint32_t from; ///< Global 'from' bus.
-		uint32_t to; ///< Global 'to' bus.
-		Fix susceptance; ///< Susceptance in MW/rad.
-		Fix phase_shift; ///< Phase shift in rad.
+		uint32_t from = 0; ///< Global 'from' bus.
+		uint32_t to = 0; ///< Global 'to' bus.
+		Fix susceptance = 0; ///< Susceptance in MW/rad.
+		Fix phase_shift = 0; ///< Phase shift in rad.
 	};
 
 	void SolveReduced(std::vector<Fix> &x) const;
@@ -76,8 +76,8 @@ Fix GridBranchFlow(const GridFlowBranch &b, std::span<const Fix> theta);
 
 /** Load and generation of one bus for the cascade simulation. */
 struct GridCascadeBus {
-	Fix load; ///< Demand in MW.
-	Fix gen_capacity; ///< Available generation in MW.
+	Fix load = 0; ///< Demand in MW.
+	Fix gen_capacity = 0; ///< Available generation in MW.
 };
 
 /** Result of #GridRunCascade. All vectors are indexed by global bus or branch index. */
@@ -86,7 +86,7 @@ struct GridCascadeResult {
 	std::vector<Fix> generation; ///< Generation per bus, MW.
 	std::vector<Fix> flows; ///< Flow per branch in MW ('from' to 'to'), 0 when out of service.
 	std::vector<uint32_t> trip_order; ///< Branch indices in the order they tripped.
-	uint32_t rounds; ///< Number of rounds in which at least one branch tripped.
+	uint32_t rounds = 0; ///< Number of rounds in which at least one branch tripped.
 };
 
 uint32_t GridDispatchIsland(std::span<const GridCascadeBus> buses, const std::vector<uint32_t> &island, std::vector<Fix> &served_load, std::vector<Fix> &generation);

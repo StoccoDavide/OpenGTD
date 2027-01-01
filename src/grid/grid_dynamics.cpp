@@ -65,9 +65,9 @@ Fix DivR(Fix a, Fix b)
 
 /** A closed branch of the network. */
 struct Edge {
-	int a; ///< First bus.
-	int b; ///< Second bus.
-	Fix s; ///< Susceptance in MW per rad.
+	int a = 0; ///< First bus.
+	int b = 0; ///< Second bus.
+	Fix s = 0; ///< Susceptance in MW per rad.
 };
 
 /**
@@ -684,7 +684,7 @@ GridDynResult GridSimulateDynamics(int num_buses, std::span<const GridDynBranch>
 		if (IsGrowing(pp)) res.unstable = true;
 		if (pp.empty() || pp[0] < PEAK_FLOOR) continue;
 		const Fix amplitude = *std::max_element(pp.begin(), pp.end());
-		Fix zeta;
+		Fix zeta = 0;
 		if (amplitude > best_amplitude && EstimateDamping(pp, zeta)) {
 			best_amplitude = amplitude;
 			res.damping_ratio_estimate = zeta;

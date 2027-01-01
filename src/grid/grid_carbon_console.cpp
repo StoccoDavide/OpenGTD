@@ -39,7 +39,7 @@ void GridCarbonConsoleReport()
 	const int32_t year = TimerGameCalendar::year.base();
 	const uint month = TimerGameCalendar::month;
 	const uint climate = std::min<uint>(to_underlying(_settings_game.game_creation.landscape), GRID_DEMAND_CLIMATES - 1);
-	uint peak_hour;
+	uint peak_hour = 0;
 	Fix peak = GridDemandDailyPeakAt(year, month, climate, &peak_hour);
 	GridConsoleReport(fmt::format("GTD_DEMAND year={} month={} percap_peak_permille={} peak_hour={} industry_permille={} carbon_price_permille={} saidi_target={} events_allowed={}",
 		year, month + 1, FixToInt(peak * 1000), peak_hour, GridIndustryEraFactor(year, month), GridCarbonPricePermille(year, month),
@@ -88,7 +88,7 @@ static bool ConGridDemandCurve(std::span<std::string_view> argv)
 	auto m = ParseInteger(argv[2]);
 	auto c = argv.size() == 4 ? ParseInteger(argv[3]) : std::optional<uint32_t>(0);
 	if (!y.has_value() || !m.has_value() || *m < 1 || *m > 12 || !c.has_value() || *c > 3) return false;
-	uint peak_hour;
+	uint peak_hour = 0;
 	Fix peak = GridDemandDailyPeakAt(*y, *m - 1, *c, &peak_hour);
 	std::string hours;
 	Fix sum = 0;

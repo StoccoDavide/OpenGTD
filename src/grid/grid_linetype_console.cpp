@@ -428,7 +428,7 @@ static std::string GridInterconnectorTestInner()
 	std::vector<GridSpan *> town_link = GridTestNewSpans(before);
 	const uint hour = 12;
 	GridRunHour(hour);
-	Fix load, served_without, gen;
+	Fix load = 0, served_without = 0, gen = 0;
 	if (!GridGetBusHour(s_town, load, served_without, gen)) return "town substation is not a bus";
 	if (load <= 0) return "town has no demand";
 	Fix local_gen = 0;
@@ -440,8 +440,8 @@ static std::string GridInterconnectorTestInner()
 	GridCompanyState &cs = GridGetCompanyState(_current_company);
 	Fix fuel_before = cs.pending[to_underlying(GridLedger::Fuel)];
 	GridRunHour(hour);
-	Fix served_with;
-	GridGetBusHour(s_town, load, served_with, gen);
+	Fix served_with = 0;
+	if (!GridGetBusHour(s_town, load, served_with, gen)) return "town substation is not a bus after building the interconnector";
 	const GridInterconnector &ic = _grid_interconnectors.at(edge);
 	Fix import_cost = cs.pending[to_underlying(GridLedger::Fuel)] - fuel_before;
 	GridConsoleReport(fmt::format("GTD_ICIMPORT load={} served_without={} served_with={} flow={} price={} cost={}", FixToInt(load), FixToInt(served_without), FixToInt(served_with),

@@ -158,10 +158,10 @@ public:
 	using Key = Node::Key;
 
 protected:
-	TileIndex end_tile; ///< Destination substation.
-	int opposition_weight; ///< Weight of the opposition score in the cost.
-	int opposition_scale; ///< Visual opposition of the line type in permille of a standard line.
-	int min_x, min_y, max_x, max_y; ///< Search area.
+	TileIndex end_tile = INVALID_TILE; ///< Destination substation.
+	int opposition_weight = 0; ///< Weight of the opposition score in the cost.
+	int opposition_scale = 0; ///< Visual opposition of the line type in permille of a standard line.
+	int min_x = 0, min_y = 0, max_x = 0, max_y = 0; ///< Search area.
 	std::vector<int32_t> tile_cost_cache; ///< Cached extra cost per tile in the search area, -1 when not computed.
 
 	inline GridPlannerPathfinder &Yapf()
