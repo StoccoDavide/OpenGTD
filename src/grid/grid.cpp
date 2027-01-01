@@ -30,6 +30,7 @@
 #include "grid_plant_types.h"
 #include "grid_demand.h"
 #include "grid_carbon.h"
+#include "grid_news.h"
 
 #include "../safeguards.h"
 
@@ -291,6 +292,7 @@ int GridGetSpanLoadingPercent(const GridSpan *s)
  */
 void GridBuildOverviewLines(CompanyID company, std::vector<std::string> &lines)
 {
+	GridBuildKpiLines(company, lines);
 	uint counts[OBJECT_GRID_LAST - OBJECT_GRID_FIRST + 1] = {};
 	for (const Object *o : Object::Iterate()) {
 		if (!IsGridObjectType(o->type) || GetTileOwner(o->location.tile) != company) continue;
@@ -352,6 +354,7 @@ void InitializeGrid()
 {
 	_grid_topology_dirty = true;
 	GridSimInitialize();
+	GridNewsInitialize();
 }
 
 /**

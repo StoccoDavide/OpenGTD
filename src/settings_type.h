@@ -390,6 +390,9 @@ struct NewsSettings {
 	uint8_t acceptance; ///< NewsDisplay on changes affecting the acceptance of cargo at stations
 	uint8_t subsidies; ///< NewsDisplay of changes on subsidies
 	uint8_t general; ///< NewsDisplay of other topics
+	uint8_t grid_faults; ///< NewsDisplay of line trips, load shedding and collapses of the own grid (OpenGTD)
+	uint8_t grid_weather; ///< NewsDisplay of storms over the own grid (OpenGTD)
+	uint8_t grid_alerts; ///< NewsDisplay of falling reliability and regulator warnings (OpenGTD)
 };
 
 /** All settings related to the network. */

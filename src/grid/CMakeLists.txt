@@ -24,6 +24,8 @@ add_files(
     grid_line_types.cpp
     grid_linetype_console.cpp
     grid_line_types.h
+    grid_news.cpp
+    grid_news.h
     grid_scenario.cpp
     grid_sim.cpp
     grid_sim.h

@@ -75,6 +75,28 @@ L=$(run stress_again 12000 4242 tests/headless/stress -g)
 grep GTD_HASH "$L" | sed 's/.*GTD_HASH/GTD_HASH/' > run/tests/stress2.hashes
 if [ -s run/tests/stress1.hashes ] && cmp -s run/tests/stress1.hashes run/tests/stress2.hashes; then echo "PASS stress grid deterministic"; else echo "FAIL stress grid deterministic"; FAIL=1; fi
 
+# News hygiene (assessment 1 #10): a grid that keeps tripping or collapsing for 13 months gets a
+# bounded number of news items (throttled and summarised), not one per fault; no subsidies at all.
+# news_check <name> <log> <min faults> <max grid fault news> <max news of all types>
+news_check() {
+	LAST=$(grep "GTD_NEWS " "$2" | tail -1)
+	R=$(echo "$LAST" | awk -v minf="$3" -v maxg="$4" -v maxt="$5" '{ for (i = 1; i <= NF; i++) { split($i, kv, "="); v[kv[1]] = kv[2] }
+		faults = v["trips"] + v["frequency_events"]
+		ok = faults >= minf && v["grid_faults"] <= maxg && v["total"] <= maxt && v["summary_items"] >= 1
+		printf "%s faults=%d grid_fault_news=%d grid_weather=%d grid_alerts=%d all_news=%d\n", ok ? "OK" : "BAD", faults, v["grid_faults"], v["grid_weather"], v["grid_alerts"], v["total"] }')
+	case "$R" in OK*) echo "PASS news: $1 bounded over 13 months (${R#OK })";; *) echo "FAIL news: $1 bounded over 13 months (${R#BAD }): $LAST"; FAIL=1;; esac
+}
+L=$(run news 30000 4242 tests/headless/news -g)
+news_check "overloaded grid" "$L" 1000 30 100
+check "no subsidies in a new game" "GTD_NEWS .* subsidies=0 subsidy_pool=0 subsidy_duration=0 " "$L"
+L=$(run news_collapse 30000 4242 tests/headless/news_collapse -g)
+news_check "collapsing weak region" "$L" 1000 30 100
+# The shipped scenario saves store subsidy_duration=1: still no subsidy is offered in 13 months.
+L=$(run news_subsidy 30000 1 tests/headless/news_scenario -g "$ROOT/scenario/opengtd_tutorial_economy.sav")
+check "scenario save with subsidies enabled in its settings" "GTD_NEWS .* subsidy_duration=[1-9]" "$L"
+LAST=$(grep "GTD_NEWS " "$L" | tail -1)
+case "$LAST" in *" subsidies=0 subsidy_pool=0 "*) echo "PASS no subsidy offered from a save that enables them";; *) echo "FAIL no subsidy offered from a save that enables them: $LAST"; FAIL=1;; esac
+
 # Player commands through the command system: phase shifter, tariff, governor.
 L=$(run cmdtest 5 4242 tests/headless/cmdtest -g); check "phase shifter, tariff and governor commands" "GTD_CMDTEST PASS" "$L"
 

@@ -1978,6 +1978,12 @@ STR_CONFIG_SETTING_NEWS_SUBSIDIES_HELPTEXT                      :Display a newsp
 
 STR_CONFIG_SETTING_NEWS_GENERAL_INFORMATION                     :General information: {STRING2}
 STR_CONFIG_SETTING_NEWS_GENERAL_INFORMATION_HELPTEXT            :Display newspaper about general events, such as purchase of exclusive rights or funding of road reconstruction
+STR_CONFIG_SETTING_NEWS_GRID_FAULTS                             :Grid faults: {STRING2}
+STR_CONFIG_SETTING_NEWS_GRID_FAULTS_HELPTEXT                    :Display newspaper when lines of your grid trip, load is shed or an island collapses. The first fault after a quiet month is reported at once, later ones in a summary at the end of the month
+STR_CONFIG_SETTING_NEWS_GRID_WEATHER                            :Storms over your grid: {STRING2}
+STR_CONFIG_SETTING_NEWS_GRID_WEATHER_HELPTEXT                   :Display newspaper when a storm approaches your power lines. Storms far from your grid are not reported
+STR_CONFIG_SETTING_NEWS_GRID_ALERTS                             :Grid alerts: {STRING2}
+STR_CONFIG_SETTING_NEWS_GRID_ALERTS_HELPTEXT                    :Display newspaper when the reliability of a town you supply falls, with the likely reason, and when the reliability regulator is about to fine you
 ###length 3
 STR_CONFIG_SETTING_NEWS_MESSAGES_OFF                            :Off
 STR_CONFIG_SETTING_NEWS_MESSAGES_SUMMARY                        :Summary
@@ -3775,7 +3781,7 @@ STR_TOWN_VIEW_CARGO_LAST_MONTH_MAX                              :{BLACK}{CARGO_L
 STR_TOWN_VIEW_CARGO_LAST_MINUTE_MAX                             :{BLACK}{CARGO_LIST} last minute: {ORANGE}{COMMA}{BLACK}  max: {ORANGE}{COMMA}
 STR_TOWN_VIEW_CARGO_FOR_TOWNGROWTH                              :{BLACK}Cargo needed for town growth:
 STR_TOWN_VIEW_CARGO_FOR_TOWNGROWTH_REQUIRED_GENERAL             :{ORANGE}{STRING}{RED} required
-STR_TOWN_VIEW_CARGO_FOR_TOWNGROWTH_REQUIRED_WINTER              :{ORANGE}{STRING}{BLACK} required in winter
+STR_TOWN_VIEW_CARGO_FOR_TOWNGROWTH_REQUIRED_WINTER              :{ORANGE}{RAW_STRING}{BLACK} required in winter
 STR_TOWN_VIEW_CARGO_FOR_TOWNGROWTH_DELIVERED_GENERAL            :{ORANGE}{STRING}{GREEN} delivered
 STR_TOWN_VIEW_CARGO_FOR_TOWNGROWTH_REQUIRED                     :{ORANGE}{CARGO_TINY} / {CARGO_LONG}{RED} (still required)
 STR_TOWN_VIEW_CARGO_FOR_TOWNGROWTH_DELIVERED                    :{ORANGE}{CARGO_TINY} / {CARGO_LONG}{GREEN} (delivered)
@@ -6108,6 +6114,21 @@ STR_GRID_TOOLBAR_OVERLAY_STABILITY                              :Stability
 STR_GRID_TOOLBAR_OVERVIEW                                       :Overview
 STR_GRID_TOOLBAR_OVERVIEW_TOOLTIP                               :{BLACK}Show the overview of your power grid
 
+STR_GRID_OVERVIEW_KPI_SUPPLY                                    :{BLACK}Reliability (12 months): {RAW_STRING}   Generation now: {NUM} MW, firm capacity {NUM} MW, spare {RAW_STRING}
+STR_GRID_OVERVIEW_KPI_MONEY                                     :{BLACK}Money: {CURRENCY_LONG}   Grid result this month: {RAW_STRING}, last month: {RAW_STRING}
+STR_GRID_OVERVIEW_KPI_POLICY                                    :{BLACK}CO2 last month: {RAW_STRING}   Regulator: {STRING}   Highest opposition: {RAW_STRING}
+STR_GRID_OVERVIEW_KPI_GOOD                                      :{GREEN}{RAW_STRING}{BLACK}
+STR_GRID_OVERVIEW_KPI_FAIR                                      :{ORANGE}{RAW_STRING}{BLACK}
+STR_GRID_OVERVIEW_KPI_BAD                                       :{RED}{RAW_STRING}{BLACK}
+STR_GRID_OVERVIEW_KPI_PERCENT                                   :{DECIMAL}%
+STR_GRID_OVERVIEW_KPI_MW                                        :{NUM} MW
+STR_GRID_OVERVIEW_KPI_MONEY_VALUE                               :{CURRENCY_LONG}
+STR_GRID_OVERVIEW_KPI_CO2_VALUE                                 :{NUM} kg/MWh
+STR_GRID_OVERVIEW_KPI_TOWN_PERCENT                              :{TOWN} {NUM}%
+STR_GRID_OVERVIEW_KPI_NONE                                      :-
+STR_GRID_OVERVIEW_KPI_REGULATOR_FINED                           :{RED}fined{BLACK}
+STR_GRID_OVERVIEW_KPI_REGULATOR_REWARDED                        :{GREEN}rewarded{BLACK}
+STR_GRID_OVERVIEW_KPI_REGULATOR_NEUTRAL                         :no verdict
 STR_GRID_OVERVIEW_CAPTION                                       :{WHITE}Power Grid Overview
 STR_GRID_OVERVIEW_STRUCTURES                                    :Substations: {NUM}   Pylons: {NUM}
 STR_GRID_OVERVIEW_LINES                                         :Line spans: {NUM} (total {NUM} tiles), tripped: {NUM}
@@ -6121,7 +6142,7 @@ STR_ERROR_GRID_LINE_SAME_END                                    :{WHITE}... both
 STR_ERROR_GRID_LINE_TOO_LONG                                    :{WHITE}... span too long (maximum 10 tiles)
 STR_ERROR_GRID_TOO_MANY_LINES                                   :{WHITE}... too many lines at this structure
 STR_ERROR_GRID_NO_LINE_HERE                                     :{WHITE}... there is no line between these structures
-STR_NEWS_GRID_LINE_TRIPPED                                      :{BIG_FONT}{BLACK}Power line near {TOWN} tripped at {NUM}% load!
+STR_NEWS_GRID_LINE_TRIPPED                                      :{BIG_FONT}{BLACK}{NUM} power line{P "" s} near {TOWN} tripped, at up to {NUM}% load!
 STR_GRID_STRUCTURE_CAPTION                                      :{WHITE}{STRING}
 STR_GRID_STRUCTURE_BUS                                          :Demand: {NUM} MW   Served: {NUM} MW   Generation: {NUM} MW
 STR_GRID_STRUCTURE_NOT_BUS                                      :Not part of the grid (connect it with power lines)
@@ -6160,6 +6181,13 @@ STR_GRID_OVERVIEW_TARIFF_UP                                     :Tariff +10%
 STR_GRID_OVERVIEW_TARIFF_TOOLTIP                                :{BLACK}Change the electricity price. Higher prices earn more but slow town growth and raise public opposition
 STR_NEWS_GRID_COLLAPSE                                          :{BIG_FONT}{BLACK}Grid collapse near {TOWN}!{}Generators lost synchronism - check governor tuning
 STR_NEWS_GRID_UFLS                                              :{BIG_FONT}{BLACK}Frequency dip near {TOWN}!{}Automatic load shedding cut 20% of customers
+STR_NEWS_GRID_FAULT_SUMMARY                                     :{BIG_FONT}{BLACK}Grid faults last month: {NUM} line trip{P "" s}, {NUM} load shedding event{P "" s}, {NUM} collapse{P "" s}{}The worst near {TOWN}. Check line loading and reserve
+STR_NEWS_GRID_RELIABILITY_DROP                                  :{BIG_FONT}{BLACK}Reliability in {TOWN} fell to {NUM}% last month{}{STRING}
+STR_NEWS_GRID_RELIABILITY_DROP_TOWNS                            :{BIG_FONT}{BLACK}Reliability fell in {NUM} towns last month, worst {TOWN} at {NUM}%{}{STRING}
+STR_NEWS_GRID_RELIABILITY_REASON_FREQUENCY                      :Frequency events shed load: add reserve or retune governors
+STR_NEWS_GRID_RELIABILITY_REASON_TRIPS                          :Overloaded lines tripped: reinforce the grid
+STR_NEWS_GRID_RELIABILITY_REASON_CAPACITY                       :No line trips: demand exceeds the generation or line capacity that reaches the town
+STR_NEWS_GRID_REGULATOR_WARNING                                 :{BIG_FONT}{BLACK}Regulator warning!{}This month: {NUM} blackout minutes per customer (standard {NUM}), {NUM} frequency events (allowed {NUM}). A fine follows at the end of the month
 STR_ERROR_GRID_NO_THERMAL_PLANT                                 :{WHITE}... no power station of yours is connected to this substation
 STR_ERROR_GRID_CAN_T_CHANGE                                     :{WHITE}Can't change this...
 STR_GRID_STRUCTURE_GOV_GAIN_DOWN                                :Gain -

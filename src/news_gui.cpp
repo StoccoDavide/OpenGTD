@@ -48,6 +48,17 @@ static const uint MIN_NEWS_AMOUNT = 30; ///< preferred minimum amount of news me
 static const uint MAX_NEWS_AMOUNT = 1U << 10; ///< Do not exceed this number of news messages.
 
 static NewsContainer _news; ///< List of news, with newest items at the start.
+static EnumIndexArray<uint32_t, NewsType, NewsType::End> _news_added{}; ///< Number of news items added per type since the game started (for tests).
+
+/**
+ * Number of news items of a type added since the game started or was loaded.
+ * @param type News type.
+ * @return Number of items, including those already removed from the history.
+ */
+uint32_t GetNewsAddedCount(NewsType type)
+{
+	return _news_added[type];
+}
 
 /**
  * Forced news item.
@@ -342,6 +353,9 @@ static constexpr EnumIndexArray<NewsTypeData, NewsType, NewsType::End> _news_typ
 	NewsTypeData("news_display.acceptance",        90, SND_BEGIN       ),  ///< NewsType::Acceptance
 	NewsTypeData("news_display.subsidies",        180, SND_BEGIN       ),  ///< NewsType::Subsidies
 	NewsTypeData("news_display.general",           60, SND_BEGIN       ),  ///< NewsType::General
+	NewsTypeData("news_display.grid_faults",       30, SND_10_BREAKDOWN_TRAIN_SHIP), ///< NewsType::GridFaults
+	NewsTypeData("news_display.grid_weather",      10, SND_39_ARCTIC_SNOW_2), ///< NewsType::GridWeather
+	NewsTypeData("news_display.grid_alerts",       60, SND_0E_LEVEL_CROSSING), ///< NewsType::GridAlerts
 };
 
 /**
@@ -722,6 +736,7 @@ static void ShowTicker(NewsIterator ni)
 /** Initialize the news-items data structures */
 void InitNewsItemStructs()
 {
+	_news_added.fill(0);
 	_news.clear();
 	_forced_news = std::end(_news);
 	_current_news = std::end(_news);
@@ -917,6 +932,8 @@ std::string NewsItem::GetStatusText() const
 void AddNewsItem(EncodedString &&headline, NewsType type, NewsStyle style, NewsFlags flags, NewsReference ref1, NewsReference ref2, std::unique_ptr<NewsAllocatedData> &&data, AdviceType advice_type)
 {
 	if (_game_mode == GameMode::Menu) return;
+
+	_news_added[type]++;
 
 	/* Create new news item node */
 	_news.emplace_front(std::move(headline), type, style, flags, ref1, ref2, std::move(data), advice_type);
