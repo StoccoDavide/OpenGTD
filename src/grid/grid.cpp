@@ -238,7 +238,15 @@ void GridChangeOwner(Owner old_owner, Owner new_owner)
 			s->owner = new_owner;
 		}
 	}
-	if (new_owner == INVALID_OWNER) _grid_companies.erase(old_owner);
+	/* The ledger goes with the company; a new company reusing the id starts with a fresh one. */
+	auto it = _grid_companies.find(old_owner);
+	if (it != _grid_companies.end()) {
+		if (new_owner != INVALID_OWNER) {
+			GridCompanyState &ns = GridGetCompanyState(new_owner);
+			for (uint i = 0; i < to_underlying(GridLedger::End); i++) ns.pending[i] += it->second.pending[i];
+		}
+		_grid_companies.erase(old_owner);
+	}
 	GridInterconnectorsChangeOwner(old_owner, new_owner);
 	for (GridPlant *p : GridPlant::Iterate()) {
 		if (p->owner != old_owner) continue;

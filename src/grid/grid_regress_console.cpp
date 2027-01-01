@@ -291,6 +291,35 @@ static std::string GridRegressThermalOrphan()
 	return {};
 }
 
+extern Company *DoStartupNewCompany(bool is_ai, CompanyID company);
+
+/**
+ * Merging a company into another one moves its pending grid amounts and removes its ledger,
+ * so a new company that reuses the id starts without the old tariff and ledger.
+ * @return Empty string on success, else the failure reason.
+ */
+static std::string GridRegressChangeOwner()
+{
+	CompanyID old_owner = _current_company;
+	Company *other = DoStartupNewCompany(false, CompanyID::Invalid());
+	if (other == nullptr) return "could not create a second company";
+	CompanyID new_owner = other->index;
+
+	GridCompanyState &os = GridGetCompanyState(old_owner);
+	os.tariff = 250;
+	os.pending[to_underlying(GridLedger::Maintenance)] = FixFromInt(7);
+	GridCompanyState &ns = GridGetCompanyState(new_owner);
+	ns.tariff = 120;
+	ns.pending[to_underlying(GridLedger::Maintenance)] = FixFromInt(5);
+
+	GridChangeOwner(old_owner, new_owner);
+	if (_grid_companies.contains(old_owner)) return "ledger of the merged company kept";
+	const GridCompanyState &after = GridFindCompanyState(new_owner);
+	if (after.tariff != 120) return "tariff of the buying company changed";
+	if (after.pending[to_underlying(GridLedger::Maintenance)] != FixFromInt(12)) return "pending amounts not transferred";
+	return {};
+}
+
 /** A regression test case. */
 struct GridRegressCase {
 	std::string_view name; ///< Name on the console.
@@ -304,6 +333,7 @@ static const GridRegressCase _grid_regress_cases[] = {
 	{ "governor_load", GridRegressGovernorLoad },
 	{ "readonly_company", GridRegressReadOnlyCompany },
 	{ "thermal_orphan", GridRegressThermalOrphan },
+	{ "change_owner", GridRegressChangeOwner },
 };
 
 /** @copydoc IConsoleCmdProc */
