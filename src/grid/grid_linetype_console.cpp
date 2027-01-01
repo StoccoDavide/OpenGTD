@@ -29,6 +29,8 @@
 #include "grid_interconnector.h"
 #include "grid_line_types.h"
 #include "grid_sim.h"
+#include "grid_planner.h"
+#include "grid_planner_cmd.h"
 
 #include "../safeguards.h"
 
@@ -122,7 +124,7 @@ static std::string GridLineTestBuild()
 		Money expected = GridGetLineTypeBuildCost(type, length);
 		if (res.GetCost() != expected || test.GetCost() != expected) return fmt::format("{} span cost {} (test {}), expected {}", _grid_line_type_keys[to_underlying(type)], res.GetCost(), test.GetCost(), expected);
 		/* One tile longer than the type allows must be refused. */
-		if (GetGridSpanDistance(a, c) <= GRID_MAX_SPAN_LENGTH && Command<Commands::BuildPowerLine>::Do(DoCommandFlag::Execute, a, c, type).Succeeded()) {
+		if (Command<Commands::BuildPowerLine>::Do(DoCommandFlag::Execute, a, c, type).Succeeded()) {
 			return fmt::format("{} span of {} tiles accepted", _grid_line_type_keys[to_underlying(type)], GetGridSpanDistance(a, c));
 		}
 		GridConsoleReport(fmt::format("GTD_LINETYPE {} rating={} reactance={} cost_per_tile={} maintenance={} opposition={} storm={} max_span={} built_length={} cost={}",
@@ -314,6 +316,28 @@ static std::string GridLineTestHeavy()
 		break;
 	}
 	GridRunHour(hour);
+
+	/* Route planner with line types: light lines need shorter spans (more pylons) but cost less. */
+	GridRoutePlan light = GridPlanRoute(s1, s2, GridRouteProfile::Balanced, GridLineType::Light);
+	GridRoutePlan heavy = GridPlanRoute(s1, s2, GridRouteProfile::Balanced, GridLineType::Heavy);
+	GridConsoleReport(fmt::format("GTD_LINEPLAN distance={} light_pylons={} light_cost={} light_opposition={} heavy_pylons={} heavy_cost={} heavy_opposition={}", DistanceMax(s1, s2),
+		light.pylons.size(), static_cast<int64_t>(light.cost), light.opposition, heavy.pylons.size(), static_cast<int64_t>(heavy.cost), heavy.opposition));
+	if (!light.found || !heavy.found) return "planner found no route for light or heavy lines";
+	if (DistanceMax(s1, s2) > GRID_MAX_SPAN_LENGTH && light.pylons.size() < heavy.pylons.size()) return "light route has fewer pylons than heavy route";
+	if (light.cost >= heavy.cost) return "light route not cheaper than heavy route";
+	/* Residents do not see cables: the planner ignores them for cable routes and reports no opposition. */
+	GridRoutePlan cable = GridPlanRoute(s1, s2, GridRouteProfile::Balanced, GridLineType::Cable);
+	GridConsoleReport(fmt::format("GTD_LINEPLAN cable_found={} cable_pylons={} cable_length={} cable_opposition={}", cable.found ? 1 : 0, cable.pylons.size(), cable.length_tiles, cable.opposition));
+	if (cable.found && cable.opposition != 0) return "cable route has opposition";
+	if (light.length_tiles > GRID_CABLE_MAX_RUN && Command<Commands::BuildPowerRoute>::Do(DoCommandFlags{}, s1, s2, GridRouteProfile::Balanced, GridLineType::Cable).Succeeded()) return "cable route longer than the cable run limit accepted";
+	std::vector<GridSpanID> before_route = GridTestSpanIds();
+	if (Command<Commands::BuildPowerRoute>::Do(DoCommandFlag::Execute, s1, s2, GridRouteProfile::Balanced, GridLineType::Heavy).Failed()) return "could not build a heavy route";
+	std::vector<GridSpan *> route = GridTestNewSpans(before_route);
+	if (route.empty()) return "heavy route built no spans";
+	for (const GridSpan *s : route) {
+		if (s->line_type != GridLineType::Heavy) return "planned route built with the wrong line type";
+	}
+	GridConsoleReport(fmt::format("GTD_LINEPLAN heavy_route_spans={}", route.size()));
 	return {};
 }
 
@@ -470,9 +494,15 @@ static std::string GridInterconnectorTestInner()
 	}
 
 	/* The morning demand ramp (hour 5 to 6) starts a swing simulation: compare the frequency nadir with and without interconnector. */
+	/* Lowest frequency of the swing simulations of hours 0 to 6 (the ramps at hours 5 and 6). */
 	auto morning_nadir = [&]() -> Fix {
-		for (uint h = 0; h <= 6; h++) GridRunHour(h);
-		return _grid_last_event.nadir;
+		Fix lowest = 0;
+		for (uint h = 0; h <= 6; h++) {
+			uint64_t runs = _grid_stats.dynamic_runs;
+			GridRunHour(h);
+			if (_grid_stats.dynamic_runs != runs) lowest = std::min(lowest, _grid_last_event.nadir);
+		}
+		return lowest;
 	};
 	if (Command<Commands::SetInterconnector>::Do(DoCommandFlag::Execute, edge, 0).Failed()) return "could not remove the interconnector";
 	uint64_t runs_before = _grid_stats.dynamic_runs;

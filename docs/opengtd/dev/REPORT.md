@@ -91,8 +91,13 @@ Results of the last run (all on macOS, Apple clang 21):
   market pays more than fuel, spare thermal capacity; imports booked as Fuel, exports as Sales;
   strong frequency reference in the swing dynamics. Measured (seed 4242, gtd_ictest): the
   town island without local generation is served 20 of 20 MW through the link; a power station
-  exports 40 MW at the evening peak; nadir after the morning ramp -210 mHz without, -1 mHz with
-  a 500 MW interconnector.
+  exports 40 MW at the evening peak; lowest frequency after the morning load ramp (the
+  disturbance used; a line trip only moves the DC-model frequency when it islands generation)
+  -210 mHz without, -1 mHz with a 500 MW interconnector.
+- Not exercised: the line type dropdown, the Rebuild and Interconnector tool clicks (Ctrl+click
+  lowers) were only seen rendered in headless screenshots (toolbar, per-type wires, cable ground
+  trace, tie line to the map edge, structure window with type and interconnector line), never
+  clicked; the commands behind them are tested through the console tests.
 
 ## What does not work / not verified
 - **Windows never clicked by a human**: map rendering was checked on headless screenshots,

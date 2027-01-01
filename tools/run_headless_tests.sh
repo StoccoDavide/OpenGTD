@@ -103,13 +103,13 @@ check "line types restored" "GTD_LINETYPES $TL" "$L"
 L=$(run linetypes_old 1 1 "$S/linetypes.scr" -g "$ROOT/scenario/opengtd_weak_region.sav"); check "old save spans are standard" "GTD_LINETYPES light=0 standard=[1-9][0-9]* heavy=0 cable=0 interconnectors=0" "$L"
 
 # Interconnectors: import when short, export of surplus, economic dispatch, frequency support; save/load; determinism.
-L=$(run ictest 6000 4242 tests/headless/ictest -g); check "interconnector imports, exports, dispatch and nadir" "GTD_ICTEST PASS" "$L"
+L=$(run ictest 8000 4242 tests/headless/ictest -g); check "interconnector imports, exports, dispatch and nadir" "GTD_ICTEST PASS" "$L"
 HI=$(grep GTD_HASH "$L" | head -1 | sed 's/.*GTD_HASH //' | cut -d' ' -f1)
 [ -n "$HI" ] || { echo "FAIL no hash from interconnector test"; FAIL=1; HI=missing; }
 L2=$(run ictest_rt 1 4242 "$S/linetypes.scr" -g "$ROOT/run/tests/ictest/save/ictest.sav"); check "interconnector save/load round trip" "GTD_HASH $HI" "$L2"
 check "interconnector restored" "GTD_LINETYPES .*interconnectors=1 levels=3" "$L2"
 grep GTD_HASH "$L" | sed 's/.*GTD_HASH/GTD_HASH/' > run/tests/ictest1.hashes
-L=$(run ictest_again 6000 4242 tests/headless/ictest -g)
+L=$(run ictest_again 8000 4242 tests/headless/ictest -g)
 grep GTD_HASH "$L" | sed 's/.*GTD_HASH/GTD_HASH/' > run/tests/ictest2.hashes
 if [ "$(wc -l < run/tests/ictest1.hashes)" -ge 3 ] && cmp -s run/tests/ictest1.hashes run/tests/ictest2.hashes; then echo "PASS interconnector grid deterministic"; else echo "FAIL interconnector grid deterministic"; FAIL=1; fi
 
