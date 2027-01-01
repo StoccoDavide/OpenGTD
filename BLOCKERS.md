@@ -1,6 +1,16 @@
 # Blockers
 
-No open blockers.
+## Old savegame with NewGRF objects (partly blocked)
+A real OpenTTD 16.0 savegame that contains NewGRF objects cannot be produced here: no NewGRF
+with objects exists on this machine (only the base sets `openttd.grf`/`orig_extra.grf` and
+OpenGFX, none of which define objects), no NewGRF compiler is installed (`nmlc` and
+`grfcodec` are not found), and upstream 16.0 has no console command to build an object (it would
+need a game script besides a hand-made GRF). The two conversion steps (object types on the map
+in afterload.cpp, NewGRF id mappings in the OBID chunk) were moved into
+`src/saveload/object_sl_grid.h`, which both load paths call, and are unit tested in
+`src/tests/grid_object_convert.cpp` with a synthetic 16.0 mapping table (types 0-4 unchanged,
+5 -> 10, mappings moved and resolvable with GetID, new GRF objects get free slots). The plain
+OpenTTD 16.0 save fixture still loads in the headless suite.
 
 ## Resolved: headless visual check
 Earlier headless screenshot attempts appeared to "hang". Sampling the process showed a macOS

@@ -26,6 +26,13 @@ L=$(run roundtrip 1 4242 "$S/hash.scr" -g "$ROOT/run/tests/selftest/save/rt.sav"
 # Step 3-6: simulation serves the town.
 L=$(run sim 4000 4242 tests/headless/sim -g); check "grid serves town" "GTD_TOWN 3 supplier=0 pop=[0-9]* demand=[1-9][0-9]* served=[1-9]" "$L"
 check "electricity sales booked" "GTD_LEDGER company=0 tariff=100 sales=[1-9]" "$L"
+# Power stations run without any player transport: their fuel is bought on the market and booked.
+check "market fuel bought for generation" "GTD_REPORT .*fuel_delivered=0 fuel_from_stock=0 fuel_bought=[1-9]" "$L"
+check "market fuel booked in the ledger" "GTD_LEDGER company=0 .*last_fuel=[1-9]" "$L"
+
+# Solar, battery and wind on a renewable island over half a year, with a forced storm.
+L=$(run renew 13800 4242 tests/headless/renew -g)
+if awk -v solar=4 -f tests/headless/renew/check.awk "$L" > run/tests/renew.check; then sed 's/^PASS /PASS renew: /' run/tests/renew.check | grep PASS; else sed -E 's/^(PASS|FAIL) /\1 renew: /' run/tests/renew.check; FAIL=1; fi
 
 # Step 7: governor tuning.
 L=$(run dyn_good 5000 4242 tests/headless/dyn_good -g); check "well tuned governors stay stable" "collapses=0 " "$L"
@@ -59,6 +66,17 @@ L=$(run oldsave 3000 1 tests/headless/oldsave -g "$ROOT/tests/fixtures/openttd16
 H2=$(grep GTD_HASH "$L" | tail -1 | sed 's/.*GTD_HASH //' | cut -d' ' -f1)
 [ -n "$H2" ] || { echo "FAIL no hash from old save run"; FAIL=1; H2=missing; }
 L=$(run oldsave_rt 1 1 "$S/hash.scr" -g "$ROOT/run/tests/oldsave/save/oldsave_converted.sav"); check "converted old save round trip" "GTD_HASH $H2" "$L"
+
+# Society: towns grow on their own when they receive reliable power (no transport needed).
+LG=$(run growth_grid 30000 4242 tests/headless/sim -g)
+LN=$(run growth_nogrid 30000 4242 tests/headless/nogrid -g)
+PG=$(grep "GTD_TOWNPOP 3 " "$LG" | tail -1 | sed -E 's/.*houses=([0-9]+).*/\1/')
+PN=$(grep "GTD_TOWNPOP 3 " "$LN" | tail -1 | sed -E 's/.*houses=([0-9]+).*/\1/')
+if [ -n "$PG" ] && [ -n "$PN" ] && [ "$PG" -gt "$PN" ]; then echo "PASS powered town grows faster ($PG vs $PN houses)"; else echo "FAIL powered town grows faster (grid=$PG nogrid=$PN houses)"; FAIL=1; fi
+check "powered town has full service level" "GTD_TOWNPOP 3 .*service=5" "$LG"
+
+# Multiplayer: dedicated server and client, grid built with network commands, no desync.
+if tools/mp_test.sh 24 > run/tests/mp.log 2>&1; then sed 's/^PASS /PASS multiplayer: /' run/tests/mp.log | grep "^PASS"; else echo "FAIL multiplayer"; cat run/tests/mp.log; FAIL=1; fi
 
 # Determinism and resume.
 if tools/test_determinism.sh 4242 12000 > run/tests/determinism.log 2>&1; then echo "PASS determinism and resume"; else echo "FAIL determinism and resume"; cat run/tests/determinism.log; FAIL=1; fi
