@@ -272,7 +272,7 @@ static std::string GridNetBuild(std::string_view stage)
 	if (stage == "objects") {
 		TileIndex s1 = GridFindObjectSite(station_centre, OBJECT_SUBSTATION, 6);
 		TileIndex s2 = GridFindObjectSite(town->xy, OBJECT_SUBSTATION, 8);
-		if (s1 == INVALID_TILE || s2 == INVALID_TILE) return "no substation site";
+		if (s1 == INVALID_TILE || s2 == INVALID_TILE) return fmt::format("no substation site (company {})", _current_company.base());
 		Command<Commands::BuildObject>::Post(s1, OBJECT_SUBSTATION, 0);
 		Command<Commands::BuildObject>::Post(s2, OBJECT_SUBSTATION, 0);
 		/* Plants and a pylon next to the town substation; sites are searched away from it so they do not take its tile. */
@@ -323,7 +323,13 @@ static bool ConGridNetBuild(std::span<std::string_view> argv)
 		IConsolePrint(CC_HELP, "Build a grid for the local company by posting commands (network safe). Usage: 'gtd_netbuild objects|lines'.");
 		return true;
 	}
-	std::string result = Company::IsValidID(_local_company) ? GridNetBuild(argv[1]) : "no local company";
+	std::string result = "no local company";
+	if (Company::IsValidID(_local_company)) {
+		/* Test runs of the commands must see the local company, like the GUI's. */
+		Backup<CompanyID> cur_company(_current_company, _local_company);
+		result = GridNetBuild(argv[1]);
+		cur_company.Restore();
+	}
 	GridConsoleReport(result.empty() ? "GTD_NETBUILD PASS" : "GTD_NETBUILD FAIL " + result);
 	return true;
 }

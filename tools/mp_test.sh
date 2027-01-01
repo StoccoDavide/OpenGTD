@@ -14,7 +14,8 @@ for side in server client; do
 	mkdir -p "$DIR/$side/scripts" "$DIR/$side/baseset"
 	cp "$ROOT/build/baseset/opengfx-7.1.tar" "$DIR/$side/baseset/"
 	printf '[gui]\nautosave = off\nautosave_on_exit = false\n[network]\nserver_port = %s\nserver_game_type = local\n' "$PORT" > "$DIR/$side/openttd.cfg"
-	printf '[network]\nclient_name = gtd_%s\nserver_name = OpenGTD test\nuse_relay_service = never\nparticipate_survey = no\n' "$side" > "$DIR/$side/private.cfg"
+	# Private settings are not read from openttd.cfg: set them before the network starts.
+	printf 'name gtd_%s\nserver_name gtd_test\nsetting use_relay_service never\n' "$side" > "$DIR/$side/scripts/autoexec.scr"
 done
 # Server: hash log from the start.
 printf 'gtd_hashlog 2\n' > "$DIR/server/scripts/game_start.scr"
@@ -40,6 +41,7 @@ kill "$SERVER" 2>/dev/null
 wait "$SERVER" 2>/dev/null
 pkill -f "opengtd -c openttd.cfg -D 127.0.0.1:$PORT" 2>/dev/null
 
+cd "$ROOT"
 FAIL=0
 check() { if [ "$2" = 1 ]; then echo "PASS $1"; else echo "FAIL $1"; FAIL=1; fi }
 ok() { if "$@"; then echo 1; else echo 0; fi }
