@@ -1,4 +1,17 @@
 set(CPACK_NSIS_ENABLE_UNINSTALL_BEFORE_INSTALL ON)
+
+# OpenGTD: own names everywhere, so an install never touches an OpenTTD install.
+# Install dir "OpenGTD" (CPACK_PACKAGE_INSTALL_DIRECTORY), Start menu folder and
+# shortcut "OpenGTD", uninstall key HKLM\Software\Microsoft\Windows\CurrentVersion\Uninstall\OpenGTD.
+set(CPACK_PACKAGE_INSTALL_REGISTRY_KEY "OpenGTD")
+set(CPACK_NSIS_PACKAGE_NAME "OpenGTD")
+set(CPACK_NSIS_DISPLAY_NAME "OpenGTD")
+set(CPACK_NSIS_MUI_FINISHPAGE_RUN "opengtd.exe")
+if(ARCHITECTURE STREQUAL "win32")
+    set(CPACK_NSIS_INSTALL_ROOT "$PROGRAMFILES")
+else()
+    set(CPACK_NSIS_INSTALL_ROOT "$PROGRAMFILES64")
+endif()
 set(CPACK_NSIS_HELP_LINK "${CPACK_PACKAGE_HOMEPAGE_URL}")
 set(CPACK_NSIS_URL_INFO_ABOUT "${CPACK_PACKAGE_HOMEPAGE_URL}")
 set(CPACK_NSIS_CONTACT "${CPACK_PACKAGE_CONTACT}")
@@ -25,14 +38,13 @@ set(CPACK_NSIS_EXECUTABLES_DIRECTORY ".")
 # CPack file, which we have to escape here (hence: 3 \).
 set(CPACK_NSIS_DEFINES "
 ; Version Info
-Var AddWinPrePopulate
 VIProductVersion \\\"0.0.0.0\\\"
-VIAddVersionKey \\\"ProductName\\\" \\\"OpenTTD Installer for Windows\\\"
-VIAddVersionKey \\\"Comments\\\" \\\"Installs OpenTTD \\\${VERSION}\\\"
-VIAddVersionKey \\\"CompanyName\\\" \\\"OpenTTD Developers\\\"
-VIAddVersionKey \\\"FileDescription\\\" \\\"Installs OpenTTD \\\${VERSION}\\\"
+VIAddVersionKey \\\"ProductName\\\" \\\"OpenGTD Installer for Windows\\\"
+VIAddVersionKey \\\"Comments\\\" \\\"Installs OpenGTD \\\${VERSION}\\\"
+VIAddVersionKey \\\"CompanyName\\\" \\\"OpenGTD contributors\\\"
+VIAddVersionKey \\\"FileDescription\\\" \\\"Installs OpenGTD \\\${VERSION}\\\"
 VIAddVersionKey \\\"ProductVersion\\\" \\\"\\\${VERSION}\\\"
-VIAddVersionKey \\\"InternalName\\\" \\\"InstOpenTTD\\\"
+VIAddVersionKey \\\"InternalName\\\" \\\"InstOpenGTD\\\"
 VIAddVersionKey \\\"FileVersion\\\" \\\"0.0.0.0\\\"
 VIAddVersionKey \\\"LegalCopyright\\\" \\\" \\\"
 "
