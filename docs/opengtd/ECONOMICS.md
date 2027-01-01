@@ -28,8 +28,13 @@ To add a plant type or a line type, add a `GridPriceItem` and a row to the table
 
 ## Price table
 
-The game price applies at the start of a game in 1950, at medium construction cost, before
-any inflation.
+The game price applies at the start of a game in 1950, at **Medium** construction cost, before
+any inflation. **The default construction cost setting of a new game is Low**, which multiplies
+every grid amount by 0.75: construction, maintenance, fuel, the tariff, penalties, the carbon
+price and interconnector prices alike (they all follow `Price::BuildObject`), so every ratio
+between them is the same; only the loan and its interest are not scaled. For example a standard
+line tile costs £2,343 and the standard tariff is £2.81/MWh at Low. The balance measurements
+(BALANCE.md) use the default Low setting.
 
 | Item (row) | Reference (2020s, £) | Game unit | Game price (1950 £) | O&M per year (share of capex) | Game O&M per month |
 |---|---|---|---|---|---|
@@ -42,14 +47,19 @@ any inflation.
 | Phase shifter (`PhaseShifter`) | 66 kV phase-shifting transformer with bay, 4M | per line | £100,000 | 2 % | £167 |
 | Thermal fixed O&M (`ThermalFixedOM`) | coal plant, 30k per MW per year | per MW of capacity | — | — | £62.50 per MW (40 MW: £2,500) |
 | Thermal variable O&M (`ThermalVariableOM`) | 3 per MWh, not counting fuel | per MWh | £0.075 | — | — |
-| Tariff (`Tariff`) | 120 per MWh: between wholesale (50–80) and retail (200+) for a utility that generates, transmits and sells | per MWh | £3.00 at 100 % (adjustable 50–300 %) | — | — |
-| Blackout penalty (`Penalty`) | 400 per MWh not delivered to a supplied town: regulated customer compensation, about 3× the tariff | per MWh | £10 | — | — |
+| Tariff (`Tariff`) | 150 per MWh: a blended retail price without VAT and levies for a utility that generates, transmits and sells (wholesale 50–100, domestic retail 250+); in 1950 it is the real post-war price of about 1d per kWh (decision 68) | per MWh | £3.75 at 100 % (adjustable 50–300 %) | — | — |
+| Blackout penalty (`Penalty`) | 400 per MWh not delivered to a supplied town: regulated customer compensation, about 2.7× the tariff | per MWh | £10 | — | — |
+| Interconnector (`InterconnectorMW`) | AC tie to the neighbouring grid (transformers, bays, reinforcement), 128k per MW of transfer capacity; subsea HVDC links cost about 1M per MW | per MW | £3,200 (100 MW: £320,000; 250 MW: £800,000; 500 MW: £1,600,000) | 2 % | £5.33 per MW |
 | Value of lost load (reference only) | about 17,000 per MWh (UK regulator estimates) | — | — | — | — |
 
 - **Demolition** costs 10 % of the build cost.
-- **Wind, solar and batteries** are 2020s technologies priced at today's costs. They unlock
-  in 1980, 2000 and 2010 (plant table). Their capex in the plant table equals these rows
-  (a `static_assert` checks it), so the Plant picker shows the build price.
+- **Wind, solar and batteries** are priced at 2020s costs in these rows. They unlock in 1980,
+  2000 and 2010 (plant table), and in free play their build price follows a learning curve
+  (`_grid_learning` in `grid_plant_types.cpp`, decision 68): wind 4× the row in 1980, 2× in
+  1990, 1.5× in 2000, 1.2× in 2010; solar 8× until 2000, 4× in 2010, 1.6× in 2015, 1.1× in
+  2020; batteries 4× until 2010, 2× in 2015, 1.2× in 2020; the row price from 2023. Their O&M
+  stays the row's share of the 2020s price. Their capex in the plant table equals these rows
+  (a `static_assert` checks it), and the Plant picker shows the price of the current year.
 
 ### Player-built power stations
 
@@ -63,7 +73,7 @@ MW × capacity; fixed O&M per MW and year is charged monthly as infrastructure.
 | Coal | 30 | 2.0M | £50,000 | £1,500,000 | 30k (as `ThermalFixedOM`) | £22,500 |
 | Oil | 20 | 1.6M | £40,000 | £800,000 | 25k | £12,500 |
 | Gas turbine (open cycle) | 25 | 0.8M | £20,000 | £500,000 | 15k | £9,375 |
-| Combined cycle gas | 80 | 1.0M | £25,000 | £2,000,000 | 20k | £40,000 |
+| Combined cycle gas | 40 | 1.0M | £25,000 | £1,000,000 | 20k | £20,000 |
 | Hydro (reservoir) | 20 | 3.0M | £75,000 | £1,500,000 | 40k | £20,000 |
 | Nuclear | 150 | 6.0M | £150,000 | £22,500,000 | 100k | £375,000 |
 | Pumped hydro | 40 (320 MWh) | 2.0M | £50,000 | £2,000,000 | 20k | £20,000 |
@@ -71,7 +81,7 @@ MW × capacity; fixed O&M per MW and year is charged monthly as infrastructure.
 
 Map power station industries have no build price (they are taken over) and pay
 `ThermalFixedOM` per MW. All fuel burning plants pay `ThermalVariableOM` per MWh.
-- **Historic check.** The 1950 tariff of £3/MWh is close to the real post-war UK domestic
+- **Historic check.** The 1950 tariff of £3.75/MWh is close to the real post-war UK domestic
   price of about 1d per kWh, which is £4.2/MWh.
 
 ### Fuel market
@@ -91,7 +101,8 @@ The reference fuel prices are:
 Map power stations and player-built coal and oil plants use the efficiency of the average new
 steam plant of the year (below), capped by the technology's efficiency (coal 36 %, oil 33 %).
 Gas turbines (30 %), combined cycle (52 %) and nuclear (33 %) use the value of the plant table.
-The fuel cost per MWh is also the plant's marginal cost in the merit order. Gas and nuclear
+The plant's marginal cost in the merit order is this fuel cost plus, from 2005, the carbon
+price times the direct CO2 of its technology (`GridPlantMarginalCost`, decision 68). Gas and nuclear
 fuel have their own indices (gas dear before North Sea gas, cheap in the 1970s and 1990s,
 400 % in 2022; nuclear fuel dear in the early years, then following the uranium booms):
 
@@ -146,6 +157,8 @@ renamed for the grid, because the player builds no transport.
 | Electricity sales | Train revenue | Revenue: **Electricity Sales** |
 | Market fuel | Train running costs | Operating expenses: **Fuel** |
 | Blackout penalties | Road vehicle running costs | Operating expenses: **Blackout Penalties** |
+| Carbon price (from 2005) | Aircraft running costs | Operating expenses: **Carbon Price** |
+| Regulator fines and bonuses | Ship running costs | Operating expenses: **Regulator** (a bonus is negative) |
 | Maintenance (structures, lines, plant O&M) | Property maintenance | Operating expenses: **Infrastructure** |
 | Building structures and lines | Construction | Capital expenses: **Construction** |
 
@@ -159,14 +172,14 @@ away.
 
 - **Build:** 2 substations (£120k), 30 tiles of line (£94k) and 3 pylons (£4.5k), about
   £218k in total. This needs about £300k of loan, a small part of the £2M maximum (a new company starts with £100k).
-- **Sales:** 10 MW peak, about 7.9 MW on average, is 69 GWh a year. At £3 per MWh that is
-  about £207k a year.
+- **Sales:** 10 MW peak, about 7.9 MW on average, is 69 GWh a year. At £3.75 per MWh that is
+  about £259k a year.
 - **Costs:**
   - fuel: 69 GWh × £1.20 = £83k
   - plant O&M: £30k fixed plus £5k variable
   - grid O&M: about £4k
   - loan interest: about £6k
-- **Result:** about £80k a year, a payback of about 3 years. A mine-mouth plant saves a
+- **Result:** about £130k a year, a payback of under 2 years. A mine-mouth plant saves a
   further £33k a year.
 
 **Building your own coal plant instead** (a map without a power station, test
@@ -177,3 +190,5 @@ financed by borrowing. At the default 2 % interest the full loan costs £40k a y
 a map power station stays the cheap way to start.
 
 The measured playability run is in `tests/headless/econ`, and its numbers are in DECISIONS.md.
+Whole games of a scripted reasonable player in 1950, 1975, 2000 and 2020 are measured in
+[BALANCE.md](BALANCE.md).

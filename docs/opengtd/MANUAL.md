@@ -370,17 +370,21 @@ fuel and CO2; technologies not yet invented are greyed with their first year.
 | Coal | 30 | always | coal, up to 36% | 950 | 50% | none (*) | water within 4 tiles (cooling) | £1,500,000 |
 | Oil | 20 | always | oil, up to 33% | 800 | 80% | none (*) | water within 4 tiles | £800,000 |
 | Gas turbine (open cycle) | 25 | 1955 | gas, 30% | 650 | 100% | - | anywhere (air cooled) | £500,000 |
-| Combined cycle gas | 80 | 1990 | gas, 52% | 380 | 70% | none (*) | water within 4 tiles | £2,000,000 |
+| Combined cycle gas | 40 | 1990 | gas, 52% | 380 | 70% | none (*) | water within 4 tiles | £1,000,000 |
 | Hydro (reservoir) | 20 | always | water, 12 full-power hours per day | 0 | 100% | 20% (minimum flow) | river within 2 tiles and a height difference of 2 levels within 3 tiles | £1,500,000 |
 | Nuclear | 150 | 1960 | uranium, 33% | 0 | 10% | 70% (see below) | water within 3 tiles; not near towns (below) | £22,500,000 |
 | Pumped hydro storage | 40 (320 MWh) | 1930 | stores energy, 75% round trip | 0 | - | - | water within 3 tiles and a height difference of 3 levels within 4 tiles | £2,000,000 |
-| Wind turbine | 6 | 1980 | wind | 0 | - | - | anywhere | £210,000 |
-| Solar farm | 5 | 2000 | sun | 0 | - | - | anywhere | £87,500 |
-| Battery | 20 (80 MWh) | 2010 | stores energy, 90% round trip | 0 | - | - | anywhere | £600,000 |
+| Wind turbine | 6 | 1980 | wind | 0 | - | - | anywhere | £210,000 (**) |
+| Solar farm | 5 | 2000 | sun | 0 | - | - | anywhere | £87,500 (**) |
+| Battery | 20 (80 MWh) | 2010 | stores energy, 90% round trip | 0 | - | - | anywhere | £600,000 (**) |
 
-- (*) The structure window of coal, oil and combined cycle plants shows a "minimum stable
-  output" (40%, 30%, 40%), but the dispatch does not hold them at it: only nuclear and hydro
-  have a floor. They are limited by their ramp rate instead.
+- (*) Coal, oil and combined cycle plants have no minimum output (the structure window shows
+  0%): only nuclear and hydro have a floor. They are limited by their ramp rate instead.
+- (**) Wind, solar and batteries cost these 2020s prices from 2023. Earlier they cost more
+  (learning curve, free play only): wind 4 times in 1980, 2 times in 1990, 1.5 times in 2000,
+  1.2 times in 2010; solar 8 times until 2000, 4 times in 2010, 1.6 times in 2015, 1.1 times
+  in 2020; batteries 4 times until 2010, 2 times in 2015, 1.2 times in 2020 (interpolated by
+  year). The Plant list shows the price of the current year.
 - Prices are at the start of a 1950 game with medium construction costs, before inflation
   (full table with maintenance: [ECONOMICS.md](ECONOMICS.md)). Water is sea, lake, river or
   canal.
@@ -407,8 +411,8 @@ Every hour each island runs:
    that can only ramp down at their ramp rate. It is dispatched before wind and solar, so
    renewables are curtailed first;
 2. **wind and solar**;
-3. the **fuel burning plants in merit order**, cheapest fuel cost per MWh first (plants of
-   equal cost share), and the interconnector at the market price (section 8);
+3. the **fuel burning plants in merit order**, cheapest first by fuel cost plus carbon price
+   per MWh (plants of equal cost share), and the interconnector at the market price (section 8);
 4. **hydro above its minimum flow and storage**: after the fuel burning plants outside the
    peak, before them in the evening peak (17:00-21:00). In the peak, the cheapest slow
    plants (those with a ramp limit) stay on first and storage shaves the peak above them.
@@ -418,9 +422,9 @@ The merit order follows the fuel market, which changes by year (see the fuel tab
 until 1990, after which combined cycle gas is usually cheaper than coal (except around 2015
 and from 2022, when gas is dear); gas turbines and oil are the dearest, oil by far after the
 oil shocks of the 1970s. A plant near a coal mine or oil well gets its fuel 40% cheaper and
-moves up. The structure window of each plant shows its current fuel cost per 100 MWh. The
-**carbon price does not change the merit order**: it is paid on top of the fuel (section
-11).
+moves up. The structure window of each plant shows its current fuel cost per 100 MWh. From
+2005 the **carbon price counts in the merit order** (fuel plus carbon price times the CO2 of
+the technology, section 11), so coal falls behind gas as the carbon price rises.
 
 - **Ramps.** Plants ramp up and down by at most their ramp rate per hour (nuclear 10%, coal
   50%, combined cycle 70%, oil 80%, gas turbine and hydro 100%), so a cold coal plant needs
@@ -442,8 +446,8 @@ An interconnector is a tie to the grid of the neighbouring country beyond the ma
 
 - **Build it** with *Interconnector* (hotkey 0): click one of your substations within **6
   tiles of the map edge**. Each click raises its level: **100, 250, 500 MW** (at medium
-  construction costs, before inflation: £320,000 for the first level, £400,000 more for the
-  second, £640,000 more for the third). Ctrl+click lowers it; lowering costs a tenth of the
+  construction costs, before inflation: £3,200 per MW, i.e. £320,000 for the first level,
+  £480,000 more for the second, £800,000 more for the third; maintenance 2% of that a year). Ctrl+click lowers it; lowering costs a tenth of the
   price of the removed level, and lowering level 1 removes it. It is removed with its
   substation. There is no unlock year.
 - **Market price.** The neighbouring grids sell and buy at a market price that follows the
@@ -531,10 +535,10 @@ The grid overview ledger shows the same amounts in detail.
   market price for that fuel.
 - **Maintenance**: every month, a yearly share of the build price for every pylon,
   substation, line tile (by line type), wind turbine, solar farm, battery and phase shifter
-  (1.5 to 3% a year), a fixed amount per interconnector level, and the fixed maintenance per
+  (1.5 to 3% a year), 2% a year of the price of each interconnector, and the fixed maintenance per
   MW of every power station you run, plus a little per MWh generated.
 - **Blackout penalties**: for every MWh a town you supply does not receive, you pay a
-  compensation of about 3 times the standard price. Compensation is owed once the town's
+  compensation of about 2.7 times the standard price. Compensation is owed once the town's
   substation is connected to generation, or if the town already had power earlier in the
   month. A substation built before its line therefore costs nothing until it is connected.
 - **Construction** costs more near towns with public opposition (section 13).
@@ -551,9 +555,9 @@ Details and tables: [DEMAND.md](DEMAND.md), section 3.
   month and the intensity; the statistics window has a *CO2 emissions* page.
 - **Carbon price.** From **January 2005** you pay for every tonne of CO2 (ledger "Carbon
   price", news when it starts). The price is set relative to the standard price of one MWh:
-  25% in 2005, down to 5% in 2007, then 10% (2012), 25% (2018), 70% (2022), 100% (2030),
-  130% (2040) and 160% (2050), interpolated by month. In 2030 a coal plant therefore pays
-  about 95% of the standard price of its electricity again as carbon price.
+  20% in 2005, down to 4% in 2007, then 8% (2012), 20% (2018), 56% (2022), 80% (2030),
+  104% (2040) and 128% (2050), interpolated by month. In 2030 a coal plant therefore pays
+  about 76% of the standard price of its electricity again as carbon price.
 - **CO2 targets.** Governments announce targets (news and a goal in the Goals window with
   your current intensity as progress):
 
@@ -609,9 +613,10 @@ you supply over the last 12 months).
 service in OpenTTD: a town with 98% reliability or more grows fastest; 90% to 98% still
 helps; below 70% (or not supplied at all) the town grows slowly. A tariff above 130% costs
 one level of service, above 200% two. On top of that, the supply speeds up or slows down
-the growth interval: 98% reliability makes it about 67% faster at the standard tariff, below
-90% it is about 29% slower; the tariff scales this (cheap power down to 70% helps, up to
-200% hurts). The town window shows the net effect.
+the growth interval: at the standard tariff 98% reliability keeps it as it is (the full
+service level is already the fastest growth), 90% to 98% makes it about 17% slower and below
+90% about 29% slower; the tariff scales this (cheap power down to 70% speeds growth up, up to
+200% slows it down). The town window shows the net effect.
 
 **Ratings.** A month with 98% reliability and no blackout hour improves the town's rating
 of your company; below 90% it drops, more with every blackout hour.
@@ -808,7 +813,7 @@ These follow from the rules above; the years are those of free play.
 - An interconnector (any year) imports cheaply at night and stabilises the frequency.
 
 **1990s.**
-- Combined cycle gas (from 1990: 80 MW, 52%, 380 kg CO2) is usually cheaper to run than
+- Combined cycle gas (from 1990: 40 MW, 52%, 380 kg CO2) is usually cheaper to run than
   coal until about 2010 and emits far less.
 - The first CO2 target, announced in 1990, asks for less than 800 kg/MWh by 2005: a fleet of
   only coal (950 kg) misses it; mix in gas, nuclear, hydro or wind (from 1980).
@@ -817,9 +822,9 @@ These follow from the rules above; the years are those of free play.
   avoid long single lines to big towns, add parallel paths.
 
 **2010s and later.**
-- The carbon price (from 2005) rises steeply from 2018: 70% of the standard MWh price per
-  tonne in 2022, 100% in 2030. Coal pays almost a second price for every MWh it sells, and
-  the merit order does not know it: retire or replace coal and oil yourself.
+- The carbon price (from 2005) rises steeply from 2018: 56% of the standard MWh price per
+  tonne in 2022, 80% in 2030. Coal pays most of a second price for every MWh it sells; the
+  merit order runs it after gas, so an old coal plant earns little: replace it.
 - Targets: below 550 kg/MWh by 2020, 250 by 2035, 50 by 2050. Only nuclear, hydro,
   renewables and storage emit nothing.
 - Gas is very dear from 2022 (the price spike): coal and gas swap places in the merit

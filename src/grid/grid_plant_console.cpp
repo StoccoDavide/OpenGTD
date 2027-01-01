@@ -330,45 +330,54 @@ static std::string GridPlantDispatchTest()
 		if (p->IsIndustryPlant() && p->owner == _local_company) return "an industry power station joined the test grid";
 	}
 
+	/* The cheaper of coal and the gas turbine by merit order cost (fuel plus carbon price): coal
+	 * before the carbon price, the gas turbine in 2020 (decision 68). */
+	const bool coal_cheaper = GridPlantMarginalCost(p_coal) <= GridPlantMarginalCost(p_gas);
+	GridPlant *p_cheap = coal_cheaper ? p_coal : p_gas;
+	GridPlant *p_dear = coal_cheaper ? p_gas : p_coal;
+	GridConsoleReport(fmt::format("GTD_PLANTTEST_COST coal_per_100mwh={} ocgt_per_100mwh={} cheap={}", FixToInt(GridPlantMarginalCost(p_coal) * 100),
+		FixToInt(GridPlantMarginalCost(p_gas) * 100), GetGridPlantTypeInfo(p_cheap->type).console_name));
+
 	/* Two days: the first warms up the ramps, the second is checked. */
-	bool charged_night = false, generated_peak = false, gas_before_coal = false, coal_used = false;
-	Fix coal_cap = p_coal->GetCapacity();
-	/* The most the coal plant can give in an hour: its capacity, or less while it ramps up. */
-	const uint coal_ramp = GetGridPlantTypeInfo(GridPlantType::Coal).ramp;
-	Fix coal_max = coal_cap;
+	bool charged_night = false, generated_peak = false, dear_before_cheap = false, cheap_used = false;
+	Fix cheap_cap = p_cheap->GetCapacity();
+	/* The most the cheap plant can give in an hour: its capacity, or less while it ramps up. */
+	const uint cheap_ramp = GetGridPlantTypeInfo(p_cheap->type).ramp;
+	auto cheap_limit = [&]() { return cheap_ramp == 0 ? cheap_cap : std::min(cheap_cap, std::max<Fix>(0, p_cheap->output) + cheap_cap * cheap_ramp / 100); };
+	Fix cheap_max = cheap_cap;
 	for (uint day = 0; day < 2; day++) {
 		for (uint hour = 0; hour < GRID_HOURS_PER_DAY; hour++) {
-			coal_max = std::min(coal_cap, std::max<Fix>(0, p_coal->output) + coal_cap * coal_ramp / 100);
+			cheap_max = cheap_limit();
 			GridRunHour(hour);
 			GridConsoleReport(fmt::format("GTD_PLANTTEST_HOUR day={} hour={} coal={} ocgt={} pumped={} pumped_soc={}", day, hour,
 				FixToInt(p_coal->output), FixToInt(p_gas->output), FixToInt(p_pumped->output), FixToInt(p_pumped->soc)));
 			if (day == 0) continue;
-			if (p_coal->output > 0) coal_used = true;
-			if (p_gas->output > 0 && p_coal->output < coal_max) gas_before_coal = true;
-			if (hour <= 5 && p_gas->output > 0) gas_before_coal = true; // low demand: never the gas turbine, not even for pumping
+			if (p_cheap->output > 0) cheap_used = true;
+			if (p_dear->output > 0 && p_cheap->output < cheap_max) dear_before_cheap = true;
+			if (hour <= 5 && p_dear->output > 0) dear_before_cheap = true; // low demand: never the dearer plant, not even for pumping
 			if (hour <= 5 && p_pumped->output < 0) charged_night = true;
 			if (hour >= 17 && hour <= 21 && p_pumped->output > 0) generated_peak = true;
 		}
 	}
-	if (!coal_used) return "coal plant never ran";
-	if (gas_before_coal) return "gas turbine ran while the cheaper coal plant had spare (ramp limited) capacity, or at night";
+	if (!cheap_used) return "the cheaper plant never ran";
+	if (dear_before_cheap) return "the dearer plant ran while the cheaper plant had spare (ramp limited) capacity, or at night";
 	if (!charged_night) return "pumped hydro did not charge at night";
 	if (!generated_peak) return "pumped hydro did not generate at the evening peak";
 
-	/* Much more demand: the expensive gas turbine must join once coal is at full output. */
+	/* Much more demand: the dearer plant must join once the cheaper one is at full output. */
 	uint old_scale = _grid_test_demand_scale;
 	_grid_test_demand_scale = 20;
-	bool gas_needed = false;
+	bool dear_needed = false;
 	for (uint hour = 8; hour < 14; hour++) {
-		coal_max = std::min(coal_cap, std::max<Fix>(0, p_coal->output) + coal_cap * coal_ramp / 100);
+		cheap_max = cheap_limit();
 		GridRunHour(hour);
 		GridConsoleReport(fmt::format("GTD_PLANTTEST_HIGH hour={} coal={} ocgt={}", hour, FixToInt(p_coal->output), FixToInt(p_gas->output)));
-		if (p_gas->output > 0 && p_coal->output == coal_cap) gas_needed = true;
-		if (p_gas->output > 0 && p_coal->output < coal_max) gas_before_coal = true;
+		if (p_dear->output > 0 && p_cheap->output == cheap_cap) dear_needed = true;
+		if (p_dear->output > 0 && p_cheap->output < cheap_max) dear_before_cheap = true;
 	}
 	_grid_test_demand_scale = old_scale;
-	if (gas_before_coal) return "gas turbine ran while coal had spare capacity (high demand)";
-	if (!gas_needed) return "gas turbine did not cover the extra demand";
+	if (dear_before_cheap) return "the dearer plant ran while the cheaper one had spare capacity (high demand)";
+	if (!dear_needed) return "the dearer plant did not cover the extra demand";
 	GridConsoleReport(fmt::format("GTD_PLANTTEST_GRID town={} sub={} town_sub={} pumped={} coal={} ocgt={}", town->index.base(), sub.base(), town_sub.base(), tiles[0].base(), tiles[1].base(), tiles[2].base()));
 	return {};
 }
@@ -782,10 +791,10 @@ static bool ConGridBalanceReport(std::span<std::string_view> argv)
 	for (const auto &[tid, ts] : _grid_towns) {
 		if (ts.supplier == _local_company) opposition = std::max<uint>(opposition, ts.opposition);
 	}
-	GridConsoleReport(fmt::format("GTD_BALANCE_YEAR year={} month={} money={} loan={} value={} last_year: sales={} fuel={} maint={} penalties={} carbon={} regulator={} construction={} interest={} total={} grid: reliability={} saidi_12m={} events_12m={} population={} growth={} expanded={} opposition={} peak_mw={} firm_mw={} gen_mwh={} wind_mwh={} solar_mwh={} co2_t={}",
+	GridConsoleReport(fmt::format("GTD_BALANCE_YEAR year={} month={} money={} loan={} value={} last_year: sales={} fuel={} maint={} penalties={} carbon={} regulator={} construction={} interest={} total={} grid: reliability={} saidi_12m={} events_12m={} trips_total={} population={} growth={} expanded={} opposition={} peak_mw={} firm_mw={} gen_mwh={} wind_mwh={} solar_mwh={} co2_t={}",
 		TimerGameCalendar::year.base(), TimerGameCalendar::month + 1, c->money, c->current_loan, sc.value,
 		-e[ExpensesType::TrainRevenue], e[ExpensesType::TrainRun], e[ExpensesType::Property], e[ExpensesType::RoadVehRun], e[ExpensesType::AircraftRun], e[ExpensesType::ShipRun],
-		e[ExpensesType::Construction], e[ExpensesType::LoanInterest], -total, sc.reliability, saidi, events, sc.population, sc.growth, expanded.empty() ? "-" : expanded, opposition, FixToInt(peak), FixToInt(capacity), FixToInt(gen), FixToInt(wind), FixToInt(solar), FixToInt(co2)));
+		e[ExpensesType::Construction], e[ExpensesType::LoanInterest], -total, sc.reliability, saidi, events, _grid_stats.trips, sc.population, sc.growth, expanded.empty() ? "-" : expanded, opposition, FixToInt(peak), FixToInt(capacity), FixToInt(gen), FixToInt(wind), FixToInt(solar), FixToInt(co2)));
 	return true;
 }
 

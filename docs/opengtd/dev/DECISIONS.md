@@ -493,3 +493,49 @@ The demand/carbon work met the player-built plants and the historic price table 
 - **NewGRF objects in old saves**: the conversion is in `saveload/object_sl_grid.h` and unit tested (see BLOCKERS.md for why there is no real save). At the merge with the player-built plants (52) it handles both shifts of the first NewGRF object type: 5 -> 32 before `GridBase` and 10 -> 32 from `GridBase` to before `GridPlayerPlants` (`ConvertSavegameObjectType`/`ShiftSavegameObjectMappings` with the old offset); the unit test covers both.
 - **Unlock years (54)**: the renewables test and the multiplayer test start in 2015, when wind, solar and batteries can be built in free play.
 - **mp_test robustness**: one full `ctest -j8` run (machine load average above 30, other worktrees building) failed because the client never joined and wrote no log at net=1. The test now picks a port no other process uses and logs the client at net=3; afterwards two standalone runs and a full `ctest -j8` run passed. The time limits (perl alarm, 3 s per game day + 90 s) and the kill of the server stay.
+
+## 68. Balance across eras, measured with a scripted reasonable player
+`gtd_balance` (console, tests only) plays a reasonable player in a free game without industries:
+it takes the maximum loan, builds the era's best-value plant (coal before 1990, combined cycle gas
+from 1990, plus two wind turbines from 2010 and two solar farms from 2020), connects the largest
+town whose peak fits and its neighbours up to 85 % of the firm capacity, repays the unused loan,
+and then every month adds a unit (or a cheaper gas turbine) when the peak passes 90 % of the firm
+capacity, repaying the loan every January down to a 100,000 reserve. `tools/balance_matrix.sh`
+runs 1950, 1975, 2000 and 2020 with two seeds plus comparisons; results and targets are in
+docs/opengtd/BALANCE.md. Changes (tables and two small functions):
+- **Powered town growth** (`GridTownGrowthFactor`): reliable supply keeps the growth interval
+  (factor 1000, was 600; 90-98 % served 1200, was 800). Power already gives the full service
+  level (the fastest OpenTTD growth); the extra 1.67x made supplied towns grow about 19 % a year
+  (x5.5 in 10 years, peak from 23 to 190 MW), far above the historic 7 % a year of electricity
+  demand. With the old tables a 1950 coal player had to buy oil peakers every year and was still
+  at a net loss after 10 years; a gas grid outgrew a standard 200 MW trunk line within 8 years.
+  Now towns grow about 13 % a year (x3.3 in 10 years), which a reinvesting player can follow.
+- **Tariff 120 -> 150 per MWh (2020s)**: £3.75 in 1950, nearer the real post-war price of 1d/kWh
+  (£4.2); in the 2020s a blended retail price without VAT and levies. With 120, a 2020s gas grid
+  (fuel plus carbon about 80 % of the tariff) could not finance its growth and was insolvent
+  after the 2022 gas price spike. The carbon price permilles (relative to the tariff) are scaled
+  by 0.8 so that the price per tonne stays the same (30 per tonne in 2005, 84 in 2022, 120 in 2030).
+- **Combined cycle 80 -> 40 MW** (£1M): a first gas grid with substations and lines now fits
+  the default loan (80 MW cost the whole £2M), and 40 MW matches the scale of the 30 MW coal unit.
+- **Learning curves** of wind, solar and batteries (build price by year, free play only): with
+  2020s prices from 1980, wind was cheaper than coal in 1980. Now renewables become competitive
+  with gas in the late 2010s and 2020s (levelised costs in BALANCE.md).
+- **Carbon price in the merit order** (`GridPlantMarginalCost` = fuel + carbon price x CO2), so
+  from 2005 gas runs before coal as the carbon price rises (the ledger booking is unchanged).
+- **Minimum stable output**: only the floors the dispatch enforces are in the table (nuclear
+  70 %, hydro minimum flow 20 %); coal, oil and combined cycle show 0 % (no unit commitment).
+- **Interconnector prices** from the price table (`InterconnectorMW`, 128k per MW 2020s, 2 %
+  O&M a year): the first level costs the same as before, the higher levels 20-25 % more.
+- **Nuclear fuel cost overflow**: `GridFuelCostPerMWh` multiplied before dividing and overflowed
+  int64 for uranium (negative fuel cost); the common factor 1000 is removed (identical results
+  for the other fuels). A unit test checks every fuel and year 1950-2050.
+- **Default governor**: not changed. A 150 MW nuclear plant starts at 56 MW/Hz and 0.2 s (gain x
+  delay about 11, above the manual's rule of 6), but a nuclear island in the balance run (1975,
+  with a larger loan) had no frequency event in 3 years with 56 or with 30 MW/Hz.
+- **Root cause of the smaller econ test margin** (year-3 profit 38.7k -> 15.7k after the demand
+  merge): the only industry the test supplies is a forest, which drew a flat 4 MW before and now
+  1 MW growing with its power factor (decision 61); the lost 2.7 MW on average is about 24 GWh a
+  year, £53k of sales and £21k of fuel at the default Low construction cost; the regulator's
+  bonus for a reliable grid gives back about £7k. The thin margin itself is the test design: it
+  borrows the full £2M and spends £134k, paying £40k a year of interest on idle money. Both are
+  intended; the test is unchanged.

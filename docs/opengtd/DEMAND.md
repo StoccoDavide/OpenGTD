@@ -139,15 +139,17 @@ pumped hydro; storage does not count as generation in the intensity either).
 
 From January 2005 the CO2 is also paid for: `carbon price * CO2` is booked in the ledger
 category "Carbon price". The price is given relative to the standard electricity price of
-one MWh (tariff 100% of the price table, `GridReferencePrice`: £120 in 2020s money, £3 in
+one MWh (tariff 100% of the price table, `GridReferencePrice`: £150 in 2020s money, £3.75 in
 1950), so it follows inflation and the price table:
 
 | Year | 2005 | 2007 | 2012 | 2018 | 2022 | 2030 | 2040 | 2050 |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| Price of 1 t CO2, permille of 1 MWh | 250 | 50 | 100 | 250 | 700 | 1000 | 1300 | 1600 |
+| Price of 1 t CO2, permille of 1 MWh | 200 | 40 | 80 | 200 | 560 | 800 | 1040 | 1280 |
 
 (None before 2005; interpolated by month; the history loosely follows the EU emissions
-trading scheme.)
+trading scheme: about 30 pounds (2020s) per tonne in 2005 and 2018, 84 in 2022, 120 in 2030.)
+The carbon price of a plant's CO2 is part of its cost in the merit order (decision 68), so
+from 2005 gas runs before coal as the price rises.
 
 ### CO2 targets
 

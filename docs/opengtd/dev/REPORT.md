@@ -144,9 +144,11 @@ Results of the last run (all on macOS, Apple clang 21):
   null-driver client building a grid with network commands, grid hashes compared every 2
   days, no desync); never over a real network or with several clients. Test console
   commands that bypass the command system are refused in network games.
-- Balance across eras with the merged features was only checked by the headless tests (1950
-  starts, a 2010 carbon game, 2015/2020 plant and renewable games); no long game from 1950 into
-  the carbon era was played to judge the difficulty.
+- Balance across eras is measured with a scripted reasonable player (`gtd_balance`,
+  `tools/balance_matrix.sh`, docs/opengtd/BALANCE.md, decision 68): 10-year games from 1950,
+  1975, 2000 and 2020 stay solvent and reliable and pay back in 2-10 years; the script never
+  reinforces lines, so grids beyond about 240 MW per substation trip lines. No game from 1950
+  into the carbon era was played in one run.
 - The dispatch test grid had to pick a smaller town in 2020 (demand by era makes the largest
   town 1.6x its 1950 demand); plants sized for 1950 towns are small for late-era towns.
 - Translations: only English strings exist for the new features.

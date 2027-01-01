@@ -52,7 +52,7 @@ for f in "$OUT"/*.txt; do
 	}' "$f"
 done
 echo
-echo "| Run | Plant at start | Spent | Net cash (money - loan) at end | Lowest money | Payback year | Profit last year | Sales last year | Fuel | Carbon | Penalties | Regulator | Reliability last year | Population | Peak / firm MW |"
+echo "| Run | Plant at start | Spent | Net cash (money - loan) at end | Lowest money | Payback year | Operating profit last year | Sales last year | Fuel | Carbon | Penalties | Regulator | Reliability last year | Population | Peak / firm MW |"
 echo "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|"
 for f in "$OUT"/*.txt; do
 	awk -v name="$(basename "$f" .txt)" '
@@ -64,7 +64,7 @@ for f in "$OUT"/*.txt; do
 		if (n == 1 || v["money"] + 0 < low) low = v["money"] + 0
 		net = v["money"] - v["loan"]
 		if (n > 1 && payback == "" && net >= 0) payback = v["year"] - 1
-		last = sprintf("%d | %d | %d | %d | %d | %d | %d.%d%% | %d | %d / %d", v["total"], v["sales"], v["fuel"], v["carbon"], v["penalties"], v["regulator"], v["reliability"] / 10, v["reliability"] % 10, v["population"], v["peak_mw"], v["firm_mw"])
+		last = sprintf("%d | %d | %d | %d | %d | %d | %d.%d%% | %d | %d / %d", v["total"] + v["construction"], v["sales"], v["fuel"], v["carbon"], v["penalties"], v["regulator"], v["reliability"] / 10, v["reliability"] % 10, v["population"], v["peak_mw"], v["firm_mw"])
 	}
 	END { printf "| %s | %s | %d | %d | %d | %s | %s |\n", name, plant, spent, net, low, (payback == "" ? "never" : payback), last }' "$f"
 done
