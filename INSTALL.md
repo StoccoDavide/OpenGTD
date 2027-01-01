@@ -128,7 +128,7 @@ current platform. It prints the files it made, which are in `build-release/bundl
   copied into the app bundle, and the bundle is signed ad-hoc. The bundled libraries
   keep the minimum macOS version they were built for, so a DMG built against MacPorts
   or Homebrew usually runs only on the macOS version of the build machine (and newer);
-  the release workflow uses vcpkg with `MACOSX_DEPLOYMENT_TARGET=10.13`. To sign with a
+  the release workflow builds them with vcpkg for macOS 10.15 and newer. To sign with a
   Developer ID, add `-DCPACK_BUNDLE_APPLE_CERT_APP="Developer ID Application: ..."`.
 - **Linux:** a `.deb` on Debian/Ubuntu, an `.rpm` on Fedora/RHEL, and a `.tar.xz` on other
   distributions. `rpmbuild` or `dpkg-dev` must be installed. For the portable archive
