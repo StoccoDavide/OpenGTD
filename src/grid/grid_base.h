@@ -70,6 +70,9 @@ struct GridPlant : GridPlantPool::PoolItem<&_grid_plant_pool> {
 	Fix output = 0; ///< Output of the last hour in MW (negative = charging).
 	Fix gov_gain = 0; ///< Governor gain in MW per Hz of frequency deviation (thermal).
 	uint8_t gov_delay = 0; ///< Governor delay in tenths of a second (thermal).
+	uint16_t outage_hours = 0; ///< Hours until a unit out of service (forced outage or maintenance) is back; 0 = all units available.
+	bool outage_planned = false; ///< The unit out of service is in planned maintenance (not a forced outage).
+	int32_t maint_year = 0; ///< Economy year of the last planned maintenance (0 = not known yet, set at the next grid hour).
 
 	GridPlant(GridPlantID index) : GridPlantPool::PoolItem<&_grid_plant_pool>(index) {}
 	GridPlant(GridPlantID index, GridPlantKind kind, Owner owner, TileIndex tile, IndustryID industry) :
@@ -165,6 +168,8 @@ struct GridMonthStats {
 	uint16_t saidi = 0; ///< Blackout minutes per supplied inhabitant (population weighted town blackout hours).
 	uint16_t ufls = 0; ///< Under-frequency load shedding events.
 	uint16_t collapses = 0; ///< Island collapses.
+	Fix losses = 0; ///< Energy lost in the lines of the company's grid (MWh); bought as generation, so its cost is in the fuel.
+	uint16_t unit_trips = 0; ///< Forced outages of the company's generating units.
 };
 
 struct GridCompanyState {

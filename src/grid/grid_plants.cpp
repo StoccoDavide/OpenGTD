@@ -17,6 +17,7 @@
 #include "grid_sim.h"
 #include "grid_plant_types.h"
 #include "grid_carbon.h"
+#include "../timer/timer_game_economy.h"
 
 #include "../table/strings.h"
 
@@ -28,6 +29,143 @@ static constexpr uint GRID_NIGHT_LAST_HOUR = 5; ///< Storage charges from spare 
 
 /** Output of every plant in the previous hour (derived each hour from the saved outputs, not saved). */
 static std::map<GridPlantID, Fix> _grid_prev_output;
+
+/** Reliability of a technology (DECISIONS 72). */
+struct GridOutageData {
+	uint16_t forced_permille; ///< Forced outage rate: share of the running time a unit is out after a failure, permille (0 = never fails).
+	uint16_t repair_hours; ///< Mean repair time of a forced outage in hours.
+	uint8_t maintenance_days; ///< Days of planned maintenance per year.
+};
+
+/**
+ * Forced outage rates, repair times and planned maintenance per technology, in the order of #GridPlantType.
+ * Typical values of the NERC GADS and UK availability statistics: coal and oil steam units about 4-6 %
+ * forced outage rate with repairs of days and three to four weeks of yearly overhaul (shortened here to
+ * two); gas turbines 2-4 % with short repairs; nuclear about 4 % with repairs of a week and a refuelling
+ * outage of a month; hydro about 2 %. Wind, solar and batteries are many small units whose failures
+ * average out, so they have none here.
+ */
+static const GridOutageData _grid_outage_data[] = {
+	/* forced repair maintenance */
+	{ 40,  72, 14 }, // IndustryThermal (per 40 MW unit)
+	{  0,   0,  0 }, // Wind
+	{  0,   0,  0 }, // Solar
+	{  0,   0,  0 }, // Battery
+	{ 40,  72, 14 }, // Coal
+	{ 40,  48, 10 }, // Oil
+	{ 30,  24,  5 }, // GasOCGT
+	{ 30,  72, 10 }, // GasCCGT
+	{ 20,  48,  7 }, // Hydro
+	{ 40, 168, 28 }, // Nuclear
+	{  0,   0,  0 }, // PumpedHydro
+};
+static_assert(std::size(_grid_outage_data) == to_underlying(GridPlantType::End));
+
+static constexpr uint GRID_INDUSTRY_UNIT_MW = 40; ///< Size of one unit of a map power station (see GridPlant::GetCapacity).
+
+/**
+ * Whether a plant can have outages (forced or planned).
+ * @param p Plant.
+ * @return True for synchronous generators with an outage rate.
+ */
+bool GridPlantHasOutages(const GridPlant *p)
+{
+	return p->kind == GridPlantKind::Thermal && _grid_outage_data[to_underlying(p->type)].forced_permille > 0;
+}
+
+/**
+ * Size of the unit that an outage takes out of service: a map power station has several units of
+ * #GRID_INDUSTRY_UNIT_MW, a player-built plant is one unit.
+ * @param p Plant.
+ * @return MW.
+ */
+Fix GridPlantUnitSize(const GridPlant *p)
+{
+	Fix cap = p->GetCapacity();
+	return p->IsIndustryPlant() ? std::min<Fix>(cap, FixFromInt(GRID_INDUSTRY_UNIT_MW)) : cap;
+}
+
+/**
+ * Capacity that can run this hour: the capacity minus the unit in an outage, if any.
+ * @param p Plant.
+ * @return MW.
+ */
+Fix GridPlantAvailableCapacity(const GridPlant *p)
+{
+	Fix cap = p->GetCapacity();
+	if (p->outage_hours == 0) return cap;
+	return std::max<Fix>(0, cap - GridPlantUnitSize(p));
+}
+
+/**
+ * Whether the planned maintenance of a plant is overdue: it had none in the last or the current year.
+ * An overdue plant fails twice as often.
+ * @param p Plant.
+ * @param year Current economy year.
+ * @return True when overdue.
+ */
+bool GridPlantMaintenanceOverdue(const GridPlant *p, int32_t year)
+{
+	return GridPlantHasOutages(p) && p->maint_year != 0 && p->maint_year < year - 1;
+}
+
+/**
+ * Days of planned maintenance of a plant per year.
+ * @param p Plant.
+ * @return Days (0 = none).
+ */
+uint GridPlantMaintenanceDays(const GridPlant *p)
+{
+	return GridPlantHasOutages(p) ? _grid_outage_data[to_underlying(p->type)].maintenance_days : 0;
+}
+
+/**
+ * Start of a grid hour: count down the outages, and let running units fail at random (forced outages).
+ * Uses the grid's random generator (saved), only for units that ran in the previous hour.
+ * @param year Current economy year.
+ * @return The units that failed this hour, with the output they had.
+ */
+std::vector<GridUnitTrip> GridPlantsForcedOutages(int32_t year)
+{
+	std::vector<GridUnitTrip> trips;
+	for (GridPlant *p : GridPlant::Iterate()) {
+		if (!GridPlantHasOutages(p)) continue;
+		if (p->maint_year == 0) p->maint_year = year;
+		if (p->outage_hours > 0) {
+			p->outage_hours--;
+			if (p->outage_hours == 0) p->outage_planned = false;
+			/* A map power station keeps running with its other units; only one unit is out at a time. */
+			continue;
+		}
+		if (p->output <= 0 || !Company::IsValidID(p->owner)) continue;
+		const GridOutageData &d = _grid_outage_data[to_underlying(p->type)];
+		/* Mean running hours between failures for a forced outage rate f and a repair time r: r (1 - f) / f. */
+		uint32_t mtbf = std::max<uint32_t>(1, d.repair_hours * (1000 - d.forced_permille) / d.forced_permille);
+		if (GridPlantMaintenanceOverdue(p, year)) mtbf = std::max<uint32_t>(1, mtbf / 2);
+		uint units = 1;
+		if (p->IsIndustryPlant()) units = static_cast<uint>(std::max<int64_t>(1, FixToInt(p->GetCapacity()) / GRID_INDUSTRY_UNIT_MW));
+		if (!GridChance(units, mtbf)) continue;
+		p->outage_hours = static_cast<uint16_t>(d.repair_hours / 2 + GridRandom(d.repair_hours + 1));
+		p->outage_planned = false;
+		Fix unit = GridPlantUnitSize(p);
+		Fix cap = p->GetCapacity();
+		/* The failed unit carried its share of the plant's output. */
+		trips.push_back({ p->index, cap > 0 ? FixMul(p->output, FixDiv(unit, cap)) : p->output });
+	}
+	return trips;
+}
+
+/**
+ * Take a plant out for its yearly planned maintenance.
+ * @param p Plant, not in an outage.
+ * @param year Current economy year.
+ */
+void GridPlantStartMaintenance(GridPlant *p, int32_t year)
+{
+	p->outage_hours = static_cast<uint16_t>(GridPlantMaintenanceDays(p) * GRID_HOURS_PER_DAY);
+	p->outage_planned = true;
+	p->maint_year = year;
+}
 
 /**
  * Initialise the operating state of a newly built plant: storage half full, hydro reservoir full,
@@ -186,7 +324,8 @@ Fix GridDispatchPlants(const std::vector<GridPlant *> &plants, Fix load, uint ho
 	for (GridPlant *p : plants) {
 		const GridPlantTypeInfo &info = GetGridPlantTypeInfo(p->type);
 		GridDispatchUnit u{p};
-		Fix cap = p->GetCapacity();
+		/* A unit in an outage is not available. */
+		Fix cap = GridPlantAvailableCapacity(p);
 		auto it = _grid_prev_output.find(p->index);
 		Fix prev = it == _grid_prev_output.end() ? 0 : std::max<Fix>(0, it->second);
 		switch (p->kind) {
@@ -384,6 +523,23 @@ Fix GridDispatchPlants(const std::vector<GridPlant *> &plants, Fix load, uint ho
 }
 
 /**
+ * Lines about the outages of a plant (structure windows).
+ * @param p Plant.
+ * @param lines Output lines.
+ */
+void GridPlantBuildOutageLines(const GridPlant *p, std::vector<std::string> &lines)
+{
+	if (!GridPlantHasOutages(p)) return;
+	if (p->outage_hours > 0) {
+		uint days = (p->outage_hours + GRID_HOURS_PER_DAY - 1) / GRID_HOURS_PER_DAY;
+		lines.push_back(GetString(p->outage_planned ? STR_GRID_PLANT_OUTAGE_PLANNED : STR_GRID_PLANT_OUTAGE_FORCED, FixToInt(GridPlantUnitSize(p)), days));
+	}
+	const GridOutageData &d = _grid_outage_data[to_underlying(p->type)];
+	lines.push_back(GetString(STR_GRID_PLANT_RELIABILITY, d.forced_permille / 10, d.forced_permille % 10, d.maintenance_days));
+	if (GridPlantMaintenanceOverdue(p, TimerGameEconomy::year.base())) lines.push_back(GetString(STR_GRID_PLANT_MAINTENANCE_OVERDUE));
+}
+
+/**
  * One line describing a player-built plant at a substation.
  * @param p Plant.
  * @return The line.
@@ -414,5 +570,6 @@ void GridPlantBuildDetailLines(const GridPlant *p, std::vector<std::string> &lin
 	if (info.kind == GridPlantKind::Thermal) {
 		lines.push_back(GetString(STR_GRID_PLANT_DETAIL_GOVERNOR, FixToInt(p->gov_gain), p->gov_delay / 10, p->gov_delay % 10));
 	}
+	GridPlantBuildOutageLines(p, lines);
 	lines.push_back(GetString(STR_GRID_PLANT_DETAIL_MAINTENANCE, static_cast<Money>(FixToInt(GridPlantMonthlyMaintenance(info.object) * 12))));
 }

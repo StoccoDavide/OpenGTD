@@ -221,6 +221,7 @@ void GridBuildProbeLines(TileIndex tile, std::vector<std::string> &lines)
 			lines.push_back(GetString(STR_GRID_PROBE_PLANT_UNCONNECTED, GRID_PLANT_CONNECT_RADIUS));
 			return;
 		}
+		if (GridPlantIsStranded(gp)) lines.push_back(GetString(STR_GRID_PROBE_PLANT_STRANDED));
 	}
 
 	if (target.bus < 0 && target.branch >= 0) {
@@ -230,6 +231,7 @@ void GridBuildProbeLines(TileIndex tile, std::vector<std::string> &lines)
 		const GridProbeBus &b = p.buses[br.bus_b];
 		lines.push_back(GetString(STR_GRID_PROBE_BRANCH, TileX(a.tile), TileY(a.tile), TileX(b.tile), TileY(b.tile), br.length, br.length * GRID_TILE_LENGTH_M / 100, 1));
 		lines.push_back(GetString(STR_GRID_PROBE_BRANCH_B, FixToInt(br.susceptance)));
+		if (br.in_service) lines.push_back(GetString(STR_GRID_PROBE_BRANCH_LOSS, FixToInt(br.loss * 1000)));
 		lines.push_back(GridProbeBranchLine(br, br.bus_a));
 		lines.push_back(GetString(STR_GRID_PROBE_BRANCH_ENDS, TileX(a.tile), TileY(a.tile), GridFormatAngle(a.theta), TileX(b.tile), TileY(b.tile), GridFormatAngle(b.theta)));
 		return;
@@ -251,6 +253,7 @@ void GridBuildProbeLines(TileIndex tile, std::vector<std::string> &lines)
 	}
 	lines.push_back(GetString(STR_GRID_PROBE_POWER, FixToInt(pb.load), FixToInt(pb.served), FixToInt(pb.gen)));
 	lines.push_back(GetString(STR_GRID_PROBE_ISLAND, FixToInt(isl.load), FixToInt(isl.served), FixToInt(isl.gen)));
+	if (isl.loss > 0) lines.push_back(GetString(STR_GRID_PROBE_LOSSES, FixToInt(pb.loss * 1000), FixToInt(isl.loss * 1000)));
 
 	/* Frequency: the hourly dispatch keeps every island balanced at 50 Hz (shedding load when short); disturbances are simulated separately. */
 	if (isl.load > 0 && isl.served <= 0) {

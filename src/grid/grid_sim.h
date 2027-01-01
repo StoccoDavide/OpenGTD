@@ -25,6 +25,7 @@ struct GridSimStats {
 	uint64_t dynamic_runs = 0; ///< Swing simulations run.
 	uint64_t ufls = 0; ///< Under-frequency load shedding events.
 	uint64_t collapses = 0; ///< Island collapses caused by instability.
+	uint64_t unit_trips = 0; ///< Forced outages of generating units.
 	uint64_t tutorial_steps_done = 0; ///< Tutorial steps completed.
 	Fix fuel_delivered = 0; ///< Fuel delivered by vehicles to power stations with a grid plant (tonnes).
 	Fix fuel_from_stock = 0; ///< Fuel burnt from delivered stock (tonnes).
@@ -59,7 +60,8 @@ struct GridProbeBus {
 	Fix load = 0; ///< Demand (MW).
 	Fix served = 0; ///< Served demand (MW).
 	Fix gen = 0; ///< Generation (MW, negative when storage charges).
-	Fix injection = 0; ///< Net injection (generation - served) in the flow solve (MW); load shedding after a disturbance is not included.
+	Fix injection = 0; ///< Net injection (generation - served - losses) in the flow solve (MW); load shedding after a disturbance is not included.
+	Fix loss = 0; ///< Line losses drawn at this bus (half of each of its branches, estimated from the previous hour) (MW).
 	std::vector<GridPlantID> plants; ///< Plants connected to this bus.
 };
 
@@ -74,6 +76,7 @@ struct GridProbeBranch {
 	Fix flow = 0; ///< Flow from bus_a to bus_b in MW, as solved: susceptance * (theta_a - theta_b - phase_shift).
 	Fix temperature = 0; ///< Highest conductor heating of its spans (1.0 = heating of a line at its rating).
 	bool in_service = false; ///< Whether the branch was in service in the final solve of the hour.
+	Fix loss = 0; ///< I^2 R losses at the solved flow (MW).
 	std::vector<GridSpanID> spans; ///< Spans of the branch, from bus_a to bus_b.
 };
 
@@ -84,6 +87,7 @@ struct GridProbeIsland {
 	Fix load = 0; ///< Total demand (MW).
 	Fix served = 0; ///< Total served demand (MW).
 	Fix gen = 0; ///< Total generation (MW).
+	Fix loss = 0; ///< Total line losses (MW).
 };
 
 /** Read-only copy of the last hour's electrical solution, for the probe tool, the phase overlay and tests. */
@@ -120,9 +124,12 @@ bool GridIsPowerStation(const Industry *ind);
 bool GridGetBusHour(TileIndex tile, Fix &load, Fix &served, Fix &gen);
 std::vector<GridPlantID> GridGetBusPlants(TileIndex tile);
 void GridSimForgetPlant(GridPlantID id);
-TileIndex GridFindPlantSubstation(const GridPlant *p);
+TileIndex GridFindPlantSubstation(const GridPlant *p, const std::set<TileIndex> *reach = nullptr);
+std::set<TileIndex> GridSubstationsReachingLoad();
+bool GridPlantIsStranded(const GridPlant *p, const std::set<TileIndex> *reach = nullptr);
 std::vector<TownID> GridGetBusTowns(TileIndex tile);
 void GridBuildStructureLines(TileIndex tile, std::vector<std::string> &lines);
+void GridBuildRealismOverviewLines(CompanyID company, std::vector<std::string> &lines);
 
 /* grid_economy.cpp */
 Fix GridMoneyUnit();

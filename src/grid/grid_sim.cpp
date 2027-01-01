@@ -28,6 +28,7 @@
 #include "../timer/timer.h"
 #include "../timer/timer_game_tick.h"
 #include "../timer/timer_game_economy.h"
+#include "../timer/timer_game_calendar.h"
 #include "../debug.h"
 #include "../settings_type.h"
 #include "grid.h"
@@ -126,6 +127,7 @@ struct GridTopoBranch {
 	Fix rating = 0; ///< Lowest thermal limit of the spans in MW.
 	std::vector<std::pair<GridSpanID, bool>> spans; ///< Spans and whether they point from bus_a to bus_b.
 	int32_t phase_shift = 0; ///< Phase shift of the branch in milliradians.
+	uint64_t loss_coeff = 0; ///< Sum of the loss coefficients of the spans (#GridLineLossCoefficient): losses in MW are this times the flow squared, over #GRID_LOSS_COEFF_SCALE.
 };
 
 /** Electrical topology derived from the structures and spans. Not saved; rebuilt when dirty. */
@@ -187,36 +189,153 @@ static uint DistanceToIndustry(const Industry *ind, TileIndex tile)
 }
 
 /**
- * Substation a plant is connected to. Only uses the saved game state (not the cached topology),
- * so commands can use it: substations are visited in object pool order, like the buses of the topology.
- * A power station industry connects to the closest substation of any company, but stays with its
- * owner as long as that owner has a substation in range; other plants connect to the closest
- * substation of their owner.
- * @param p Plant; a power station industry plant must have a valid industry.
+ * Closest substation of any owner to a town centre, from the saved game state only (object pool order, lowest tile on ties),
+ * exactly as the topology attaches towns.
+ * @param tile Town centre.
  * @return The substation tile or INVALID_TILE.
  */
-TileIndex GridFindPlantSubstation(const GridPlant *p)
+static TileIndex GridFindTownSubstation(TileIndex tile)
 {
-	const Industry *ind = p->IsIndustryPlant() ? Industry::Get(p->industry) : nullptr;
-	TileIndex sub = INVALID_TILE;
-	uint best = UINT_MAX;
+	TileIndex best = INVALID_TILE;
+	uint best_dist = UINT_MAX;
 	for (const Object *o : Object::Iterate()) {
 		if (o->type != OBJECT_SUBSTATION) continue;
 		TileIndex s = o->location.tile;
-		if (ind == nullptr && p->owner != INVALID_OWNER && GetTileOwner(s) != p->owner) continue;
-		uint d = ind != nullptr ? DistanceToIndustry(ind, s) : DistanceMax(p->tile, s);
-		if (d <= GRID_PLANT_CONNECT_RADIUS && (d < best || (d == best && s < sub))) {
-			best = d;
-			sub = s;
+		uint d = DistanceMax(tile, s);
+		if (d <= GRID_TOWN_CONNECT_RADIUS && (d < best_dist || (d == best_dist && s < best))) {
+			best = s;
+			best_dist = d;
 		}
 	}
-	if (ind != nullptr && sub != INVALID_TILE && p->owner != INVALID_OWNER && p->owner != GetTileOwner(sub)) {
-		for (const Object *o : Object::Iterate()) {
-			TileIndex s = o->location.tile;
-			if (o->type == OBJECT_SUBSTATION && GetTileOwner(s) == p->owner && DistanceToIndustry(ind, s) <= GRID_PLANT_CONNECT_RADIUS) return s;
+	return best;
+}
+
+/**
+ * Substations that reach a customer: their lines (in service or tripped) connect them, through any
+ * pylons and substations, to a substation that serves a town or an industry, or that has an
+ * interconnector. Computed from the saved game state only, so commands can use it (DECISIONS 68).
+ * Tripped lines count: a plant does not move to another substation while a line is open.
+ * @return The substation tiles.
+ */
+std::set<TileIndex> GridSubstationsReachingLoad()
+{
+	/* Connected groups of structures, by their spans. */
+	std::map<TileIndex, TileIndex> parent;
+	auto find = [&](TileIndex t) {
+		auto it = parent.find(t);
+		if (it == parent.end()) return t;
+		TileIndex root = t;
+		while (true) {
+			auto r = parent.find(root);
+			if (r == parent.end() || r->second == root) break;
+			root = r->second;
 		}
+		return root;
+	};
+	for (const GridSpan *s : GridSpan::Iterate()) {
+		TileIndex a = find(s->tile_a), b = find(s->tile_b);
+		if (a == b) continue;
+		/* The larger tile joins the smaller one: the groups do not depend on the pool order of the spans. */
+		if (a < b) std::swap(a, b);
+		parent[a] = b;
+		if (!parent.contains(b)) parent[b] = b;
+	}
+
+	std::set<TileIndex> with_load;
+	for (const Town *town : Town::Iterate()) {
+		TileIndex s = GridFindTownSubstation(town->xy);
+		if (s != INVALID_TILE) with_load.insert(find(s));
+	}
+	for (const Industry *ind : Industry::Iterate()) {
+		if (GridIsPowerStation(ind)) continue;
+		TileIndex best = INVALID_TILE;
+		uint best_dist = UINT_MAX;
+		for (const Object *o : Object::Iterate()) {
+			if (o->type != OBJECT_SUBSTATION) continue;
+			TileIndex s = o->location.tile;
+			uint d = DistanceToIndustry(ind, s);
+			if (d <= GRID_INDUSTRY_CONNECT_RADIUS && (d < best_dist || (d == best_dist && s < best))) {
+				best_dist = d;
+				best = s;
+			}
+		}
+		if (best != INVALID_TILE) with_load.insert(find(best));
+	}
+	for (const auto &[tile, ic] : _grid_interconnectors) with_load.insert(find(tile));
+
+	std::set<TileIndex> result;
+	for (const Object *o : Object::Iterate()) {
+		if (o->type == OBJECT_SUBSTATION && with_load.contains(find(o->location.tile))) result.insert(o->location.tile);
+	}
+	return result;
+}
+
+/**
+ * Substation a plant is connected to. Only uses the saved game state (not the cached topology),
+ * so commands can use it: substations are visited in object pool order, like the buses of the topology.
+ * Among the substations in range, one whose lines reach a customer (#GridSubstationsReachingLoad) is
+ * preferred over a closer one without; only when none in range reaches a customer does the plant join
+ * the closest, and it is then stranded (#GridPlantIsStranded).
+ * A power station industry connects to such a substation of any company, but stays with its
+ * owner as long as that owner has a substation in range; other plants connect to a substation of their owner.
+ * @param p Plant; a power station industry plant must have a valid industry.
+ * @param reach Substations reaching a customer, or nullptr to compute them.
+ * @return The substation tile or INVALID_TILE.
+ */
+TileIndex GridFindPlantSubstation(const GridPlant *p, const std::set<TileIndex> *reach)
+{
+	std::set<TileIndex> own_reach;
+	if (reach == nullptr) {
+		own_reach = GridSubstationsReachingLoad();
+		reach = &own_reach;
+	}
+	const Industry *ind = p->IsIndustryPlant() ? Industry::Get(p->industry) : nullptr;
+	/* Best candidate of an owner (or any owner): a substation reaching a customer first, then the closest. */
+	auto best_of = [&](Owner owner) {
+		TileIndex sub = INVALID_TILE;
+		uint best = UINT_MAX;
+		bool best_reaches = false;
+		for (const Object *o : Object::Iterate()) {
+			if (o->type != OBJECT_SUBSTATION) continue;
+			TileIndex s = o->location.tile;
+			if (owner != INVALID_OWNER && GetTileOwner(s) != owner) continue;
+			uint d = ind != nullptr ? DistanceToIndustry(ind, s) : DistanceMax(p->tile, s);
+			if (d > GRID_PLANT_CONNECT_RADIUS) continue;
+			bool reaches = reach->contains(s);
+			if (sub == INVALID_TILE || (reaches && !best_reaches) || (reaches == best_reaches && (d < best || (d == best && s < sub)))) {
+				best = d;
+				sub = s;
+				best_reaches = reaches;
+			}
+		}
+		return sub;
+	};
+	TileIndex sub = best_of(ind != nullptr ? INVALID_OWNER : p->owner);
+	if (ind != nullptr && sub != INVALID_TILE && p->owner != INVALID_OWNER && p->owner != GetTileOwner(sub)) {
+		TileIndex own = best_of(p->owner);
+		if (own != INVALID_TILE) return own;
 	}
 	return sub;
+}
+
+/**
+ * Whether a plant is stranded: it joins a substation, but no line connects that substation to any
+ * customer (town, industry or interconnector). A stranded plant produces nothing and is not available capacity.
+ * Uses the saved game state only.
+ * @param p Plant.
+ * @param reach Substations reaching a customer, or nullptr to compute them.
+ * @return True when stranded (false when it has no substation at all, or when its substation reaches a customer).
+ */
+bool GridPlantIsStranded(const GridPlant *p, const std::set<TileIndex> *reach)
+{
+	std::set<TileIndex> own_reach;
+	if (reach == nullptr) {
+		own_reach = GridSubstationsReachingLoad();
+		reach = &own_reach;
+	}
+	if (p->IsIndustryPlant() && !Industry::IsValidID(p->industry)) return false;
+	TileIndex sub = GridFindPlantSubstation(p, reach);
+	return sub != INVALID_TILE && !reach->contains(sub);
 }
 
 /** Rebuild the electrical topology, plant ownership and load attachments. */
@@ -264,6 +383,7 @@ static void GridRebuildTopology()
 				br.spans.emplace_back(cur->index, cur->tile_a == prev);
 				br.length += cur->GetLength();
 				br.reactance += static_cast<uint64_t>(cur->GetLength()) * GetGridLineTypeSpec(cur->line_type).reactance;
+				br.loss_coeff += GridLineLossCoefficient(cur->line_type, cur->GetLength());
 				Fix rating = GridLineTypeRating(cur->line_type);
 				br.rating = br.spans.size() == 1 ? rating : std::min(br.rating, rating);
 				if (cur->flags.Test(GridSpanFlag::PhaseShifter)) br.phase_shift += (cur->tile_a == prev) ? cur->phase_shift : -cur->phase_shift;
@@ -310,8 +430,9 @@ static void GridRebuildTopology()
 		p->gov_delay = 2;
 	}
 
+	std::set<TileIndex> reach = GridSubstationsReachingLoad();
 	for (GridPlant *p : GridPlant::Iterate()) {
-		TileIndex sub = GridFindPlantSubstation(p);
+		TileIndex sub = GridFindPlantSubstation(p, &reach);
 		/* Without a substation in range nobody runs (and pays for) the power station. */
 		if (p->IsIndustryPlant()) p->owner = sub != INVALID_TILE ? GetTileOwner(sub) : INVALID_OWNER;
 		if (sub != INVALID_TILE) t.bus_plants[t.bus_of_tile[sub]].push_back(p->index);
@@ -377,7 +498,26 @@ struct GridBusHour {
 	Fix load = 0; ///< Demand (MW).
 	Fix served = 0; ///< Served demand (MW).
 	Fix gen = 0; ///< Generation (MW, negative for charging storage).
+	Fix loss = 0; ///< Line losses assigned to the bus (half of each of its branches), estimated from the flows of the previous hour (MW).
+	Fix loss_served = 0; ///< Part of #loss covered by generation (MW).
 };
+
+/**
+ * I^2 R losses of a branch.
+ * @param coeff Loss coefficient of the branch (#GridTopoBranch::loss_coeff).
+ * @param flow Flow in MW.
+ * @return Losses in MW (at most half the flow).
+ */
+static Fix GridBranchLoss(uint64_t coeff, Fix flow)
+{
+	if (coeff == 0 || flow == 0) return 0;
+	Fix a = FixAbs(flow);
+	/* Flow squared in fixed point, divided by 1000 so that the product with the coefficient fits. */
+	uint64_t p2 = static_cast<uint64_t>(FixMul(a, a)) / 1000;
+	if (p2 != 0 && coeff > UINT64_MAX / p2) return a / 2;
+	Fix loss = static_cast<Fix>(p2 * coeff / (GRID_LOSS_COEFF_SCALE / 1000));
+	return std::min(loss, a / 2);
+}
 
 static std::vector<GridBusHour> _grid_bus_hour; ///< Results of the last hour per bus.
 
@@ -390,10 +530,11 @@ static std::vector<GridBusHour> _grid_bus_hour; ///< Results of the last hour pe
 static void GridDispatchHourIsland(const std::vector<uint32_t> &buses, uint hour, std::vector<Fix> &injections)
 {
 	const GridTopology &t = _grid_topo;
-	Fix load = 0, link = 0;
+	Fix load = 0, link = 0, loss = 0;
 	std::vector<GridPlant *> plants;
 	for (uint32_t b : buses) {
 		load += _grid_bus_hour[b].load;
+		loss += _grid_bus_hour[b].loss;
 		link += GridInterconnectorCapacityAt(t.bus_tiles[b], t.bus_owner[b]);
 		for (GridPlantID id : t.bus_plants[b]) plants.push_back(GridPlant::Get(id));
 	}
@@ -401,12 +542,16 @@ static void GridDispatchHourIsland(const std::vector<uint32_t> &buses, uint hour
 	/* Merit order dispatch of the island with its interconnectors as a source at the market price; sets the output of every plant. */
 	Fix price = link > 0 ? GridMarketPrice(hour) : 0;
 	Fix trade = 0;
-	Fix supplied = GridDispatchPlants(plants, load, hour, link, price, &trade);
+	/* The line losses are generated like load; customers get what is left once they are covered. */
+	Fix supplied = GridDispatchPlants(plants, load + loss, hour, link, price, &trade);
+	Fix loss_supplied = std::min(loss, supplied);
+	Fix customers = supplied - loss_supplied;
 
 	/* Served load and generation per bus. */
 	for (uint32_t b : buses) {
 		GridBusHour &bh = _grid_bus_hour[b];
-		bh.served = load > 0 ? FixMul(bh.load, FixDiv(supplied, load)) : 0;
+		bh.served = load > 0 ? FixMul(bh.load, FixDiv(customers, load)) : 0;
+		bh.loss_served = loss > 0 ? FixMul(bh.loss, FixDiv(loss_supplied, loss)) : 0;
 		bh.gen = 0;
 		for (GridPlantID id : t.bus_plants[b]) bh.gen += GridPlant::Get(id)->output;
 		/* Interconnectors share the trade in proportion to their capacity. */
@@ -422,7 +567,7 @@ static void GridDispatchHourIsland(const std::vector<uint32_t> &buses, uint hour
 	Fix sum = 0;
 	uint32_t slack = buses.front();
 	for (uint32_t b : buses) {
-		injections[b] = _grid_bus_hour[b].gen - _grid_bus_hour[b].served;
+		injections[b] = _grid_bus_hour[b].gen - _grid_bus_hour[b].served - _grid_bus_hour[b].loss_served;
 		sum += injections[b];
 		if (_grid_bus_hour[b].gen > _grid_bus_hour[slack].gen) slack = b;
 	}
@@ -548,12 +693,14 @@ static void GridRecordProbe(const std::vector<GridFlowBranch> &branches, const s
 		pb.load = _grid_bus_hour[b].load;
 		pb.served = _grid_bus_hour[b].served;
 		pb.gen = _grid_bus_hour[b].gen;
+		pb.loss = _grid_bus_hour[b].loss_served;
 		pb.plants = t.bus_plants[b];
 		GridProbeIsland &pi = p.islands[pb.island];
 		pi.num_buses++;
 		pi.load += pb.load;
 		pi.served += pb.served;
 		pi.gen += pb.gen;
+		pi.loss += pb.loss;
 	}
 	p.branches.resize(t.branches.size());
 	for (size_t i = 0; i < t.branches.size() && i < branches.size(); i++) {
@@ -567,6 +714,7 @@ static void GridRecordProbe(const std::vector<GridFlowBranch> &branches, const s
 		pb.rating = branches[i].rating;
 		pb.flow = i < flows.size() ? flows[i] : 0;
 		pb.in_service = branches[i].in_service;
+		pb.loss = pb.in_service ? GridBranchLoss(br.loss_coeff, pb.flow) : 0;
 		for (auto [id, forward] : br.spans) {
 			pb.spans.push_back(id);
 			pb.temperature = std::max(pb.temperature, GridSpan::Get(id)->temperature);
@@ -633,9 +781,10 @@ static Fix GridPlantInertia(Fix cap)
  * @param faulted Branches opened during this hour.
  * @param pre_hour Bus results of the first solve of the hour (pre-fault dispatch).
  * @param pre_output Plant outputs of the first solve of the hour.
+ * @param unit_trips Generating units that failed at the start of the hour: bus and the output they had (MW).
  */
 static void GridRunDynamics(uint hour, const std::vector<GridFlowBranch> &pre_branches, const std::vector<bool> &faulted,
-		const std::vector<GridBusHour> &pre_hour, const std::vector<std::pair<GridPlantID, Fix>> &pre_output)
+		const std::vector<GridBusHour> &pre_hour, const std::vector<std::pair<GridPlantID, Fix>> &pre_output, const std::vector<std::pair<uint32_t, Fix>> &unit_trips)
 {
 	const GridTopology &t = _grid_topo;
 	uint32_t n = static_cast<uint32_t>(t.bus_tiles.size());
@@ -665,7 +814,7 @@ static void GridRunDynamics(uint hour, const std::vector<GridFlowBranch> &pre_br
 
 		std::vector<GridDynMachine> machines;
 		std::vector<Fix> load_after(island.size(), 0), load_before(island.size(), 0);
-		Fix total_load = 0, ramp = 0;
+		Fix total_load = 0, ramp = 0, lost = 0;
 		for (uint32_t b : island) {
 			int lb = local[b];
 			Fix inverter = 0;
@@ -673,14 +822,16 @@ static void GridRunDynamics(uint hour, const std::vector<GridFlowBranch> &pre_br
 				const GridPlant *p = GridPlant::Get(id);
 				Fix out = output.contains(id) ? output[id] : 0;
 				if (p->kind == GridPlantKind::Thermal) {
-					if (p->GetCapacity() <= 0) continue;
+					/* Units in an outage have stopped: no inertia, no governor. */
+					Fix cap = GridPlantAvailableCapacity(p);
+					if (cap <= 0) continue;
 					GridDynMachine m;
 					m.bus = lb;
-					m.M = GridPlantInertia(p->GetCapacity());
-					m.D = p->GetCapacity() * 2 / 314; // damper windings: 2 per unit
+					m.M = GridPlantInertia(cap);
+					m.D = cap * 2 / 314; // damper windings: 2 per unit
 					m.Pm0 = out;
 					m.Pref = out;
-					m.Pmax = p->GetCapacity();
+					m.Pmax = cap;
 					m.K = FixDiv(p->gov_gain, FIX_TWO_PI);
 					m.T = FixFromRatio(1, 2);
 					m.delay_steps = p->gov_delay * 5; // tenths of a second at h = 0.02 s
@@ -689,10 +840,21 @@ static void GridRunDynamics(uint hour, const std::vector<GridFlowBranch> &pre_br
 					inverter += out;
 				}
 			}
+			/* The line losses are a load too. */
 			Fix served = pre_hour[b].served;
-			load_after[lb] = served - inverter;
-			Fix before = curve > 0 ? FixMul(served, FixDiv(prev_curve, curve)) : served;
-			load_before[lb] = before - inverter;
+			Fix loss = pre_hour[b].loss_served;
+			load_after[lb] = served + loss - inverter;
+			/* Secondary control (AGC) and the scheduled dispatch follow the hourly change of the demand;
+			 * only the unforeseen part, a quarter of it, is a sudden step for the governors (DECISIONS 72). */
+			Fix scheduled = curve > 0 ? FixMul(served, FixDiv(prev_curve, curve)) : served;
+			Fix before = served - (served - scheduled) / 4;
+			load_before[lb] = before + loss - inverter;
+			/* A failed unit fed the load until the start of the hour. */
+			for (const auto &[bus, mw] : unit_trips) {
+				if (bus != b) continue;
+				load_before[lb] -= mw;
+				lost += mw;
+			}
 			Fix link = GridInterconnectorCapacityAt(t.bus_tiles[b], t.bus_owner[b]);
 			if (link > 0) {
 				/* The neighbouring grid is a strong frequency reference: a machine with a large inertia and
@@ -719,8 +881,9 @@ static void GridRunDynamics(uint hour, const std::vector<GridFlowBranch> &pre_br
 			ramp += served - before;
 		}
 		if (machines.empty()) continue;
-		bool big_ramp = total_load > 0 && FixAbs(ramp) * 100 > total_load * 8;
-		if (!fault && !big_ramp) continue;
+		/* Disturbances: line faults and trips, failed units, and a fast change of the demand (8 % of the load in the hour). */
+		bool big_ramp = total_load > 0 && FixAbs(ramp) * 4 * 100 > total_load * 8;
+		if (!fault && !big_ramp && lost <= 0) continue;
 
 		/* The machines were dispatched for the load after the ramp; before it they carried the earlier load. */
 		Fix net_before = 0, net_after = 0;
@@ -788,6 +951,91 @@ static void GridRunDynamics(uint hour, const std::vector<GridFlowBranch> &pre_br
 			}
 		}
 		_grid_last_event = { t.bus_tiles[island.front()], res.nadir, res.zenith, res.damping_ratio_estimate, res.unstable, ufls, res.coi_freq_dev };
+	}
+}
+
+/**
+ * Whether the current month is in the low-demand season, when plants do their planned maintenance:
+ * its daily peak demand is not above the average of the daily peaks of the twelve months of the year.
+ * @return True in the maintenance season.
+ */
+static bool GridIsMaintenanceSeason()
+{
+	uint climate = std::min<uint>(to_underlying(_settings_game.game_creation.landscape), GRID_DEMAND_CLIMATES - 1);
+	int32_t year = TimerGameCalendar::year.base();
+	Fix sum = 0;
+	for (uint m = 0; m < 12; m++) sum += GridDemandDailyPeakAt(year, m, climate);
+	return GridDemandDailyPeakAt(year, TimerGameCalendar::month, climate) * 12 <= sum;
+}
+
+/**
+ * Start the planned maintenance of plants, once a day in the low-demand season: in every island, the
+ * plant whose maintenance is longest due goes out when the rest of the island's dispatchable capacity
+ * (and interconnectors) still covers today's peak demand with a 10 % margin. A plant that never gets a
+ * window (no spare capacity) becomes overdue and fails twice as often (DECISIONS 72).
+ * @param branches Solver branches in their current service state.
+ * @param year Current economy year.
+ */
+static void GridPlanMaintenance(const std::vector<GridFlowBranch> &branches, int32_t year)
+{
+	if (!GridIsMaintenanceSeason()) return;
+	const GridTopology &t = _grid_topo;
+	uint32_t n = static_cast<uint32_t>(t.bus_tiles.size());
+	Fix peak_factor = GridDemandDailyPeakNow();
+	for (const std::vector<uint32_t> &island : GridFindIslands(n, branches)) {
+		Fix peak = 0, firm = 0;
+		GridPlant *candidate = nullptr;
+		for (uint32_t b : island) {
+			for (TownID tid : t.bus_towns[b]) {
+				const Town *town = Town::GetIfValid(tid);
+				if (town != nullptr) peak += FixMul(GridTownPeakDemand(town), peak_factor);
+			}
+			for (IndustryID iid : t.bus_industries[b]) {
+				const Industry *ind = Industry::GetIfValid(iid);
+				if (ind != nullptr) peak += GridIndustryDemandNow(ind);
+			}
+			firm += GridInterconnectorCapacityAt(t.bus_tiles[b], t.bus_owner[b]);
+			for (GridPlantID id : t.bus_plants[b]) {
+				GridPlant *p = GridPlant::Get(id);
+				if (p->kind != GridPlantKind::Thermal) continue;
+				firm += GridPlantAvailableCapacity(p);
+				if (!GridPlantHasOutages(p) || p->outage_hours > 0 || p->maint_year >= year || !Company::IsValidID(p->owner)) continue;
+				if (candidate == nullptr || p->maint_year < candidate->maint_year || (p->maint_year == candidate->maint_year && p->index < candidate->index)) candidate = p;
+			}
+		}
+		if (candidate == nullptr) continue;
+		if ((firm - GridPlantUnitSize(candidate)) * 100 < peak * 110) continue;
+		GridPlantStartMaintenance(candidate, year);
+		Debug(Facility::Grid, Severity::Debug1, "maintenance of plant {} for {} days", candidate->index.base(), GridPlantMaintenanceDays(candidate));
+	}
+}
+
+/**
+ * Let generating units fail (forced outages) at the start of the hour, count them and tell the owner.
+ * @param[out] unit_trips Bus and output of every unit that failed.
+ */
+static void GridForcedOutages(std::vector<std::pair<uint32_t, Fix>> &unit_trips)
+{
+	const GridTopology &t = _grid_topo;
+	std::vector<GridUnitTrip> trips = GridPlantsForcedOutages(TimerGameEconomy::year.base());
+	if (trips.empty()) return;
+	std::map<GridPlantID, uint32_t> bus_of_plant;
+	for (uint32_t b = 0; b < t.bus_plants.size(); b++) {
+		for (GridPlantID id : t.bus_plants[b]) bus_of_plant[id] = b;
+	}
+	for (const GridUnitTrip &trip : trips) {
+		const GridPlant *p = GridPlant::Get(trip.plant);
+		_grid_stats.unit_trips++;
+		if (Company::IsValidID(p->owner)) GridGetCompanyState(p->owner).cur_stats.unit_trips++;
+		auto it = bus_of_plant.find(trip.plant);
+		if (it != bus_of_plant.end()) unit_trips.emplace_back(it->second, trip.mw);
+		Debug(Facility::Grid, Severity::Debug1, "unit of plant {} failed: {} MW for {} hours", trip.plant.base(), FixToInt(trip.mw), p->outage_hours);
+		if (p->owner == _local_company) {
+			const Town *town = ClosestTownFromTile(p->tile, UINT_MAX);
+			if (town != nullptr) {
+				AddTileNewsItem(GetEncodedString(STR_NEWS_GRID_UNIT_FAILED, town->index, FixToInt(GridPlantUnitSize(p)), (p->outage_hours + GRID_HOURS_PER_DAY - 1) / GRID_HOURS_PER_DAY), NewsType::Accident, p->tile);
+			}
+		}
 	}
 }
 
@@ -869,7 +1117,19 @@ void GridRunHour(uint hour)
 			if (ind != nullptr) _grid_bus_hour[b].load += GridIndustryDemandNow(ind);
 		}
 	}
+	/* Line losses, estimated from the flows of the previous hour (saved on the spans), half at each end of a branch. */
+	for (const GridTopoBranch &br : t.branches) {
+		bool in_service = true;
+		for (auto [id, forward] : br.spans) in_service &= GridSpan::Get(id)->IsInService();
+		if (!in_service || br.spans.empty()) continue;
+		Fix loss = GridBranchLoss(br.loss_coeff, GridSpan::Get(br.spans.front().first)->flow);
+		_grid_bus_hour[br.bus_a].loss += loss / 2;
+		_grid_bus_hour[br.bus_b].loss += loss - loss / 2;
+	}
 	GridPlantsBeginHour(hour);
+	/* Forced outages of units that ran in the last hour; a failure is a disturbance for the frequency dynamics. */
+	std::vector<std::pair<uint32_t, Fix>> unit_trips;
+	GridForcedOutages(unit_trips);
 	for (GridPlant *p : GridPlant::Iterate()) p->output = 0;
 	for (auto &[tile, ic] : _grid_interconnectors) ic.flow = 0;
 
@@ -889,6 +1149,7 @@ void GridRunHour(uint hour)
 			faulted[i] = true;
 		}
 	}
+	if (hour == 0) GridPlanMaintenance(branches, TimerGameEconomy::year.base());
 	std::vector<GridBusHour> pre_hour;
 	std::vector<std::pair<GridPlantID, Fix>> pre_output;
 	std::vector<Fix> flows;
@@ -930,7 +1191,7 @@ void GridRunHour(uint hour)
 	}
 
 	/* Frequency dynamics after faults and fast load changes. */
-	GridRunDynamics(hour, pre_branches, faulted, pre_hour, pre_output);
+	GridRunDynamics(hour, pre_branches, faulted, pre_hour, pre_output, unit_trips);
 	GridInterconnectorsAccountHour();
 	GridRecordProbe(branches, flows);
 
@@ -989,6 +1250,7 @@ void GridRunHour(uint hour)
 			is.month_served += bh.load > 0 ? FixMul(demand, FixDiv(bh.served, bh.load)) : 0;
 		}
 		GridAccountBusHour(b, t.bus_owner[b], bh.served);
+		if (Company::IsValidID(t.bus_owner[b])) GridGetCompanyState(t.bus_owner[b]).cur_stats.losses += bh.loss_served;
 		if (Company::IsValidID(t.bus_owner[b]) && bh.load > 0) {
 			GridMonthStats &st = GridGetCompanyState(t.bus_owner[b]).cur_stats;
 			st.demand += bh.load;
@@ -1117,6 +1379,36 @@ void GridSimInitialize()
 }
 
 /**
+ * Overview lines about the losses, outages and stranded plants of a company.
+ * @param company Company.
+ * @param lines Output lines.
+ */
+void GridBuildRealismOverviewLines(CompanyID company, std::vector<std::string> &lines)
+{
+	const GridCompanyState &cs = GridFindCompanyState(company);
+	if (cs.num_old_stats > 0) {
+		const GridMonthStats &st = cs.old_stats[0];
+		Fix sent = st.served + st.losses;
+		uint permille = sent > 0 ? static_cast<uint>(FixToInt(FixDiv(st.losses, sent) * 1000)) : 0;
+		lines.push_back(GetString(STR_GRID_OVERVIEW_LOSSES, FixToInt(st.losses), permille / 10, permille % 10, st.unit_trips));
+	}
+	Fix failed = 0, planned = 0, stranded = 0;
+	bool any = false;
+	for (const GridPlant *p : GridPlant::Iterate()) {
+		if (p->owner != company) continue;
+		any = true;
+		if (p->outage_hours > 0) (p->outage_planned ? planned : failed) += GridPlantUnitSize(p);
+	}
+	if (!any) return;
+	if (failed > 0 || planned > 0) lines.push_back(GetString(STR_GRID_OVERVIEW_OUTAGES, FixToInt(failed), FixToInt(planned)));
+	std::set<TileIndex> reach = GridSubstationsReachingLoad();
+	for (const GridPlant *p : GridPlant::Iterate()) {
+		if (p->owner == company && GridPlantIsStranded(p, &reach)) stranded += p->GetCapacity();
+	}
+	if (stranded > 0) lines.push_back(GetString(STR_GRID_OVERVIEW_STRANDED, FixToInt(stranded)));
+}
+
+/**
  * Build the text lines describing a grid structure.
  * @param tile Structure tile.
  * @param lines Output lines.
@@ -1144,7 +1436,11 @@ void GridBuildStructureLines(TileIndex tile, std::vector<std::string> &lines)
 		if (bit != _grid_topo.bus_of_tile.end() && !_grid_topo.bus_industries[bit->second].empty()) {
 			lines.push_back(GetString(STR_GRID_STRUCTURE_INDUSTRY_LOADS, _grid_topo.bus_industries[bit->second].size()));
 		}
-		for (GridPlantID id : GridGetBusPlants(tile)) {
+		std::vector<GridPlantID> bus_plants = GridGetBusPlants(tile);
+		if (type == OBJECT_SUBSTATION && !bus_plants.empty() && !GridSubstationsReachingLoad().contains(tile)) {
+			lines.push_back(GetString(STR_GRID_STRUCTURE_PLANT_STRANDED));
+		}
+		for (GridPlantID id : bus_plants) {
 			const GridPlant *p = GridPlant::Get(id);
 			if (p->type >= GridPlantType::Coal) {
 				lines.push_back(GridPlantSummaryLine(p));
@@ -1153,6 +1449,7 @@ void GridBuildStructureLines(TileIndex tile, std::vector<std::string> &lines)
 			switch (p->kind) {
 				case GridPlantKind::Thermal:
 					lines.push_back(GetString(STR_GRID_STRUCTURE_PLANT_THERMAL, p->industry, FixToInt(p->output), FixToInt(p->GetCapacity()), FixToInt(p->fuel), FixToInt(p->gov_gain), p->gov_delay / 10, p->gov_delay % 10));
+					GridPlantBuildOutageLines(p, lines);
 					break;
 				case GridPlantKind::Wind:
 					lines.push_back(GetString(STR_GRID_STRUCTURE_PLANT_WIND, FixToInt(p->output), FixToInt(p->GetCapacity())));
@@ -1185,6 +1482,8 @@ void GridBuildStructureLines(TileIndex tile, std::vector<std::string> &lines)
 		if (p->tile != tile || p->IsIndustryPlant()) continue;
 		if (FindClosestSubstation(tile, GRID_PLANT_CONNECT_RADIUS, p->owner) == INVALID_TILE) {
 			lines.push_back(GetString(STR_GRID_STRUCTURE_PLANT_UNCONNECTED, GRID_PLANT_CONNECT_RADIUS));
+		} else if (GridPlantIsStranded(p)) {
+			lines.push_back(GetString(STR_GRID_STRUCTURE_PLANT_STRANDED));
 		}
 		if (p->type >= GridPlantType::Coal) {
 			GridPlantBuildDetailLines(p, lines);

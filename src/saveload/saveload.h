@@ -436,6 +436,7 @@ enum class SaveLoadVersion : uint16_t {
 	GridLineTypes, ///< Saveload version: 377, OpenGTD\n Line types of spans and interconnectors at the map edges.
 	GridPlayerPlants, ///< Saveload version: 378, OpenGTD\n Player-built power plants (object types 10-16, NewGRF objects from 32) and plant technology.
 	GridDemandCarbon, ///< Saveload version: 379, OpenGTD\n Industry power supply, CO2, carbon price, regulator and sandbox scores.
+	GridRealism, ///< Saveload version: 380, OpenGTD\n Plant outages and maintenance, line losses.
 
 	MaxVersion, ///< Highest possible saveload version.
 };
