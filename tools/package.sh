@@ -17,9 +17,9 @@ if [ $# -gt 0 ] && [ "${1#-}" = "$1" ]; then BUILD="$1"; shift; fi
 case "$BUILD" in /*) ;; *) BUILD="$ROOT/$BUILD";; esac
 
 mkdir -p "$BUILD/baseset"
-if [ ! -f "$BUILD/baseset/opengfx-7.1.tar" ]; then
-	if [ -f "$ROOT/build/baseset/opengfx-7.1.tar" ]; then
-		cp "$ROOT/build/baseset/opengfx-7.1.tar" "$BUILD/baseset/"
+if [ ! -f "$BUILD/baseset/opengfx-8.0.tar" ]; then
+	if [ -f "$ROOT/build/baseset/opengfx-8.0.tar" ]; then
+		cp "$ROOT/build/baseset/opengfx-8.0.tar" "$BUILD/baseset/"
 		echo "OpenGFX copied from build/baseset"
 	else
 		"$ROOT/tools/fetch_opengfx.sh" "$BUILD"

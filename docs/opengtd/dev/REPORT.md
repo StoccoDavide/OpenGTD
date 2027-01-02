@@ -7,7 +7,7 @@ screenshots of the map rendering (`docs/opengtd/weak_region_headless.png`).
 ## Build and play
 
     git clone <this repository> opengtd && cd opengtd
-    tools/fetch_opengfx.sh build                      # OpenGFX 7.1 graphics (needs curl, unzip)
+    tools/fetch_opengfx.sh build                      # OpenGFX 8.0 graphics (needs curl, unzip)
     cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo
     ninja -C build
     build/openttd                                     # start the game (binary keeps its upstream name)

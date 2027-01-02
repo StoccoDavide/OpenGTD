@@ -7,7 +7,7 @@ program name (`opengtd`), install folder, settings folder and save folder.
 Every package contains everything needed to play:
 
 - the game itself;
-- the OpenGFX 7.1 base graphics (GPLv2; its license and readme are in `docs/opengfx/`);
+- the OpenGFX 8.0 base graphics (GPLv2; its license and readme are in `docs/opengfx/`);
 - the scenarios `opengtd_tutorial` (first grid), `opengtd_tutorial_stability`,
   `opengtd_tutorial_economy` and `opengtd_weak_region`, which you open from the
   main menu with **Play Scenario**;
@@ -140,7 +140,7 @@ current platform. It prints the files it made, which are in `build-release/bundl
 
 Extra arguments after the build folder are passed to CMake.
 
-Packaging fails with "the OpenGFX base set is missing" if `baseset/opengfx-7.1.tar` is
+Packaging fails with "the OpenGFX base set is missing" if `baseset/opengfx-8.0.tar` is
 not in the build folder. A package without it would not start.
 
 The same steps run on GitHub Actions in `.github/workflows/opengtd-release.yml`. You

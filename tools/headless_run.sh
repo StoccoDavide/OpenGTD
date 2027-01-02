@@ -14,10 +14,10 @@ NAME="$1"; TICKS="$2"; SEED="$3"; SCRIPT="$4"; shift 4
 BIN="${OPENGTD_BIN:-$ROOT/build/opengtd}"
 DIR="$ROOT/run/tests/$NAME"
 mkdir -p "$DIR/scripts" "$DIR/baseset" "$DIR/save"
-BASESET="$ROOT/build/baseset/opengfx-7.1.tar"
-[ -f "$BASESET" ] || BASESET="$(dirname "$BIN")/baseset/opengfx-7.1.tar"
+BASESET="$ROOT/build/baseset/opengfx-8.0.tar"
+[ -f "$BASESET" ] || BASESET="$(dirname "$BIN")/baseset/opengfx-8.0.tar"
 [ -x "$BIN" ] || { echo "GTD_EXIT rc=127 (no executable $BIN)"; exit 127; }
-[ -f "$DIR/baseset/opengfx-7.1.tar" ] || cp "$BASESET" "$DIR/baseset/" || { echo "GTD_EXIT rc=1 (no base set at $BASESET)"; exit 1; }
+[ -f "$DIR/baseset/opengfx-8.0.tar" ] || cp "$BASESET" "$DIR/baseset/" || { echo "GTD_EXIT rc=1 (no base set at $BASESET)"; exit 1; }
 printf '[gui]\nautosave = off\nautosave_on_exit = false\n[misc]\n' > "$DIR/openttd.cfg"
 # Extra configuration lines (e.g. map generation settings), with \n escapes: $OPENGTD_EXTRA_CFG.
 [ -z "$OPENGTD_EXTRA_CFG" ] || printf '%b\n' "$OPENGTD_EXTRA_CFG" >> "$DIR/openttd.cfg"

@@ -152,7 +152,7 @@ jobs:
       run: |
         cd build-x64
         APP=$(echo _CPack_Packages/*/Bundle/opengtd-*/OpenGTD.app)
-        test -f "${APP}/Contents/Resources/baseset/opengfx-7.1.tar"
+        test -f "${APP}/Contents/Resources/baseset/opengfx-8.0.tar"
         test -f "${APP}/Contents/Resources/scenario/opengtd_tutorial.scn"
         test -f "${APP}/Contents/Resources/lang/english.lng"
         codesign --verify --deep --verbose=2 "${APP}"
@@ -540,7 +540,7 @@ jobs:
         else
           rpm -qlp opengtd-*.rpm | tee contents.txt
         fi
-        for f in "opengtd/baseset/opengfx-7.1.tar" "opengtd/scenario/opengtd_tutorial.scn" "share/applications/opengtd.desktop"; do
+        for f in "opengtd/baseset/opengfx-8.0.tar" "opengtd/scenario/opengtd_tutorial.scn" "share/applications/opengtd.desktop"; do
           if ! grep -q "$f" contents.txt; then
             echo "::error title=missing in ${{ matrix.name }} package::$f not found. Package contents:%0A$(grep -v '/usr/share/doc\|/lang/\|/ai/\|/game/' contents.txt | head -n 120 | awk '{printf "%s%%0A", $0}')"
             exit 1

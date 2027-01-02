@@ -487,7 +487,7 @@ configure_file("${CMAKE_SOURCE_DIR}/docs/opengtd/MANUAL.md" "${CMAKE_BINARY_DIR}
 
 # OpenGTD: headless game tests (need the OpenGFX base set in build/baseset, see tools/fetch_opengfx.sh).
 # The test is a POSIX shell script, so it is not registered on Windows.
-if(EXISTS "${CMAKE_BINARY_DIR}/baseset/opengfx-7.1.tar" AND NOT WIN32)
+if(EXISTS "${CMAKE_BINARY_DIR}/baseset/opengfx-8.0.tar" AND NOT WIN32)
     add_test(NAME opengtd_headless
         COMMAND ${CMAKE_COMMAND} -E env OPENGTD_BIN=$<TARGET_FILE:openttd> ${CMAKE_SOURCE_DIR}/tools/run_headless_tests.sh
         WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})

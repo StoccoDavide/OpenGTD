@@ -936,3 +936,6 @@ ASSESSMENT_1 §4.6: towns never shrank.
   `GridRealism`) for the overview ("Line losses last month") and the economy agent. Typical values:
   200 MW over 45 tiles of 132 kV loses about 2 %, 40 MW over 10 tiles of 33 kV about 3 %, 1,000 MW
   over 100 tiles of 400 kV about 0.3 %.
+
+## 84. OpenGFX 8.0
+The base graphics are OpenGFX 8.0 (released 2026-01-04) instead of 7.1. With 7.1 the main menu warned that 143 sprites expected by OpenTTD 16 were missing. Graphics do not affect the simulation, so saves and test hashes are unchanged.

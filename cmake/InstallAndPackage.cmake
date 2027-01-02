@@ -335,7 +335,7 @@ if(OPTION_PACKAGE_DEPENDENCIES)
         file(GET_RUNTIME_DEPENDENCIES
                 RESOLVED_DEPENDENCIES_VAR DEPENDENCIES
                 UNRESOLVED_DEPENDENCIES_VAR UNRESOLVED_DEPENDENCIES
-                EXECUTABLES openttd
+                EXECUTABLES opengtd
                 POST_EXCLUDE_REGEXES "ld-linux|libc.so|libdl.so|libm.so|libgcc_s.so|libpthread.so|librt.so|libstdc...so")
         file(INSTALL
                 DESTINATION "${CMAKE_INSTALL_PREFIX}/lib"
