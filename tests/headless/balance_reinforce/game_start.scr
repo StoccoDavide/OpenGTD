@@ -1,0 +1,5 @@
+gtd_company
+gtd_balance auto
+gtd_setlinetypes light
+gtd_balance_report
+schedule on-next-calendar-month scripts/monthly.scr

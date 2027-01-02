@@ -35,6 +35,7 @@
 #include "grid_carbon.h"
 #include "grid_interconnector.h"
 #include "grid_plant_types.h"
+#include "grid_line_types.h"
 
 #include "../safeguards.h"
 
@@ -400,6 +401,27 @@ static bool ConGridTariffPreview(std::span<std::string_view> argv)
 	return true;
 }
 
+/** @copydoc IConsoleCmdProc */
+static bool ConGridSetLineTypes(std::span<std::string_view> argv)
+{
+	if (argv.size() != 2 || (argv[1] != "light" && argv[1] != "standard")) {
+		IConsolePrint(CC_HELP, "Test only: rebuild every span of the local company as a light or standard line through the command (to test the balance player's reinforcement). Usage: 'gtd_setlinetypes <light|standard>'.");
+		return true;
+	}
+	if (!Company::IsValidID(_local_company)) return false;
+	const GridLineType type = argv[1] == "light" ? GridLineType::Light : GridLineType::Standard;
+	std::vector<std::pair<TileIndex, TileIndex>> spans;
+	for (const GridSpan *sp : GridSpan::Iterate()) {
+		if (sp->owner == _local_company && sp->line_type != type) spans.emplace_back(sp->tile_a, sp->tile_b);
+	}
+	Backup<CompanyID> cur_company(_current_company, _local_company);
+	uint done = 0;
+	for (const auto &[a, b] : spans) done += Command<Commands::UpgradePowerLine>::Do(DoCommandFlag::Execute, a, b, type).Succeeded() ? 1 : 0;
+	cur_company.Restore();
+	GridConsoleReport(fmt::format("GTD_SETLINETYPES type={} spans={} changed={}", argv[1], spans.size(), done));
+	return true;
+}
+
 /** Register the console commands of the game rules. */
 void GridRulesRegisterConsoleCommands()
 {
@@ -411,4 +433,5 @@ void GridRulesRegisterConsoleCommands()
 	IConsole::CmdRegister("gtd_fund", ConGridFund, ConHookGridNoNetwork);
 	IConsole::CmdRegister("gtd_societytest", ConGridSocietyTest, ConHookGridNoNetwork);
 	IConsole::CmdRegister("gtd_tariff_preview", ConGridTariffPreview);
+	IConsole::CmdRegister("gtd_setlinetypes", ConGridSetLineTypes, ConHookGridNoNetwork);
 }

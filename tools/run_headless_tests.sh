@@ -344,6 +344,17 @@ printf 'gtd_hash\ngtd_rules\n' > "$S/society_rt.scr"
 L=$(run society_rt 1 1 "$S/society_rt.scr" -g "$ROOT/run/tests/society/save/society.sav"); check "opposition state save/load round trip" "GTD_HASH $HSO" "$L"
 check "goodwill and community fund restored" "GTD_RULES_TOWN .* opp_pylons=450 .* goodwill=200 fund=0 " "$L"
 
+# Test money stays sane after the line scene (assessment 2: it set INT64_MAX / 4 and overflowed the status bar).
+printf 'gtd_company\ngtd_linescene\ngtd_rules\n' > "$S/linescene_money.scr"
+L=$(run linescene_money 3 4242 "$S/linescene_money.scr" -g)
+M=$(grep "GTD_RULES company=0 " "$L" | head -1 | sed -E 's/.* money=(-?[0-9]+) .*/\1/')
+if [ -n "$M" ] && [ "$M" -gt 0 ] && [ "$M" -le 100000000 ]; then echo "PASS test money after the line scene is sane ($M)"; else echo "FAIL test money after the line scene is sane ($M)"; FAIL=1; fi
+# The balance player reinforces an overloaded line (decision 89): its spans rebuilt as light lines (test only), the trunk becomes heavy.
+export OPENGTD_EXTRA_CFG='[difficulty]\nindustry_density = 0'
+L=$(run balance_reinforce 7000 4242 tests/headless/balance_reinforce -g -t 2000)
+unset OPENGTD_EXTRA_CFG
+check "balance player reinforces an overloaded line" "GTD_BALANCE_REINFORCE year=2000 .* type=heavy result=OK" "$L"
+
 # Regression tests of fixed grid bugs.
 L=$(run regress_stale_plant 5 4242 tests/headless/regress_stale_plant -g -t 2015); check "demolished plant leaves the topology at once" "GTD_REGRESS stale_plant PASS" "$L"
 L=$(run regress_thermal_reuse 5 4242 tests/headless/regress_thermal_reuse -g); check "plant of a reused non power station industry id is removed" "GTD_REGRESS thermal_reuse PASS" "$L"

@@ -959,7 +959,9 @@ in 2020).
   inhabitant in 2020s pounds (at least as for 500; `GridPriceItem::CommunityFund`, with
   inflation), booked as *Other*. It lowers the opposition by 30 % at once; the relief fades by
   2.5 % a month and the town accepts the next fund 18 months after the last. A town of 2,300
-  costs £4,310 in 1950 at Low construction cost.
+  costs £4,310 in 1950 at Low construction cost: cheap against a line or a plant (about three
+  pylons), so in practice the 18-month cooldown is the limit, and the fund buys time rather than
+  a permanent pass (30 % relief, fading over a year, against causes that stay).
 - **The refusal names the main cause and the ways out**: "... public opposition in Wranville is
   too high (100 %, mostly the electricity price). Underground cable is accepted, the route
   planner's "accepted" profile keeps lines away from towns, and a community fund (town window)
@@ -994,6 +996,9 @@ The monthly standards (0 events from 2010, 10-20 minutes a month) met random out
   running month already goes beyond the budget.
 - Unit test `GridRegulator`: rewritten for the new rule (the old expectations tested the
   monthly share-of-revenue fines this decision removes).
+- A 1950 start is still fined in its first years (`auto_1950_4242` £8k-£45k a year in
+  1950-1954) while the money-limited player is not, or only just, N-1; from 1955 it earns the
+  bonus every year (BALANCE.md round 3).
 - Headless check "regulator rewards a reliable company" moved from `growth_grid` (a single map
   station without reserve at 94 % reliability, whose outages now use up the yearly budget, so it
   is not the reliable company the check means) to the N-1 2020 balance game: its regulator
@@ -1018,7 +1023,7 @@ The monthly standards (0 events from 2010, 10-20 minutes a month) met random out
   arrays of the ledger have a fixed length in the save); `capacity_payment` and `reserve` are
   in the monthly statistics and the overview.
 - Calibration: at £40,000 the N-1 2020 balance game (`auto_2020_4242`) received £30k a year; at
-  £60,000 (chosen, inside the auction range) £45k a year. It pays back in 2032, about 12 years;
+  £60,000 (chosen, inside the auction range) £45k a year. It pays back in 2032, about 12 years (seed 31337: 2033);
   the 2022 gas price spike alone costs it about £0.55M in 2021-2023. A price that would force a
   10-year payback through the spike (about £150,000 per MW) is far above any real auction, so
   the gap is left to the fuel history.
@@ -1039,9 +1044,10 @@ The monthly standards (0 events from 2010, 10-20 minutes a month) met random out
   parameters were also in the wrong order (the company was printed as the amount).
 - The headless check "tariff above the price cap is clawed back" now expects `price_cap=150`.
 - Measured (20 years of the balance player at a fixed tariff, net cash at the end; BALANCE.md
-  round 3): 1950 start 100 % £9.7M, 120 % £14.2M, 140 % £11.3M, 150 % £9.5M, 200 % £3.8M;
-  1990 start 100 % £38.7M, 120 % £36.1M, 140 % £21.5M, 150 % £19.5M, 200 % £9.3M. The best
-  sustained tariff is 100-120 %; the towns at 140 % end with about a third of the population.
+  round 3): 1950 start 100 % £9.7M, 110 % £13.4M, 120 % £14.2M, 140 % £11.3M, 150 % £9.5M,
+  200 % £3.8M; 1990 start 100 % £38.7M, 110 % £40.3M, 120 % £36.1M, 140 % £21.5M, 150 %
+  £19.5M, 200 % £9.3M. The best sustained tariff is 110-120 %; the towns at 140 % end with
+  about a third of the population.
 
 ## 89. Balance tooling: the player reinforces, wins towns back, and plays long games (assessment 2, item 8)
 - `gtd_balance_report play` reinforces its most loaded span each month when the flow at the

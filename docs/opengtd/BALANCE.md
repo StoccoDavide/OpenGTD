@@ -137,23 +137,30 @@ What the numbers say:
   then won back); `long_1950_40y_31337` £143M; `long_1975_30y` £62M; `long_1990_35y` £100M
   (its last year is the 2022 gas price spike); `long_2020_30y` £4.7M, paid back in 2032.
 - **The regulator no longer fines a good grid.** Every `auto` run has a negative regulator line
-  (bonus, and capacity payment from 1990). In `auto_2020_4242` the regulator pays £7k-£68k a
+  in its last year (bonus, and capacity payment from 1990). The 1950 starts are still fined in
+  their first years (`auto_1950_4242`: £26k, £8k, £45k, £15k and £13k in 1950-1954): the
+  player is money-limited and not N-1 until 1952 (50 MW firm, a 30 MW largest unit, a 24-32 MW
+  peak), and in 1953-1954 it is at the edge (40 MW without its largest unit for a 35-37 MW
+  peak), so planned maintenance and a second outage overlap. This is the intended reserve
+  signal; from 1955, with more units, it earns the bonus every year. In `auto_2020_4242` the regulator pays £7k-£68k a
   year (it was fined in 12 of 15 years, £1.12M in all, in assessment 2) and all 3-4 single unit
   trip events a year are excused.
 - **2020 start.** `auto_2020_4242` operates at £280-300k a year from 2024 but is still at
   -£1.07M net cash after 10 years (it expands again in 2029); the 2022 gas price spike costs it
   about £0.55M in 2021-2023. It pays back in 2032 (`long_2020_30y`), about 12 years, with the
   capacity payment (£45k a year) and the regulator bonus. Without the 2022 spike the payback
-  would be about 10 years.
+  would be about 10 years. With seed 31337 (20 years, `BALANCE_TARIFF` unset) it pays back in
+  2033, 13 years. The assessment's aim of about 10 years is not met for a 2020 start.
 - **Neglect still loses.** `passive_1950`, `neglect_1950`, `neglect_2000` and the 2020 starts
   without reserve (`coal_2020`, `ccgt_2020`, `battery_2020`) lose their licence; `passive_2000`
   pays £671k to the regulator in its last year at 91 % reliability.
-- **The best tariff is now 100-120 %, not the cap.** 20 years of the `auto` player at a fixed
+- **The best tariff is now 110-120 %, not the cap.** 20 years of the `auto` player at a fixed
   tariff (net cash at the end):
 
 | Tariff | 1950, 20 years | 1990, 20 years | Population at the end (1950 / 1990) |
 |---:|---:|---:|---:|
 | 100 % | £9.7M | £38.7M | 19,523 / 15,901 |
+| 110 % | £13.4M | **£40.3M** | (extra runs, `BALANCE_TARIFF=110`) |
 | 120 % | **£14.2M** | £36.1M | 14,709 / 11,245 |
 | 140 % | £11.3M | £21.5M | 7,106 / 5,263 |
 | 150 % (1950 cap) | £9.5M | £19.5M | 5,820 / 6,018 |

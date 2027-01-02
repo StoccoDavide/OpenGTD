@@ -991,7 +991,7 @@ How to tune the governors in the weak region:
    in a month when the power station's single unit fails (section 7): a few days of blackout
    that no governor tuning can prevent, only a second unit or a line to another plant.
 4. Then rebuild the town's trust: keep the price moderate; blackouts from the collapses
-   raised its opposition, which falls again after a month without blackouts.
+   raised its opposition, which the town remembers: it fades slowly over the following months without blackouts.
 
 ## 19. Strategy tips by era
 
