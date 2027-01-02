@@ -17,6 +17,7 @@ add_files(
     grid_fixed.h
     grid_flow.cpp
     grid_flow.h
+    grid_gameover_gui.cpp
     grid_gui.cpp
     grid_gui.h
     grid_interconnector.cpp

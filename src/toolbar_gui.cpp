@@ -49,6 +49,7 @@
 #include "newgrf_debug.h"
 #include "hotkeys.h"
 #include "highscore.h"
+#include "grid/grid.h"
 #include "goal_base.h"
 #include "goal_gui.h"
 #include "story_base.h"
@@ -739,7 +740,7 @@ static CallBackFunction MenuClickGraphsOrLeague(int index)
 		case GRMN_CARGO_PAYMENT_RATES: ShowCargoPaymentRates(); break;
 		case LTMN_PERFORMANCE_LEAGUE: ShowPerformanceLeagueTable(); break;
 		case LTMN_PERFORMANCE_RATING: ShowPerformanceRatingDetail(); break;
-		case LTMN_HIGHSCORE: ShowHighscoreTable(); break;
+		case LTMN_HIGHSCORE: ShowGridHighScores(); break;
 		default: {
 			if (LeagueTable::IsValidID(index)) {
 				ShowScriptLeagueTable((LeagueTableID)index);

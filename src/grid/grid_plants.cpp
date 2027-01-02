@@ -144,7 +144,8 @@ std::vector<GridUnitTrip> GridPlantsForcedOutages(int32_t year)
 		if (GridPlantMaintenanceOverdue(p, year)) mtbf = std::max<uint32_t>(1, mtbf / 2);
 		uint units = 1;
 		if (p->IsIndustryPlant()) units = static_cast<uint>(std::max<int64_t>(1, FixToInt(p->GetCapacity()) / GRID_INDUSTRY_UNIT_MW));
-		if (!GridChance(units, mtbf)) continue;
+		/* A running tutorial has no random failures (its reserve step fails the unit on purpose); the draw still happens, so the random sequence stays the same. */
+		if (!GridChance(units, mtbf) || GridTutorialRunning()) continue;
 		p->outage_hours = static_cast<uint16_t>(d.repair_hours / 2 + GridRandom(d.repair_hours + 1));
 		p->outage_planned = false;
 		Fix unit = GridPlantUnitSize(p);
@@ -564,7 +565,7 @@ void GridPlantBuildDetailLines(const GridPlant *p, std::vector<std::string> &lin
 	lines.push_back(GridPlantSummaryLine(p));
 	if (info.fuel != GridFuel::None) {
 		Fix cost = GridPlantFuelCost(p);
-		lines.push_back(GetString(STR_GRID_PLANT_DETAIL_FUEL, GridFuelName(info.fuel), GridPlantEfficiency(p) / 10, static_cast<Money>(FixToInt(cost * 100))));
+		lines.push_back(GetString(STR_GRID_PLANT_DETAIL_FUEL, GridFuelName(info.fuel), GridPlantEfficiency(p) / 10, GridFormatSmallMoney(cost)));
 	}
 	lines.push_back(GetString(STR_GRID_PLANT_DETAIL_OPERATION, info.min_stable, info.ramp == 0 ? 100 : info.ramp, info.co2));
 	if (info.kind == GridPlantKind::Thermal) {

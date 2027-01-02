@@ -27,9 +27,15 @@
 #include "language.h"
 #include "rev.h"
 #include "highscore.h"
+#include "grid/grid.h"
 #include "signs_base.h"
 #include "viewport_func.h"
 #include "vehicle_base.h"
+#include "dropdown_func.h"
+#include "core/format.hpp"
+#include "fileio_func.h"
+#include "saveload/saveload_func.h"
+#include "openttd.h"
 #include <regex>
 
 #include "widgets/intro_widget.h"
@@ -39,6 +45,57 @@
 
 #include "safeguards.h"
 
+
+/** OpenGTD: a tutorial scenario of the main menu's Tutorials button. */
+struct GridTutorialEntry {
+	std::string_view file; ///< File name in the scenario directory ("Play Scenario" lists the shipped savegames as .scn).
+	StringID name; ///< Name in the list.
+};
+
+/** The tutorials and challenges, in the order they are meant to be played. */
+static const GridTutorialEntry _grid_tutorials[] = {
+	{ "opengtd_tutorial.scn", STR_INTRO_TUTORIAL_FIRST },
+	{ "opengtd_tutorial_stability.scn", STR_INTRO_TUTORIAL_STABILITY },
+	{ "opengtd_tutorial_economy.scn", STR_INTRO_TUTORIAL_ECONOMY },
+	{ "opengtd_weak_region.scn", STR_INTRO_TUTORIAL_WEAK },
+};
+
+/**
+ * Number of tutorials of the main menu.
+ * @return Number of entries.
+ */
+uint GridTutorialCount()
+{
+	return static_cast<uint>(std::size(_grid_tutorials));
+}
+
+/**
+ * Full path of a tutorial scenario.
+ * @param index Tutorial.
+ * @return Path, or empty when the file is not installed.
+ */
+std::string GridTutorialPath(uint index)
+{
+	if (index >= std::size(_grid_tutorials)) return {};
+	return FioFindFullPath(Subdirectory::Scenario, _grid_tutorials[index].file);
+}
+
+/**
+ * Start a tutorial scenario, as "Play Scenario" would load it.
+ * @param index Tutorial.
+ * @return False when its file is not installed.
+ */
+bool GridStartTutorial(uint index)
+{
+	std::string path = GridTutorialPath(index);
+	if (path.empty()) return false;
+	_file_to_saveload.SetMode(FIOS_TYPE_SCENARIO, SaveLoadOperation::Load);
+	_file_to_saveload.name = std::move(path);
+	_file_to_saveload.title = GetEncodedString(_grid_tutorials[index].name);
+	_is_network_server = false;
+	_switch_mode = SwitchMode::LoadGame;
+	return true;
+}
 
 /**
  * A viewport command for the main menu background (intro game).
@@ -294,6 +351,14 @@ struct SelectGameWindow : public Window {
 				_is_network_server = false;
 				ShowSaveLoadDialog(AbstractFileType::Scenario, SaveLoadOperation::Load);
 				break;
+			case WID_SGI_TUTORIALS: {
+				DropDownList list;
+				for (uint i = 0; i < std::size(_grid_tutorials); i++) {
+					list.push_back(MakeDropDownListStringItem(_grid_tutorials[i].name, i, false, GridTutorialPath(i).empty()));
+				}
+				ShowDropDownList(this, std::move(list), -1, WID_SGI_TUTORIALS);
+				break;
+			}
 			case WID_SGI_PLAY_HEIGHTMAP:
 				_is_network_server = false;
 				ShowSaveLoadDialog(AbstractFileType::Heightmap,SaveLoadOperation::Load);
@@ -312,7 +377,7 @@ struct SelectGameWindow : public Window {
 				break;
 
 			case WID_SGI_OPTIONS:         ShowGameOptions(); break;
-			case WID_SGI_HIGHSCORE:       ShowHighscoreTable(); break;
+			case WID_SGI_HIGHSCORE:       ShowGridHighScores(); break;
 			case WID_SGI_HELP:            ShowHelpWindow(); break;
 			case WID_SGI_CONTENT_DOWNLOAD:
 				if (!_network_available) {
@@ -322,6 +387,15 @@ struct SelectGameWindow : public Window {
 				}
 				break;
 			case WID_SGI_EXIT:            HandleExitGameRequest(); break;
+		}
+	}
+
+	void OnDropdownSelect(WidgetID widget, int index, int) override
+	{
+		if (widget != WID_SGI_TUTORIALS || index < 0) return;
+		if (!GridStartTutorial(static_cast<uint>(index))) {
+			/* Not installed where expected: let the player look for it. */
+			ShowSaveLoadDialog(AbstractFileType::Scenario, SaveLoadOperation::Load);
 		}
 	}
 };
@@ -334,8 +408,9 @@ static constexpr std::initializer_list<NWidgetPart> _nested_select_game_widgets 
 			/* Single player */
 			NWidget(NWID_VERTICAL), SetPIP(0, WidgetDimensions::unscaled.vsep_normal, 0),
 				NWidget(WWT_PUSHIMGTEXTBTN, Colours::Orange, WID_SGI_GENERATE_GAME), SetToolbarMinimalSize(1), SetSpriteStringTip(SPR_IMG_LANDSCAPING, STR_INTRO_NEW_GAME, STR_INTRO_TOOLTIP_NEW_GAME), SetAlignment({AlignmentH::Start, AlignmentV::Middle}), SetFill(1, 0),
-				NWidget(WWT_PUSHIMGTEXTBTN, Colours::Orange, WID_SGI_PLAY_HEIGHTMAP), SetToolbarMinimalSize(1), SetSpriteStringTip(SPR_IMG_SHOW_COUNTOURS, STR_INTRO_PLAY_HEIGHTMAP, STR_INTRO_TOOLTIP_PLAY_HEIGHTMAP), SetAlignment({AlignmentH::Start, AlignmentV::Middle}), SetFill(1, 0),
+				NWidget(WWT_PUSHIMGTEXTBTN, Colours::Orange, WID_SGI_TUTORIALS), SetToolbarMinimalSize(1), SetSpriteStringTip(SPR_IMG_STORY_BOOK, STR_INTRO_TUTORIALS, STR_INTRO_TOOLTIP_TUTORIALS), SetAlignment({AlignmentH::Start, AlignmentV::Middle}), SetFill(1, 0),
 				NWidget(WWT_PUSHIMGTEXTBTN, Colours::Orange, WID_SGI_PLAY_SCENARIO), SetToolbarMinimalSize(1), SetSpriteStringTip(SPR_IMG_SUBSIDIES, STR_INTRO_PLAY_SCENARIO, STR_INTRO_TOOLTIP_PLAY_SCENARIO), SetAlignment({AlignmentH::Start, AlignmentV::Middle}), SetFill(1, 0),
+				NWidget(WWT_PUSHIMGTEXTBTN, Colours::Orange, WID_SGI_PLAY_HEIGHTMAP), SetToolbarMinimalSize(1), SetSpriteStringTip(SPR_IMG_SHOW_COUNTOURS, STR_INTRO_PLAY_HEIGHTMAP, STR_INTRO_TOOLTIP_PLAY_HEIGHTMAP), SetAlignment({AlignmentH::Start, AlignmentV::Middle}), SetFill(1, 0),
 				NWidget(WWT_PUSHIMGTEXTBTN, Colours::Orange, WID_SGI_LOAD_GAME), SetToolbarMinimalSize(1), SetSpriteStringTip(SPR_IMG_SAVE, STR_INTRO_LOAD_GAME, STR_INTRO_TOOLTIP_LOAD_GAME), SetAlignment({AlignmentH::Start, AlignmentV::Middle}), SetFill(1, 0),
 				NWidget(WWT_PUSHIMGTEXTBTN, Colours::Orange, WID_SGI_HIGHSCORE), SetToolbarMinimalSize(1), SetSpriteStringTip(SPR_IMG_COMPANY_LEAGUE, STR_INTRO_HIGHSCORE, STR_INTRO_TOOLTIP_HIGHSCORE), SetAlignment({AlignmentH::Start, AlignmentV::Middle}), SetFill(1, 0),
 			EndContainer(),
@@ -361,7 +436,6 @@ static constexpr std::initializer_list<NWidgetPart> _nested_select_game_widgets 
 			NWidget(NWID_VERTICAL), SetPIP(0, WidgetDimensions::unscaled.vsep_normal, 0),
 				NWidget(WWT_PUSHIMGTEXTBTN, Colours::Orange, WID_SGI_OPTIONS), SetToolbarMinimalSize(1), SetSpriteStringTip(SPR_IMG_SETTINGS, STR_INTRO_GAME_OPTIONS, STR_INTRO_TOOLTIP_GAME_OPTIONS), SetAlignment({AlignmentH::Start, AlignmentV::Middle}), SetFill(1, 0),
 				NWidget(WWT_PUSHIMGTEXTBTN, Colours::Orange, WID_SGI_CONTENT_DOWNLOAD), SetToolbarMinimalSize(1), SetSpriteStringTip(SPR_IMG_SHOW_VEHICLES, STR_INTRO_ONLINE_CONTENT, STR_INTRO_TOOLTIP_ONLINE_CONTENT), SetAlignment({AlignmentH::Start, AlignmentV::Middle}), SetFill(1, 0),
-				NWidget(WWT_PUSHIMGTEXTBTN, Colours::Orange, WID_SGI_EDIT_SCENARIO), SetToolbarMinimalSize(1), SetSpriteStringTip(SPR_IMG_SMALLMAP, STR_INTRO_SCENARIO_EDITOR, STR_INTRO_TOOLTIP_SCENARIO_EDITOR), SetAlignment({AlignmentH::Start, AlignmentV::Middle}), SetFill(1, 0),
 				NWidget(WWT_PUSHIMGTEXTBTN, Colours::Orange, WID_SGI_HELP), SetToolbarMinimalSize(1), SetSpriteStringTip(SPR_IMG_QUERY, STR_INTRO_HELP, STR_INTRO_TOOLTIP_HELP), SetAlignment({AlignmentH::Start, AlignmentV::Middle}), SetFill(1, 0),
 			EndContainer(),
 
@@ -371,6 +445,22 @@ static constexpr std::initializer_list<NWidgetPart> _nested_select_game_widgets 
 		EndContainer(),
 	EndContainer(),
 };
+
+/**
+ * Describe the main menu for tests: which buttons it has and which tutorials are installed.
+ * @return Report line.
+ */
+std::string GridReportMainMenu()
+{
+	const Window *w = FindWindowById(WindowClass::SelectGame, 0);
+	auto has = [w](WidgetID widget) { return w != nullptr && w->GetWidget<NWidgetBase>(widget) != nullptr ? 1 : 0; };
+	uint installed = 0;
+	for (uint i = 0; i < GridTutorialCount(); i++) {
+		if (!GridTutorialPath(i).empty()) installed++;
+	}
+	return fmt::format("GTD_MENU window={} tutorials={} heightmap={} scenario={} highscore={} scenario_editor={} tutorial_files={}/{}",
+		w != nullptr ? 1 : 0, has(WID_SGI_TUTORIALS), has(WID_SGI_PLAY_HEIGHTMAP), has(WID_SGI_PLAY_SCENARIO), has(WID_SGI_HIGHSCORE), has(WID_SGI_EDIT_SCENARIO), installed, GridTutorialCount());
+}
 
 /** Window definition for the select game window. */
 static WindowDesc _select_game_desc(

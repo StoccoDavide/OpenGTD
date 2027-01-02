@@ -575,7 +575,7 @@ static std::vector<TileIndex> _grid_scene_tiles;
  */
 static std::string GridLineSceneInner()
 {
-	Company::Get(_local_company)->money = INT64_MAX / 4;
+	GridGiveTestMoney(_local_company);
 	const Town *town = nullptr;
 	for (const Town *t : Town::Iterate()) {
 		/* The scene reaches about 20 tiles from the town centre. */

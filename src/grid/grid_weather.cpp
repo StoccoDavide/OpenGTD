@@ -126,8 +126,8 @@ uint GridWeatherHour()
 	} else {
 		g.wind = RandomWalk(g.wind, 60, 420);
 		g.cloud = RandomWalk(g.cloud, 80, 350);
-		/* On average one storm every two months. */
-		if (GridChance(1, 24 * 60)) {
+		/* On average one storm every two months; none while a tutorial runs. */
+		if (GridChance(1, 24 * 60) && !GridTutorialRunning()) {
 			g.storm_hours = static_cast<uint16_t>(6 + GridRandom(10));
 			/* Separate statements: the evaluation order of function arguments is unspecified (GCC draws
 			 * Y first, Clang X first), which would desync multiplayer games between platforms. */

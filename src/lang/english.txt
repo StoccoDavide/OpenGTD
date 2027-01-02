@@ -766,13 +766,13 @@ STR_PLAYLIST_TOOLTIP_CLICK_TO_REMOVE_TRACK                      :{BLACK}Click on
 # Highscore window
 STR_HIGHSCORE_TOP_COMPANIES                                     :{BIG_FONT}{BLACK}Top companies
 STR_HIGHSCORE_POSITION                                          :{BIG_FONT}{BLACK}{COMMA}.
-STR_HIGHSCORE_PERFORMANCE_TITLE_BUSINESSMAN                     :Businessperson
-STR_HIGHSCORE_PERFORMANCE_TITLE_ENTREPRENEUR                    :Entrepreneur
-STR_HIGHSCORE_PERFORMANCE_TITLE_INDUSTRIALIST                   :Industrialist
-STR_HIGHSCORE_PERFORMANCE_TITLE_CAPITALIST                      :Capitalist
-STR_HIGHSCORE_PERFORMANCE_TITLE_MAGNATE                         :Magnate
-STR_HIGHSCORE_PERFORMANCE_TITLE_MOGUL                           :Mogul
-STR_HIGHSCORE_PERFORMANCE_TITLE_TYCOON_OF_THE_CENTURY           :Tycoon of the Century
+STR_HIGHSCORE_PERFORMANCE_TITLE_BUSINESSMAN                     :Apprentice Lineworker
+STR_HIGHSCORE_PERFORMANCE_TITLE_ENTREPRENEUR                    :Control Room Operator
+STR_HIGHSCORE_PERFORMANCE_TITLE_INDUSTRIALIST                   :Grid Engineer
+STR_HIGHSCORE_PERFORMANCE_TITLE_CAPITALIST                      :Chief Engineer
+STR_HIGHSCORE_PERFORMANCE_TITLE_MAGNATE                         :System Operator
+STR_HIGHSCORE_PERFORMANCE_TITLE_MOGUL                           :Grid Director
+STR_HIGHSCORE_PERFORMANCE_TITLE_TYCOON_OF_THE_CENTURY           :Grid Tycoon of the Century
 STR_HIGHSCORE_NAME                                              :{PRESIDENT_NAME}, {COMPANY}
 STR_HIGHSCORE_STATS                                             :{BIG_FONT}'{STRING}'   ({COMMA})
 STR_HIGHSCORE_COMPANY_ACHIEVES_STATUS                           :{BIG_FONT}{BLACK}{COMPANY} achieves '{STRING}' status!
@@ -2270,18 +2270,24 @@ STR_INTRO_NEW_GAME                                              :{BLACK}New Game
 STR_INTRO_LOAD_GAME                                             :{BLACK}Load Game
 STR_INTRO_PLAY_SCENARIO                                         :{BLACK}Play Scenario
 STR_INTRO_PLAY_HEIGHTMAP                                        :{BLACK}Play Heightmap
+STR_INTRO_TUTORIALS                                             :{BLACK}Tutorials
 STR_INTRO_SCENARIO_EDITOR                                       :{BLACK}Scenario Editor
 STR_INTRO_MULTIPLAYER                                           :{BLACK}Multiplayer
 
 STR_INTRO_GAME_OPTIONS                                          :{BLACK}Game Options
-STR_INTRO_HIGHSCORE                                             :{BLACK}Highscore Table
+STR_INTRO_HIGHSCORE                                             :{BLACK}High Scores
 STR_INTRO_HELP                                                  :{BLACK}Help & Manuals
 STR_INTRO_ONLINE_CONTENT                                        :{BLACK}OpenTTD Online Content
 STR_INTRO_QUIT                                                  :{BLACK}Exit
 
 STR_INTRO_TOOLTIP_NEW_GAME                                      :{BLACK}Start a new game. Ctrl+Click skips map configuration
 STR_INTRO_TOOLTIP_LOAD_GAME                                     :{BLACK}Load a saved game
-STR_INTRO_TOOLTIP_PLAY_HEIGHTMAP                                :{BLACK}Start a new game, using a heightmap as landscape
+STR_INTRO_TOOLTIP_PLAY_HEIGHTMAP                                :{BLACK}Start a new game on a heightmap, for example the real terrain of a region; towns and power stations are placed as in a new game
+STR_INTRO_TOOLTIP_TUTORIALS                                     :{BLACK}Start a tutorial: your first grid, stability and governors, economy and public opinion, or the weak region challenge
+STR_INTRO_TUTORIAL_FIRST                                        :1. Your first grid
+STR_INTRO_TUTORIAL_STABILITY                                    :2. Stability and governors
+STR_INTRO_TUTORIAL_ECONOMY                                      :3. Economy and public opinion
+STR_INTRO_TUTORIAL_WEAK                                         :Challenge: the weak region
 STR_INTRO_TOOLTIP_PLAY_SCENARIO                                 :{BLACK}Play an OpenGTD tutorial or scenario: learn to build a grid, run it profitably and keep it stable, or rescue a weak region
 STR_INTRO_TOOLTIP_SCENARIO_EDITOR                               :{BLACK}Create a customised game world/scenario
 STR_INTRO_TOOLTIP_MULTIPLAYER                                   :{BLACK}Start a multiplayer game
@@ -2292,7 +2298,7 @@ STR_INTRO_TOOLTIP_SUB_TROPICAL_LANDSCAPE                        :{BLACK}Select '
 STR_INTRO_TOOLTIP_TOYLAND_LANDSCAPE                             :{BLACK}Select 'toyland' landscape style
 
 STR_INTRO_TOOLTIP_GAME_OPTIONS                                  :{BLACK}Open game options
-STR_INTRO_TOOLTIP_HIGHSCORE                                     :{BLACK}Open highscore table
+STR_INTRO_TOOLTIP_HIGHSCORE                                     :{BLACK}Show the best OpenGTD scores of finished games
 STR_INTRO_TOOLTIP_HELP                                          :{BLACK}Get access to documentation and online resources
 STR_INTRO_TOOLTIP_ONLINE_CONTENT                                :{BLACK}Download graphics, sound and music sets and other add-ons from OpenTTD's online content service (BaNaNaS). Most transport add-ons have no use in OpenGTD
 STR_INTRO_TOOLTIP_QUIT                                          :{BLACK}Exit 'OpenGTD'
@@ -6129,6 +6135,7 @@ STR_GRID_OVERVIEW_KPI_NONE                                      :-
 STR_GRID_OVERVIEW_KPI_REGULATOR_FINED                           :{RED}fined{BLACK}
 STR_GRID_OVERVIEW_KPI_REGULATOR_REWARDED                        :{GREEN}rewarded{BLACK}
 STR_GRID_OVERVIEW_KPI_REGULATOR_NEUTRAL                         :no verdict
+STR_GRID_OVERVIEW_KPI_REGULATOR_TUTORIAL                        :not assessed (tutorial)
 STR_GRID_OVERVIEW_CAPTION                                       :{WHITE}Power Grid Overview
 STR_GRID_OVERVIEW_STRUCTURES                                    :Substations: {NUM}   Pylons: {NUM}
 STR_GRID_OVERVIEW_LINES                                         :Line spans: {NUM} (total {NUM} tiles), tripped: {NUM}
@@ -6157,7 +6164,8 @@ STR_GRID_STRUCTURE_LINE_TRIPPED                                 :{RED} TRIPPED
 STR_GRID_STRUCTURE_LINE_PST                                     :{BLUE} phase shift {NUM} mrad
 STR_GRID_STRUCTURE_PLANT_UNCONNECTED                            :Not connected: build a substation within {NUM} tiles
 STR_GRID_STRUCTURE_PLANT_STRANDED                               :{RED}Stranded: no line connects its substation to any customer
-STR_GRID_OVERVIEW_TARIFF                                        :Electricity tariff: {NUM}% ({CURRENCY_LONG} per 100 MWh)
+STR_GRID_DECIMAL_MONEY                                          :{DECIMAL}
+STR_GRID_OVERVIEW_TARIFF                                        :Electricity tariff: {NUM}% ({RAW_STRING} per MWh)
 STR_GRID_OVERVIEW_TARIFF_DEMAND                                 :Customers buy {NUM}% of their normal demand at this tariff; opposition and town growth follow last month's average tariff of {NUM}%
 STR_GRID_OVERVIEW_ENERGY                                        :Energy sold this month: {NUM} MWh   last month: {NUM} MWh
 STR_GRID_OVERVIEW_LEDGER                                        :{STRING}: this month {CURRENCY_LONG}, last month {CURRENCY_LONG}
@@ -6204,9 +6212,10 @@ STR_GRID_STRUCTURE_PST_DOWN                                     :Shift -
 STR_GRID_STRUCTURE_PST_UP                                       :Shift +
 STR_GRID_STRUCTURE_PST_TOOLTIP                                  :{BLACK}Change the phase shift of the selected line, pushing power away from it or towards it. The first change installs a phase-shifting transformer
 STR_GRID_STRUCTURE_PST_SELECTED                                 :Phase shifter control: line to {NUM},{NUM}, shift {NUM} mrad
-STR_GRID_STRUCTURE_STABILITY                                    :Last event: lowest frequency {RAW_STRING}{NUM} mHz, damping {NUM}%{RAW_STRING}
-STR_GRID_STRUCTURE_STABILITY_UNSTABLE                           :{RED} UNSTABLE
-STR_GRID_OVERVIEW_LAST_EVENT                                    :Last frequency event: lowest {NUM} mHz, highest {NUM} mHz, damping {NUM}%{RAW_STRING}
+STR_GRID_STRUCTURE_STABILITY                                    :Last event: lowest frequency {RAW_STRING}{NUM} mHz, {RAW_STRING}
+STR_GRID_DAMPING                                                :damping ratio {NUM}% (the swing died out)
+STR_GRID_DAMPING_UNSTABLE                                       :{RED}unstable: the swing grew instead of dying out{BLACK}
+STR_GRID_OVERVIEW_LAST_EVENT                                    :Last frequency event: lowest {NUM} mHz, highest {NUM} mHz, {RAW_STRING}
 STR_GRID_OVERVIEW_DYNAMICS                                      :Line trips: {NUM}, load shedding events: {NUM}, collapses: {NUM}
 STR_GRID_MINUS                                                  :-
 STR_ERROR_GRID_ROUTE_NEEDS_SUBSTATIONS                          :{WHITE}... a route must connect two of your substations
@@ -6246,8 +6255,7 @@ STR_GRID_PROBE_ISLAND                                           :Whole island: d
 STR_GRID_PROBE_BLACKOUT                                         :{RED}The island is in a blackout: no demand is served
 STR_GRID_PROBE_SHORT                                            :{ORANGE}Generation is {NUM} MW short: load is shed to hold 50 Hz
 STR_GRID_PROBE_FREQ_OK                                          :Frequency: balanced at 50 Hz (steady state)
-STR_GRID_PROBE_FREQ_EVENT                                       :Last disturbance here: frequency deviation down to {NUM} mHz, angle swing {RAW_STRING}°, damping {NUM}%{STRING}
-STR_GRID_PROBE_UNSTABLE                                         :{RED} - lost stability
+STR_GRID_PROBE_FREQ_EVENT                                       :Last disturbance here: frequency deviation down to {NUM} mHz, angle swing {RAW_STRING}°, {RAW_STRING}
 STR_GRID_PROBE_LINES_HEADER                                     :Lines (angle difference = angle here minus angle at the far end):
 STR_GRID_PROBE_NO_LINES                                         :No lines connected
 STR_GRID_PROBE_LINE                                             :  to {NUM},{NUM} ({NUM} tiles): angle difference {RAW_STRING}°, {NUM} MW {STRING}, {NUM}% of {NUM} MW, heating {NUM}%{RAW_STRING}
@@ -6276,7 +6284,7 @@ STR_NEWS_GRID_TUTORIAL_DONE                                     :{BIG_FONT}{BLAC
 STR_GRID_TUTORIAL_STEP_TITLE                                    :Step {NUM} of {NUM}: {STRING}
 
 STR_GRID_TUTORIAL1_INTRO_TITLE                                  :Welcome to OpenGTD
-STR_GRID_TUTORIAL1_INTRO                                        :You run a young power company. {TOWN} has no electricity yet, and {INDUSTRY} nearby could supply it. In this tutorial you build a substation in the town and one at the power station, connect them with a power line, set your price, keep the supply reliable for a month and add a wind turbine.{}{}The Power Grid toolbar is open at game start; the Power grid button (pylon) on the main toolbar opens it again. In OpenGTD you build only the grid: towns and industries develop on their own. Each step appears in this Story Book and in the Goals list. The "?" button on the Power Grid toolbar opens the full manual.
+STR_GRID_TUTORIAL1_INTRO                                        :You run a young power company. {TOWN} has no electricity yet, and {INDUSTRY} nearby could supply it. In this tutorial you build a substation in the town and one at the power station, connect them with a power line, set your price, keep the supply reliable for a month, add a wind turbine and build reserve for the day your power station fails.{}{}The Power Grid toolbar is open at game start; the Power grid button (pylon) on the main toolbar opens it again. In OpenGTD you build only the grid: towns and industries develop on their own. Each step appears in this Story Book and in the Goals list. The "?" button on the Power Grid toolbar opens the full manual.
 STR_GRID_TUTORIAL1_GOAL_TOWN_SUBSTATION                         :Build a substation near the centre of {TOWN}
 STR_GRID_TUTORIAL1_TITLE_TOWN_SUBSTATION                        :A substation for the town
 STR_GRID_TUTORIAL1_TEXT_TOWN_SUBSTATION                         :Towns buy electricity through a substation. A substation supplies every town whose centre is at most 12 tiles away; when several substations are in range, the closest one supplies the town.{}{}Click "Substation" on the Power Grid toolbar, then click a free tile near the centre of {TOWN}. The button below scrolls the map there.
@@ -6288,15 +6296,18 @@ STR_GRID_TUTORIAL1_TITLE_CONNECT                                :Build the power
 STR_GRID_TUTORIAL1_TEXT_CONNECT                                 :Click "Line", then click your substation at the power station. Now click the land every few tiles towards {TOWN}: each click on empty land builds a pylon and strings a wire to it from the previous pylon. A span can be at most 10 tiles long. Finish with a click on the substation in the town.{}{}Click any substation or pylon to see its demand, generation and line flows. Tip: the "Planner" button plans a whole route between two substations for you.
 STR_GRID_TUTORIAL1_GOAL_TARIFF                                  :Open the grid overview and change your electricity tariff
 STR_GRID_TUTORIAL1_TITLE_TARIFF                                 :Set your price
-STR_GRID_TUTORIAL1_TEXT_TARIFF                                  :Electricity is sold every game hour. The overview shows the price of 100 MWh at your tariff; prices follow inflation. "Overview" on the Power Grid toolbar shows the tariff, the energy sold and the ledger: sales, fuel, maintenance and blackout penalties.{}{}Change the tariff with "Tariff +10%" or "Tariff -10%" (50% to 300%). A higher tariff earns more per MWh, but customers buy less, the towns you supply grow more slowly and public opposition builds up; above the regulator's price cap the extra revenue is clawed back. A tariff below 100% makes towns grow faster.
+STR_GRID_TUTORIAL1_TEXT_TARIFF                                  :Electricity is sold every game hour. The overview shows the price of a MWh at your tariff; prices follow inflation. "Overview" on the Power Grid toolbar shows the tariff, the energy sold and the ledger: sales, fuel, maintenance and blackout penalties.{}{}Change the tariff with "Tariff +10%" or "Tariff -10%" (50% to 300%). A higher tariff earns more per MWh, but customers buy less, the towns you supply grow more slowly and public opposition builds up; above the regulator's price cap the extra revenue is clawed back. A tariff below 100% makes towns grow faster.
 STR_GRID_TUTORIAL1_GOAL_RELIABLE                                :Keep {TOWN} supplied for a whole month with at least 98% reliability
 STR_GRID_TUTORIAL1_TITLE_RELIABLE                               :Reliable supply
 STR_GRID_TUTORIAL1_TEXT_RELIABLE                                :Reliability is the share of the town's demand you served during a month. Demand is 10 kW per inhabitant at the evening peak and follows a daily curve. Towns grow on their own from reliable, affordable power: with 98% or more the town grows fastest and its rating of your company improves; below 90% it grows slower, your rating drops, and you pay a penalty of twice the standard price for every MWh not delivered.{}{}Open the town window of {TOWN}: it shows who supplies the town, the reliability, the effect on growth and the public opposition with its causes.
 STR_GRID_TUTORIAL1_GOAL_WIND                                    :Build a wind turbine within 6 tiles of one of your substations and let it produce power
 STR_GRID_TUTORIAL1_TITLE_WIND                                   :Renewables
 STR_GRID_TUTORIAL1_TEXT_WIND                                    :Wind turbines (6 MW), solar farms (5 MW) and batteries (20 MW, 80 MWh) connect to your closest substation within 6 tiles. Renewables burn no fuel and are used first; wind follows the weather, solar the time of day, the season and the clouds. Batteries charge from surplus renewables and at night and help in the evening peak.{}{}Build a wind turbine within 6 tiles of one of your substations and wait for some wind.
+STR_GRID_TUTORIAL1_GOAL_RESERVE                                 :Keep {TOWN} fully supplied for 2 days while {INDUSTRY} is being repaired
+STR_GRID_TUTORIAL1_TITLE_RESERVE                                :Your power station failed: add reserve
+STR_GRID_TUTORIAL1_TEXT_RESERVE                                 :{TOWN} is dark again: the only generating unit of {INDUSTRY} has failed, and the repair will take weeks. Every thermal unit fails now and then (a forced outage), and its power is missing at once. A grid that keeps the lights on needs reserve: enough capacity to cover the peak when its largest unit is out (the "N-1" rule). The regulator fines blackouts, and towns remember them.{}{}Build a second source within 6 tiles of your substation in {0:TOWN}: a gas turbine (25 MW, cheap to build but dear to run, a good reserve) with the "Plant" button of the Power Grid toolbar, or a battery, which bridges only a few hours. The wind turbine alone is not enough: it stops when the wind drops. The step is done when the town has been fully supplied for 2 days in a row while the power station is still out.{}{}While a tutorial runs, units fail only when the tutorial says so, there are no storms, and the regulator does not assess you. After the tutorial, the game runs with all its risks.
 STR_GRID_TUTORIAL1_DONE_TITLE                                   :Tutorial complete
-STR_GRID_TUTORIAL1_DONE                                         :Well done: {TOWN} has a reliable power supply and will grow on its own. Keep the town happy, extend your grid to more towns and take over more power stations.{}{}Next, load the tutorials "Stability and governors" and "Economy and public opinion", or the challenge "weak region" (Load Game). The manual ("?" on the Power Grid toolbar) explains everything in detail.
+STR_GRID_TUTORIAL1_DONE                                         :Well done: {TOWN} has a reliable power supply and will grow on its own. Keep the town happy, extend your grid to more towns and take over more power stations.{}{}Next, try the tutorials "Stability and governors" and "Economy and public opinion", or the challenge "weak region": the "Tutorials" button of the main menu starts them. The manual ("?" on the Power Grid toolbar) explains everything in detail.
 
 STR_GRID_TUTORIAL2_INTRO_TITLE                                  :Stability and governors
 STR_GRID_TUTORIAL2_INTRO                                        :A long line connects {INDUSTRY} with {TOWN}. The governors of the power station are tuned badly: gain 100 MW/Hz with a delay of 0.8 s. Whenever a line trips or the demand jumps (every morning), the frequency starts to swing, the swing grows and the region collapses into a blackout.{}{}In this tutorial you watch such an event, retune the governors and keep the frequency stable.
@@ -6379,11 +6390,11 @@ STR_ERROR_GRID_CABLE_RUN_TOO_LONG                               :{WHITE}... unde
 STR_ERROR_GRID_LINE_ALREADY_THIS_TYPE                           :{WHITE}... the line is already of this type
 STR_GRID_TOOLBAR_INTERCONNECTOR                                 :Interconnector
 STR_GRID_TOOLBAR_INTERCONNECTOR_TOOLTIP                         :{BLACK}Interconnector to the neighbouring grid: click one of your substations near the map edge to build it or raise its capacity (100, 250 or 500 MW); Ctrl+click lowers it. It imports when the market is cheaper than your fuel or when you are short of power, exports your surplus, and steadies the frequency after faults
-STR_GRID_INTERCONNECTOR_INFO                                    :Interconnector {NUM} ({NUM} MW): {STRING} {NUM} MW at {CURRENCY_LONG}/100 MWh (fuel {CURRENCY_LONG})
+STR_GRID_INTERCONNECTOR_INFO                                    :Interconnector {NUM} ({NUM} MW): {STRING} {NUM} MW at {RAW_STRING} per MWh (thermal fuel {RAW_STRING} per MWh)
 STR_GRID_INTERCONNECTOR_IMPORT                                  :importing
 STR_GRID_INTERCONNECTOR_EXPORT                                  :exporting
 STR_GRID_INTERCONNECTOR_IDLE                                    :idle,
-STR_GRID_OVERVIEW_MARKET                                        :Market price of the neighbouring grids now: {CURRENCY_LONG} per 100 MWh (thermal fuel: {CURRENCY_LONG} per 100 MWh)
+STR_GRID_OVERVIEW_MARKET                                        :Market price of the neighbouring grids now: {RAW_STRING} per MWh (thermal fuel: {RAW_STRING} per MWh)
 STR_ERROR_GRID_CAN_T_BUILD_INTERCONNECTOR                       :{WHITE}Can't change the interconnector...
 STR_ERROR_GRID_INTERCONNECTOR_NEEDS_SUBSTATION                  :{WHITE}... interconnectors are built onto one of your substations
 STR_ERROR_GRID_INTERCONNECTOR_NOT_AT_EDGE                       :{WHITE}... the substation must be within {NUM} tiles of the map edge
@@ -6418,7 +6429,7 @@ STR_GRID_PLANT_PICKER_ITEM                                      :{STRING}: {NUM}
 STR_GRID_PLANT_PICKER_ITEM_LOCKED                               :{STRING}: available from {NUM}
 STR_GRID_PLANT_SUMMARY                                          :{STRING}: {NUM} / {NUM} MW
 STR_GRID_PLANT_SUMMARY_STORAGE                                  :{STRING}: {NUM} / {NUM} MW, stored {NUM} / {NUM} MWh
-STR_GRID_PLANT_DETAIL_FUEL                                      :Fuel: {STRING}, efficiency {NUM}%, fuel cost {CURRENCY_LONG} per 100 MWh
+STR_GRID_PLANT_DETAIL_FUEL                                      :Fuel: {STRING}, efficiency {NUM}%, fuel cost {RAW_STRING} per MWh
 STR_GRID_PLANT_DETAIL_OPERATION                                 :Minimum stable output {NUM}%, ramp {NUM}% per hour, CO2 {NUM} kg/MWh
 STR_GRID_PLANT_DETAIL_GOVERNOR                                  :Governor gain {NUM} MW/Hz, delay {NUM}.{NUM} s
 STR_GRID_PLANT_DETAIL_MAINTENANCE                               :Maintenance {CURRENCY_LONG} per year
@@ -6454,10 +6465,11 @@ STR_INDUSTRY_VIEW_GRID_TREND_DOWN                               :{RED}falling 2%
 STR_INDUSTRY_VIEW_GRID_TREND_UNCONNECTED                        :{RED}falling 0.5% per month without power (down to 50%)
 STR_GRID_OVERVIEW_DEMAND_ERA                                    :Demand per inhabitant in {NUM}: peak {NUM}% of 1950 at {NUM}:00, daily average {NUM}% of 1950
 STR_GRID_OVERVIEW_CARBON                                        :CO2: {NUM} t this month, {NUM} t last month ({NUM} kg/MWh over 12 months)
-STR_GRID_OVERVIEW_CARBON_PRICE                                  :Carbon price: {CURRENCY_LONG} per 100 t CO2, paid this month {CURRENCY_LONG}
+STR_GRID_OVERVIEW_CARBON_PRICE                                  :Carbon price: {RAW_STRING} per t CO2, paid this month {CURRENCY_LONG}
 STR_GRID_OVERVIEW_CARBON_PRICE_NONE                             :Carbon price: none yet (carbon pricing starts in {NUM})
 STR_GRID_OVERVIEW_CARBON_TARGET                                 :CO2 target: below {NUM} kg/MWh over the 12 months before January {NUM}
 STR_GRID_OVERVIEW_CARBON_TARGET_NONE                            :CO2 target: none yet (the next target is announced in {NUM})
+STR_GRID_OVERVIEW_REGULATOR_TUTORIAL                            :The regulator does not assess your company while the tutorial runs
 STR_GRID_OVERVIEW_REGULATOR_STANDARD                            :Regulator standard: at most {NUM} blackout minutes per customer and {NUM} frequency events per month
 STR_GRID_OVERVIEW_REGULATOR_LAST                                :Regulator last month: {NUM} blackout minutes per customer, {NUM} frequency events: {STRING} {CURRENCY_LONG}
 STR_GRID_OVERVIEW_REGULATOR_FINED                               :{RED}fined
@@ -6483,6 +6495,38 @@ STR_NEWS_GRID_REGULATOR_FINE                                    :{BIG_FONT}{BLAC
 STR_NEWS_GRID_REGULATOR_BONUS                                   :{BIG_FONT}{BLACK}Regulator rewards {COMPANY} with {CURRENCY_LONG}{}{NUM} blackout minutes per customer (standard {NUM}), {NUM} frequency events (allowed {NUM})
 STR_NEWS_GRID_REGULATOR_PRICE_CAP                               :{BIG_FONT}{BLACK}Regulator claws back {CURRENCY_LONG} from {COMPANY}{}The average tariff of {NUM}% last month was above the price cap of {NUM}%
 STR_NEWS_GRID_LICENCE_WARNING                                   :{BIG_FONT}{BLACK}Regulator warns {COMPANY}: supply licence at risk{}Less than {NUM}% of demand was served in {NUM} recent months. {NUM} more such months and the licence is revoked
+# Game over, end of game and high scores (grid_gameover_gui.cpp)
+STR_GRID_GAMEOVER_CAPTION_REVOKED                               :{WHITE}Game over
+STR_GRID_GAMEOVER_CAPTION_END                                   :{WHITE}End of the game
+STR_GRID_GAMEOVER_HEADLINE_REVOKED                              :Supply licence revoked
+STR_GRID_GAMEOVER_HEADLINE_END                                  :The lights stayed on until {NUM}
+STR_GRID_GAMEOVER_COMPANY_DATE                                  :{COMPANY}, {DATE_LONG}
+STR_GRID_GAMEOVER_REASON_UNRELIABLE                             :The regulator revoked your supply licence: in 12 months your towns received less than 80% of the electricity they needed. An administrator now runs your grid. More generation, reserve for the day a unit fails (N-1) and stronger lines prevent this.
+STR_GRID_GAMEOVER_REASON_INSOLVENT                              :The regulator revoked your supply licence: your company stayed insolvent and could not pay its debts. An administrator now runs your grid. Watch the running costs, the interest on the loan and the regulator's fines; build what the towns pay for.
+STR_GRID_GAMEOVER_REASON_END                                    :This was the last year of the game (Game options: end year). Your company still holds its supply licence. You can keep playing; the score below is in the high score table.
+STR_GRID_GAMEOVER_SUMMARY_TITLE                                 :The last {NUM} month{P "" s}:
+STR_GRID_GAMEOVER_RELIABILITY                                   :Reliability: {NUM}.{NUM}% of the demand served; {NUM} frequency event{P "" s}, {NUM} unit failure{P "" s}
+STR_GRID_GAMEOVER_TOWNS                                         :Towns supplied: {NUM} ({NUM} inhabitants)
+STR_GRID_GAMEOVER_OPPOSITION                                    :Highest public opposition: {TOWN}, {NUM}%
+STR_GRID_GAMEOVER_SALES                                         :Electricity sales: {CURRENCY_LONG}; fuel, maintenance and penalties: {CURRENCY_LONG}
+STR_GRID_GAMEOVER_MONEY                                         :Cash: {CURRENCY_LONG}, loan: {CURRENCY_LONG}, company value: {CURRENCY_LONG}
+STR_GRID_GAMEOVER_CO2                                           :CO2 emitted: {NUM} t ({NUM} kg per MWh generated)
+STR_GRID_GAMEOVER_SCORE                                         :Score: {NUM} of {NUM}
+STR_GRID_GAMEOVER_TITLE                                         :Your title: '{STRING}'
+STR_GRID_GAMEOVER_SCORE_NO_RANK                                 :Not enough for the high score table this time.
+STR_GRID_GAMEOVER_SCORE_NETWORK                                 :Multiplayer scores are not kept in the high score table.
+STR_GRID_GAMEOVER_WATCH                                         :Keep watching the map
+STR_GRID_GAMEOVER_CONTINUE                                      :Continue playing
+STR_GRID_GAMEOVER_WATCH_TOOLTIP                                 :{BLACK}Close this window. After a revoked licence you can still look at the map, but no longer build
+STR_GRID_GAMEOVER_LOAD                                          :Load game
+STR_GRID_GAMEOVER_LOAD_TOOLTIP                                  :{BLACK}Load a saved game
+STR_GRID_GAMEOVER_MENU                                          :Main menu
+STR_GRID_GAMEOVER_MENU_TOOLTIP                                  :{BLACK}Leave this game and go back to the main menu
+STR_GRID_HIGHSCORE_CAPTION                                      :{WHITE}High scores
+STR_GRID_HIGHSCORE_TITLE                                        :High scores (0 to 1000 points: reliability, customers, company value, clean generation)
+STR_GRID_HIGHSCORE_ENTRY                                        :{NUM}. {RAW_STRING} - '{STRING}' ({NUM})
+STR_GRID_HIGHSCORE_EMPTY                                        :No scores yet: a game ends in its end year or when the supply licence is lost.
+
 STR_NEWS_GRID_LICENCE_REVOKED_TITLE                             :{BIG_FONT}{BLACK}Supply licence revoked!
 STR_NEWS_GRID_LICENCE_REVOKED_INSOLVENT                         :{BIG_FONT}{BLACK}{RAW_STRING} stayed insolvent: the regulator revokes its supply licence and hands its grid to an administrator
 STR_NEWS_GRID_LICENCE_REVOKED_UNRELIABLE                        :{BIG_FONT}{BLACK}{RAW_STRING} failed its customers for too long: the regulator revokes its supply licence and hands its grid to an administrator

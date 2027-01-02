@@ -955,3 +955,59 @@ Packages ship the free OpenTTD sound and music base sets next to OpenGFX, so the
 - Known upgrade trap: when only the fallback sound set was available and the sound driver had output, OpenTTD wrote `soundsset = NoSound` into `openttd.cfg` (`openttd.cpp`, main-menu warning). Such a player stays silent after upgrading until they pick OpenSFX in *Game Options > Sound*. INSTALL.md says so. Music has no such path.
 - Versions were taken from `https://cdn.openttd.org/opensfx-releases/latest.yaml` and `.../openmsx-releases/latest.yaml` on 2027-01-02. Updating means changing the version and the sum in `tools/fetch_basesets.sh`, and the file names in `.github/workflows/opengtd-release.yml` (package checks) and `tools/package.sh`.
 - Checked headless: with a fresh configuration, `opengtd -h` lists OpenSFX and OpenMSX as usable, and `-v null -s null -m cocoa -d driver=3` logs `cocoa_m: playing '.../baseset/openmsx-0.4.2/tttheme2.mid'` (OpenMSX in use). The sounds set is not logged by name. With the real sound driver, a run without OpenSFX saves `soundsset = "NoSound"` (the fallback was used), and a run with it leaves `soundsset` empty (a non-fallback set, OpenSFX, was used).
+## 86. Round 2: game over, tutorials without randomness, main menu, wording (assessment 2 #2, #5, quick wins)
+- **Game over window** (`grid_gameover_gui.cpp`, regression 1 of ASSESSMENT_2). A revoked licence
+  (unreliable supply or insolvency) no longer opens OpenTTD's end of game newspaper ("achieves
+  'Businessperson' status", a steam train, 2050). `GridRevokeLicence` opens an OpenGTD window
+  (window class `Endscreen`, reused so no window class is added): the reason, the real date, the
+  last 12 months from the saved monthly statistics (reliability, frequency events, unit failures,
+  towns supplied and inhabitants, most opposed town, sales and running costs, cash, loan, company
+  value, CO2 and its intensity), the score and the high score table; buttons *Keep watching the
+  map*, *Load game*, *Main menu*. The game pauses in single player while it is open. The window is
+  client side only; the game state only decides when it opens. It logs `GTD_GAMEOVER` for tests.
+- **End year**: OpenTTD's yearly end game check (`highscore_gui.cpp`) now opens the same window in
+  "end of the game" mode, when the local company still holds its licence; the player can continue.
+- **Score**: OpenTTD ranks the high score table by its transport performance rating (vehicles,
+  stations, cargo delivered), which means nothing for a grid company. OpenGTD computes its own
+  score (0-1000, the same range, so OpenTTD's table and title thresholds still work): reliability
+  over 12 months 400 points (90 % to 100 %), supplied population 300 (square root, full at
+  100,000), company value 200 (full at ten times the maximum loan, so it follows inflation), clean
+  generation 100 (none at 1 t CO2/MWh or more); a revoked licence halves it. Multiplayer scores are
+  not saved. The seven title strings are grid titles (*Apprentice Lineworker* to *Grid Tycoon of
+  the Century*). *High Scores* on the main menu and the toolbar's graph menu show the table in the
+  same window, without OpenTTD's chart picture.
+- **Tutorials are predictable** (`GridTutorialRunning`, derived from the saved scenario and step,
+  so no save change): while one of the three tutorials has steps left, random unit failures and
+  random storms do not happen (the random draw is still made, so the random sequence is the same),
+  and the regulator does not assess the company (no price cap clawback, licence strike, fine or
+  bonus, no mid-month warning; the overview shows "not assessed (tutorial)"). This is one guard in
+  `GridOnMonthRegulator`. The weak region is a challenge and keeps all risks. When the tutorial is
+  complete, the normal rules apply.
+- **Reserve step** (first tutorial, step 7 of 7): the scenario power station's unit fails on
+  purpose (30 days, kept out at least a day ahead while the step runs, not counted as a random
+  unit trip). Done when the company owns firm capacity of its own (any built plant except wind and
+  solar, or storage) and the town was fully supplied (99 % of the hour's demand) for 2 days in a
+  row; every short hour restarts the count; the station is then repaired within the hour. Step
+  hooks `start`, `hour` and `finish` were added to `GridTutorialStep`. A save of the old 6-step
+  tutorial that was already complete continues at the new step 7 (no version bump: the step is an
+  index into the compiled table, like before). The autoplay builds a gas turbine next to the town
+  substation in that step.
+- **Main menu**: a *Tutorials* button (drop down: first grid, stability, economy, weak region)
+  loads the shipped scenario directly from the scenario directory (`.scn` copies of the shipped
+  saves, as *Play Scenario* lists them); if the file is missing, the scenario dialog opens.
+  *Play Heightmap* stays (a new game on real terrain gets towns and power stations as usual and is
+  a sensible way to plan a real region). *High Scores* stays (now OpenGTD's table). The *Scenario
+  Editor* button is removed: the editor cannot place grid structures or a company, and OpenGTD's
+  scenarios are savegames (decision 18). Console: `gtd_menu`, `gtd_start_tutorial <n>`.
+- **Leftovers and wording**: the town window's *Cargo Graph* button is removed. The smooth
+  economy's per-cargo production news ("Grain production ... increases 20 %") is no longer sent:
+  an industry's electricity demand follows its production level (`GridIndustryDemandNow`), which
+  those changes do not touch. Production level changes, openings and closures still make news,
+  because they change the load. Prices are shown per MWh with pence in the player's currency
+  (`GridFormatSmallMoney`: tariff, market, interconnector, fuel cost) and the carbon price per
+  tonne; whole pounds would have shown a 1950 tariff of £1.50 as "£1", which is why the old texts
+  used 100 MWh. An unstable swing shows "unstable: the swing grew instead of dying out" instead of
+  a damping figure ("damping 100 % UNSTABLE"); a stable one "damping ratio N % (the swing died
+  out)". The last three test helpers that set `INT64_MAX / 4` money use `GridGiveTestMoney`.
+- Left to other work streams: the refusal hint, the price-cap news throttle and the regulator
+  standards (regulator/tariff), the plant picker currency (plant picker).

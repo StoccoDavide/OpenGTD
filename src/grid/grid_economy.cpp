@@ -522,7 +522,7 @@ void GridOnFuelDelivered(Industry *ind, [[maybe_unused]] CargoType cargo, uint a
 void GridBuildEconomyLines(CompanyID company, std::vector<std::string> &lines)
 {
 	const GridCompanyState &cs = GridFindCompanyState(company);
-	lines.push_back(GetString(STR_GRID_OVERVIEW_TARIFF, cs.tariff, static_cast<Money>(FixToInt(GridGetTariff(company) * 100))));
+	lines.push_back(GetString(STR_GRID_OVERVIEW_TARIFF, cs.tariff, GridFormatSmallMoney(GridGetTariff(company))));
 	lines.push_back(GetString(STR_GRID_OVERVIEW_TARIFF_DEMAND, GridTariffDemandPermille(cs.tariff) / 10, cs.avg_tariff));
 	lines.push_back(GetString(STR_GRID_OVERVIEW_ENERGY, FixToInt(cs.month_energy), FixToInt(cs.last_energy)));
 	static const StringID names[] = { STR_GRID_LEDGER_SALES, STR_GRID_LEDGER_FUEL, STR_GRID_LEDGER_MAINTENANCE, STR_GRID_LEDGER_PENALTIES, STR_GRID_LEDGER_CARBON, STR_GRID_LEDGER_REGULATOR };

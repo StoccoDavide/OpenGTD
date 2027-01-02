@@ -471,7 +471,7 @@ static std::string GridRegressTutorialNews()
  */
 static std::string GridRegressStranded()
 {
-	Company::Get(_current_company)->money = INT64_MAX / 4;
+	GridGiveTestMoney(_current_company);
 	Town *town = nullptr;
 	for (Town *t : Town::Iterate()) {
 		if (town == nullptr || t->cache.population > town->cache.population) town = t;
@@ -552,7 +552,7 @@ static std::string GridRegressStranded()
  */
 static std::string GridRegressBuildTwoUnitGrid(uint distance, GridLineType type, TileIndex &town_sub, TileIndex &plant_sub, std::vector<GridPlantID> &plants, bool smallest = false)
 {
-	Company::Get(_current_company)->money = INT64_MAX / 4;
+	GridGiveTestMoney(_current_company);
 	Town *town = nullptr;
 	for (Town *t : Town::Iterate()) {
 		if (town == nullptr || (smallest ? t->cache.population < town->cache.population : t->cache.population > town->cache.population)) town = t;

@@ -159,6 +159,10 @@ void GridBuildTownLines(const Town *t, std::vector<std::string> &lines);
 uint GridTariffDemandPermille(uint tariff);
 uint GridCustomerDemandPermille(CompanyID supplier);
 
+/* grid.cpp */
+std::string GridFormatSmallMoney(Fix amount);
+std::string GridFormatDamping(Fix damping, bool unstable);
+
 /* grid_scenario.cpp */
 void GridScenarioHour();
 void GridScenarioTopology();
@@ -166,6 +170,7 @@ void GridScenarioOnFrequencyEvent(Owner owner);
 std::string GridCreateScenario(std::string_view name);
 std::string GridTutorialAutoplay();
 uint GridTutorialStepCount();
+bool GridTutorialRunning();
 
 /* grid_weather.cpp */
 Fix GridWindFactor();

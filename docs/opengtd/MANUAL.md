@@ -38,7 +38,7 @@ Prices of construction, maintenance and fuel are documented in
 [ECONOMICS.md](ECONOMICS.md), the demand, CO2 and regulator tables in
 [DEMAND.md](DEMAND.md); this manual gives the rules and the most important numbers. In the
 game, holding Shift while you use a tool shows its cost estimate instead of building, and
-the grid overview shows your current price per 100 MWh.
+the grid overview shows your current price per MWh (with pence: a 1950 tariff is about £1.50).
 
 **Money amounts** in this manual and in ECONOMICS.md are 1950 prices at the *Medium*
 construction cost setting, before inflation. The default setting (and the shipped tutorials
@@ -50,8 +50,14 @@ per tile instead of £3,125. The loan amounts are not affected.
 
 ## 1. Quick start: the first 10 minutes
 
-The fastest way to learn is the tutorial: *Load Game* > `opengtd_tutorial.sav`. It walks
-you through the same steps as below with goals and Story Book pages.
+The fastest way to learn is the tutorial: **Tutorials** on the main menu > *1. Your first
+grid*. It walks you through the same steps as below with goals and Story Book pages.
+
+**Main menu.** *New Game*, *Tutorials* (the three tutorials and the weak region challenge),
+*Play Scenario*, *Play Heightmap* (a new game on real terrain; towns and power stations are
+placed as in a new game), *Load Game*, *High Scores*; *Multiplayer*; *Game Options*, *Online
+Content*, *Help*. OpenTTD's *Scenario Editor* is not offered: it cannot place a grid or a
+company, and OpenGTD scenarios are savegames.
 
 ![The Power Grid toolbar, a substation window and the overview](img/toolbar.png)
 
@@ -128,8 +134,8 @@ substations at its ends are still subject to the opposition rules).
   shift when a phase-shifting transformer is installed.
 - The interconnector, if the substation has one: level, capacity, import or export and the
   market price (section 8).
-- After a frequency event: the lowest frequency deviation and the damping, *UNSTABLE* if the
-  area lost synchronism.
+- After a frequency event: the lowest frequency deviation and the damping ratio of the swing,
+  or *unstable: the swing grew instead of dying out* if the area lost synchronism.
 - Buttons: **Gain - / Gain +** (10 MW/Hz per click, 0-400), **Delay - / Delay +**
   (0.1 s per click, 0-3.0 s) tune the governors of every fuel burning, hydro and nuclear
   plant of yours on this substation (section 15). **PST line** selects a line of this
@@ -137,7 +143,7 @@ substations at its ends are still subject to the opposition rules).
   location button scrolls the map to the structure.
 
 The structure window of a plant you built shows its output and capacity, fuel, efficiency
-and fuel cost per 100 MWh, minimum output, ramp rate, CO2 per MWh, governor and yearly
+and fuel cost per MWh, minimum output, ramp rate, CO2 per MWh, governor and yearly
 maintenance.
 
 ![Structure window of a nuclear plant built by the player](img/plant_nuclear.png)
@@ -164,8 +170,8 @@ Below them:
   power stations (count and MW).
 - Weather (wind and cloud percentage, storm hours left), the count of line trips, load
   shedding events and collapses, the last frequency event (lowest/highest deviation in mHz,
-  damping).
-- The tariff and the price of 100 MWh, energy sold this month and last month, the market
+  damping ratio, or *unstable* when the swing grew).
+- The tariff and the price of a MWh, energy sold this month and last month, the market
   price of the neighbouring grids now (with the fuel cost of a steam plant for comparison).
 - The ledger: sales, fuel purchases, maintenance, blackout penalties, carbon price and
   regulator fines and bonuses, for this and last month.
@@ -529,7 +535,7 @@ The merit order follows the fuel market, which changes by year (see the fuel tab
 until 1990, after which combined cycle gas is usually cheaper than coal (except around 2015
 and from 2022, when gas is dear); gas turbines and oil are the dearest, oil by far after the
 oil shocks of the 1970s. A plant near a coal mine or oil well gets its fuel 40% cheaper and
-moves up. The structure window of each plant shows its current fuel cost per 100 MWh. From
+moves up. The structure window of each plant shows its current fuel cost per MWh. From
 2005 the **carbon price counts in the merit order** (fuel plus carbon price times the CO2 of
 the technology, section 11), so coal falls behind gas as the carbon price rises.
 
@@ -632,9 +638,26 @@ shipped scenarios start with the maximum loan as cash.
 
 **Bankruptcy ends the game.** If your cash minus your loan stays below minus the maximum
 loan, OpenTTD warns after 4 months ("in trouble"); after 10 months the regulator **revokes
-your supply licence**: a news item, the end of game chart and the high score table. In single
+your supply licence**: a news item and the **Game over** window. In single
 player you can keep watching, but the company can no longer build, change its tariff or its
 interconnectors. In multiplayer the company is removed like a bankrupt OpenTTD company.
+
+**Game over and end of game.** The *Game over* window (the game pauses) shows why the licence
+was revoked (unreliable supply or insolvency), the real date, and your last 12 months:
+reliability, frequency events and unit failures, the towns you supply and their inhabitants,
+the most opposed town, sales and running costs, cash, loan and company value, and CO2. Then
+your **score** (0-1000) and the high score table. Its buttons: *Keep watching the map*, *Load
+game*, *Main menu*. When the game reaches its end year (*Game Options*, default 2050) with
+your licence intact, the *End of the game* window shows the same summary and score and you
+can continue playing.
+
+![Game over after the licence was revoked for unreliable supply](img/round2/gameover_unreliable.png)
+
+The score: reliability over 12 months (up to 400 points, from 90% to 100%), supplied
+population (up to 300, square root up to 100,000 inhabitants), company value (up to 200, at ten
+times the maximum loan) and clean generation (up to 100, none at 1 t CO2 per MWh or more). A
+revoked licence halves it. The titles go from *Apprentice Lineworker* to *Grid Tycoon of the
+Century*. *High Scores* on the main menu (and the graph menu of the toolbar) shows the table.
 
 Grid money appears in the normal company finances:
 - *Electricity Sales* (revenue, including interconnector exports)
@@ -736,7 +759,7 @@ news item.
 
 **Supply licence.** A month in which your grid serves less than 80% of its demand counts
 against your licence; a better month clears one such month. At 6 the regulator warns you; at
-12 it **revokes the licence** and your game ends as described in section 10 (bankruptcy). A
+12 it **revokes the licence** and your game ends as described in section 10 (game over). A
 company whose grid serves nothing yet (a town substation waiting for its plant) is not
 judged. The overview shows the price cap and the licence state.
 
@@ -876,17 +899,22 @@ lines near towns with the accepted profile; the town keeps letting you build.
 
 ## 18. Scenarios and tutorials
 
-Load them with *Load Game* (they are savegames with your company already in place; the same
-files are listed under *Play Scenario*):
+Start them with **Tutorials** on the main menu (they are savegames with your company already
+in place; the same files are listed under *Play Scenario* and *Load Game*):
 
 | File | What you learn |
 |---|---|
-| `opengtd_tutorial.sav` | First grid: substations, line, tariff, reliable month, wind (6 steps). |
+| `opengtd_tutorial.sav` | First grid: substations, line, tariff, reliable month, wind, reserve (7 steps). |
 | `opengtd_tutorial_stability.sav` | Stability and governors (3 steps). |
 | `opengtd_tutorial_economy.sav` | Economy and public opinion (4 steps). |
 | `opengtd_weak_region.sav` | Challenge: a weak, unstable region. |
 
 The tutorials and the weak region are set in 1950 but have every technology available.
+**While a tutorial runs**, nothing random spoils it: generating units fail only when a step
+says so, there are no storms, and the regulator does not assess your company (no fines,
+bonuses, price cap or licence strikes; the overview says "not assessed (tutorial)"). Once its
+last step is done, the game continues with all its risks. The weak region is a challenge, not
+a tutorial: it has outages, storms and the regulator.
 When a tutorial starts the map scrolls to its town and the Story Book opens with an
 introduction. Each step has a Story Book page and a goal; completed goals are ticked.
 Free play (*New Game*) starts in 1950 by default with the unlock years of section 7.
@@ -900,6 +928,13 @@ Free play (*New Game*) starts in 1950 by default with the unlock years of sectio
 4. Open the overview and change the tariff (any value other than 100%).
 5. Keep the town supplied for a whole month with at least 98% reliability.
 6. Build a wind turbine within 6 tiles of your substation and wait for wind.
+7. **Your power station failed: add reserve.** The station's only unit fails on purpose and
+   stays out until you act. Build a gas turbine (or a battery, for a short outage) within 6
+   tiles of your town substation with *Plant*. The step is done when the town has been fully
+   supplied for 2 days in a row while the station is still out; then the station is repaired.
+   The first grid (station takeover, two substations, the line and the wind turbine) costs
+   about £1.04M of your £2M, so a gas turbine (£375,000 at the tutorial's *Low* cost setting)
+   or a battery (£450,000) fits.
 
 ### Stability and governors (`opengtd_tutorial_stability.sav`)
 A town hangs on a line of about 45 tiles from a power station whose governors are set to
@@ -1003,7 +1038,7 @@ Open the console with the key below Esc (`~`/`^`).
 | Command | What it does |
 |---|---|
 | `gtd_report` | Prints the grid state: trips, cascades, storms, frequency events, towns (supply, reliability, opposition), your ledger and plants. |
-| `gtd_prices` | Prints the current construction prices of grid structures, line per tile, phase shifter, and your price per 100 MWh. |
+| `gtd_prices` | Prints the current construction prices of grid structures (including a gas turbine), line per tile, phase shifter, and your price per MWh. |
 | `gtd_tileinfo <tile>` | Describes the grid structure on a tile (same text as the structure window). |
 | `gtd_probe <tile>` / `gtd_probe all` | Phase angles and flows at a bus or line, or of the whole grid (section 4). |
 | `gtd_overlay off\|wires\|loading\|stability\|phase` | Sets the map overlay. |

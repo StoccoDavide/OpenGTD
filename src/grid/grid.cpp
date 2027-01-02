@@ -21,6 +21,7 @@
 #include "../tile_map.h"
 #include "../company_base.h"
 #include "../company_func.h"
+#include "../currency_func.h"
 #include "../table/strings.h"
 #include "grid.h"
 #include "grid_base.h"
@@ -34,6 +35,38 @@
 #include "grid_news.h"
 
 #include "../safeguards.h"
+
+/**
+ * Format a small amount of money, such as a price per MWh or per tonne, with two decimals in the
+ * player's currency: whole pounds would show a 1950 tariff of about 1.50 as "1" (round 2 quick win).
+ * @param amount Amount in pounds (fixed point).
+ * @return The formatted amount.
+ */
+std::string GridFormatSmallMoney(Fix amount)
+{
+	const CurrencySpec &currency = GetCurrency();
+	Fix scaled = amount * 100 * currency.rate;
+	int64_t cents = FixToInt(scaled + (scaled < 0 ? -FIX_HALF : FIX_HALF));
+	std::string result;
+	if (cents < 0) result += '-';
+	if (currency.symbol_pos.Test(CurrencySymbolPosition::Prefix)) result += currency.prefix;
+	result += GetString(STR_GRID_DECIMAL_MONEY, std::abs(cents), 2);
+	if (currency.symbol_pos.Test(CurrencySymbolPosition::Suffix)) result += currency.suffix;
+	return result;
+}
+
+/**
+ * Describe how the swing after a disturbance ended: its damping ratio, or that it grew (an unstable
+ * run has no meaningful damping figure; "damping 100% UNSTABLE" read as a contradiction).
+ * @param damping Estimated damping ratio.
+ * @param unstable Whether the run lost stability.
+ * @return The text.
+ */
+std::string GridFormatDamping(Fix damping, bool unstable)
+{
+	if (unstable) return GetString(STR_GRID_DAMPING_UNSTABLE);
+	return GetString(STR_GRID_DAMPING, FixToInt(damping * 100));
+}
 
 GridSpanPool _grid_span_pool("GridSpan");
 INSTANTIATE_POOL_METHODS(GridSpan)
@@ -328,7 +361,7 @@ void GridBuildOverviewLines(CompanyID company, std::vector<std::string> &lines)
 	lines.push_back(GetString(STR_GRID_OVERVIEW_DYNAMICS, _grid_stats.trips, _grid_stats.ufls, _grid_stats.collapses));
 	if (_grid_last_event.tile != INVALID_TILE) {
 		lines.push_back(GetString(STR_GRID_OVERVIEW_LAST_EVENT, FixToInt(_grid_last_event.nadir * 1000), FixToInt(_grid_last_event.zenith * 1000),
-			FixToInt(_grid_last_event.damping * 100), _grid_last_event.unstable ? GetString(STR_GRID_STRUCTURE_STABILITY_UNSTABLE) : std::string{}));
+			GridFormatDamping(_grid_last_event.damping, _grid_last_event.unstable)));
 	}
 	bool has_interconnector = false;
 	for (const auto &[tile, ic] : _grid_interconnectors) {
@@ -336,7 +369,7 @@ void GridBuildOverviewLines(CompanyID company, std::vector<std::string> &lines)
 	}
 	if (has_interconnector) {
 		uint hour = _grid_state.last_hour < GRID_HOURS_PER_DAY ? _grid_state.last_hour : 0;
-		lines.push_back(GetString(STR_GRID_OVERVIEW_MARKET, static_cast<Money>(FixToInt(GridMarketPrice(hour) * 100)), static_cast<Money>(FixToInt(GridThermalMarginalCost() * 100))));
+		lines.push_back(GetString(STR_GRID_OVERVIEW_MARKET, GridFormatSmallMoney(GridMarketPrice(hour)), GridFormatSmallMoney(GridThermalMarginalCost())));
 	}
 	GridBuildDemandLines(lines);
 	if (Company::IsValidID(company)) {

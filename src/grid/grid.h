@@ -44,4 +44,15 @@ uint64_t GridStateHash();
 CommandCost GridCheckLicence(CompanyID company);
 void GridRevokeLicence(CompanyID company, GridLicence reason);
 
+/* grid_gameover_gui.cpp */
+void ShowGridGameOver(GridLicence reason);
+void ShowGridGameEnd();
+void ShowGridHighScores();
+
+/* intro_gui.cpp */
+uint GridTutorialCount();
+std::string GridTutorialPath(uint index);
+bool GridStartTutorial(uint index);
+std::string GridReportMainMenu();
+
 #endif /* GRID_H */
