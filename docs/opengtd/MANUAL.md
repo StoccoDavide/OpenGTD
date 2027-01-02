@@ -103,6 +103,7 @@ the overview.
 | **Overlay** (O) | Cycles what the map overlay shows: *Hidden*, *Wires*, *Loading*, *Stability*, *Phase angle* (section 4). |
 | **Overview** (Shift+G, also a global hotkey) | Opens the grid overview window. |
 | **Statistics** | Opens the grid statistics graphs (section 3). Also on the overview window. |
+| **Contracts** | Opens the *Contracts and Events* window: offers to accept or decline, running contracts and their history (section 12, *Requests, contracts and events*). |
 | **?** | Opens this manual. |
 
 Clicking any of your grid structures on the map opens its **structure window**.
@@ -187,7 +188,8 @@ full* is on):
 | **Storms over your grid** | A storm that covers at least one of your lines. | wind |
 | **Grid alerts** | A supplied town whose reliability fell below 99, 95, 90, 75 or 50% last month, with the likely reason: frequency events (add reserve or retune governors), line trips (reinforce the grid), or neither, which means the demand is above the generation or line capacity that reaches the town (for example a plant connected to a substation without a line to the towns). Several towns in one month share one item. A town is alerted again only after it recovered 2 points above the threshold. **Regulator warnings**: once a month, when the blackout minutes or frequency events of the running month already exceed the regulator's standard (section 12). | bell |
 
-Carbon price, CO2 targets and the regulator's verdicts stay in the *Economy* category.
+Carbon price, CO2 targets, the regulator's verdicts, and the offers, results and forecasts of
+requests and events (section 12) stay in the *Economy* category.
 
 Subsidies do not exist in OpenGTD (there is no transport to subsidise), and the settings
 pages and entries about vehicles, stations, signals, timetables, cargo distribution and AI
@@ -749,6 +751,43 @@ companies: **company value** (OpenTTD's company value), **reliability** (share o
 served over the last 12 months) and **town growth** (growth of the population of the towns
 you supply over the last 12 months).
 
+### Requests, contracts and events
+
+Once your grid supplies a town, you get an **offer** every 3 to 6 months (the first after 4 to
+6 months; a grid supplying several towns a little more often). A news item announces it; the
+**Contracts** button of the grid toolbar opens the *Contracts and Events* window, where you
+select it, read its terms and **Accept** or **Decline** it. *Location* shows its town,
+industry or substation. You have **60 days** to answer; an offer you do not answer lapses like
+a declined one. **Declining never costs anything.** At most 4 offers and contracts are open at
+a time.
+
+**Contracts** (reward when met, penalty when missed; an accepted contract also appears in the
+*Goals* list with its progress):
+
+| Request | Requirement | Reward | Penalty |
+|---|---|---|---|
+| **Connect a town** | An unsupplied town near your grid: at least 90% of its demand served in a month, within 12-18 months. | 2 months of your sales (at least the price of a substation) plus half the price of a line to it | a quarter of the reward |
+| **Power for an industry** | An industry near your grid: at least 90% of its power demand served in a month, within 12-18 months. | 3 months of sales plus half a line | a quarter of the reward |
+| **Reliable supply** | One of your towns at 99% reliability or better in **every** month for 12 months; the first worse month fails it. | 3 months of sales | half a month of sales |
+| **Renewables subsidy** (once wind or solar can be built) | Build new wind or solar capacity (10% of your thermal capacity, at least 10 MW) within 24 months. | 40% of the wind price of that capacity: **half paid when you accept**, half on completion | repay the advance plus 10% |
+| **Interconnector deal** (from 1960, with a substation near the map edge) | Raise the sum of your interconnector levels by one within 12 months. | 60% of a first interconnector level plus a month of sales | a quarter of the reward |
+
+**Events with a choice** (the price is paid when you accept; declining is free, but the event
+happens anyway):
+
+| Event | When | Choice |
+|---|---|---|
+| **Cold snap** / **heat wave** | Winter (1 in 3 each month) / summer from 1960 (1 in 4); forecast 5-9 days ahead; demand is 15-25% (heat: 5-20%, more from 1980) higher for 5-9 days, for every grid. | **Standby repair crews** for a sixth of a month's sales: during the spike your planned maintenance is deferred (units in maintenance come back at once) and failed units are repaired within 12 hours. Answer before the spike starts. |
+| **Fuel price shock** | Historic: oil from October 1973 (+150%, 6 months) and June 1979 (+80%, 8 months), coal from March 1984 (+50%, 12 months, the miners' strike), gas from February 2022 (+200%, 9 months). Announced a month ahead. | A **fixed-price hedge** (a third of the extra cost at your last month's fuel bill): your plants burning that fuel pay the normal price. Worth it if you will keep burning it. |
+| **Storm season** | Offered in September and October to grids with at least 8 spans. | **Tree cutting and line patrols** (a fifth of a month's sales, more for long grids): storm faults on your lines are halved for 5 months. |
+| **Emission standard** | Announced in 1970, 1988 and 2001 (deadlines 1976, 1994 and 2008) to companies with coal plants (map power stations count as coal). | **Retrofit now** for 10% of the price of new coal plants of that capacity, or decline: at the deadline you are **fined twice the retrofit price** for the coal capacity you still run (nothing if you closed or replaced it). You have 90 days to decide. |
+
+World events (weather, fuel shocks, emission standards) only come once a grid is a year old.
+Rewards, penalties and prices are booked as **Contracts** (finances window, *Contracts* under
+revenue; overview ledger, *Contracts and events*). There are no requests or events in the
+tutorials and scenarios. The setting *Environment > Authorities > Requests and events* turns
+new ones off (running contracts still finish).
+
 ## 13. Society: growth, ratings and opposition
 
 **Growth.** Towns grow on their own. Reliable, affordable power counts like good transport
@@ -1013,6 +1052,8 @@ Open the console with the key below Esc (`~`/`^`).
 | `gtd_plants` | Lists all power plants with type, owner, output and stored energy. |
 | `gtd_linetypes` | Counts the spans of every line type and lists the interconnectors. |
 | `gtd_hash` | Prints a hash of the grid state (to compare games). |
+| `gtd_events` | Lists your requests and events with their state, terms and the *Contracts* ledger line. |
+| `gtd_event_respond <id>\|last accept\|decline` | Answers an offer (as the window's buttons do). |
 
 The other `gtd_*` commands are test tools (creating scenarios, auto-playing tutorials,
 stress tests) and are refused in multiplayer games.
