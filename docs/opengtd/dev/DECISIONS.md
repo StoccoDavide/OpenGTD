@@ -939,3 +939,19 @@ ASSESSMENT_1 §4.6: towns never shrank.
 
 ## 84. OpenGFX 8.0
 The base graphics are OpenGFX 8.0 (released 2026-01-04) instead of 7.1. With 7.1 the main menu warned that 143 sprites expected by OpenTTD 16 were missing. Graphics do not affect the simulation, so saves and test hashes are unchanged.
+
+## 85. OpenSFX and OpenMSX are bundled
+Packages ship the free OpenTTD sound and music base sets next to OpenGFX, so the game has sound effects and music without any download. Before, it was silent unless the player fetched them through *Check Online Content*.
+
+| Set | Version | Archive (cdn.openttd.org) | License |
+|---|---|---|---|
+| OpenGFX | 8.0 | `opengfx-releases/8.0/opengfx-8.0-all.zip` | GNU GPL v2 |
+| OpenSFX | 1.0.3 (2021-10-31, latest) | `opensfx-releases/1.0.3/opensfx-1.0.3-all.zip` | sounds: Creative Commons Attribution-ShareAlike 3.0 Unported (CC BY-SA 3.0); all other files: GNU GPL v2 or later, dual-licensed with CDDL 1.1 |
+| OpenMSX | 0.4.2 (2021-10-31, latest) | `openmsx-releases/0.4.2/openmsx-0.4.2-all.zip` | GNU GPL v2 |
+
+- All three licenses allow redistribution, including commercial, as long as the license text and the credits travel with the files. Each `-all.zip` holds one `<set>-<version>.tar` with `license.txt`, `readme.txt` (credits per sound / song) and `changelog.txt`. The OpenGFX and OpenSFX tars are installed unchanged into `baseset/`. OpenMSX is unpacked into `baseset/openmsx-0.4.2/`: OpenTTD does not look for music sets inside tar files (`BaseSetTraits<MusicSet>::search_in_tars` is false, because the MIDI drivers play real files), and a tar-only OpenMSX is silently ignored. The three text files are also installed, extracted, into `docs/opengfx/`, `docs/opensfx/` and `docs/openmsx/`, and CREDITS.md names the sets. CC BY-SA applies to the sound files only. We do not modify them, so OpenGTD's GPL code is unaffected (the sets are separate data files loaded at run time, as in OpenTTD itself).
+- `tools/fetch_basesets.sh` downloads the three sets with pinned versions and SHA-256 sums of the zips. It skips sets already present in `<build>/baseset`; `--force` re-downloads. `tools/fetch_opengfx.sh` is kept as an alias because CI, docs and habits use that name. `cmake --install` / `cpack` fail if any of the three sets is missing.
+- No game code changes: OpenTTD's `DetermineBestSet` already prefers any complete non-fallback set over the *NoSound* / *NoMusic* fallbacks, so OpenSFX and OpenMSX are selected automatically when the configuration names no set. Headless tests still pass `-s null -m null`, so no audio is produced there.
+- Known upgrade trap: when only the fallback sound set was available and the sound driver had output, OpenTTD wrote `soundsset = NoSound` into `openttd.cfg` (`openttd.cpp`, main-menu warning). Such a player stays silent after upgrading until they pick OpenSFX in *Game Options > Sound*. INSTALL.md says so. Music has no such path.
+- Versions were taken from `https://cdn.openttd.org/opensfx-releases/latest.yaml` and `.../openmsx-releases/latest.yaml` on 2027-01-02. Updating means changing the version and the sum in `tools/fetch_basesets.sh`, and the file names in `.github/workflows/opengtd-release.yml` (package checks) and `tools/package.sh`.
+- Checked headless: with a fresh configuration, `opengtd -h` lists OpenSFX and OpenMSX as usable, and `-v null -s null -m cocoa -d driver=3` logs `cocoa_m: playing '.../baseset/openmsx-0.4.2/tttheme2.mid'` (OpenMSX in use). The sounds set is not logged by name. With the real sound driver, a run without OpenSFX saves `soundsset = "NoSound"` (the fallback was used), and a run with it leaves `soundsset` empty (a non-fallback set, OpenSFX, was used).

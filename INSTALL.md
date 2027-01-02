@@ -8,13 +8,22 @@ Every package contains everything needed to play:
 
 - the game itself;
 - the OpenGFX 8.0 base graphics (GPLv2; its license and readme are in `docs/opengfx/`);
+- the OpenSFX 1.0.3 base sounds (sounds under CC BY-SA 3.0, other files GPLv2 or later /
+  CDDL 1.1; license, readme and sound credits in `docs/opensfx/`);
+- the OpenMSX 0.4.2 base music (GPLv2; license, readme and music credits in `docs/openmsx/`);
 - the scenarios `opengtd_tutorial` (first grid), `opengtd_tutorial_stability`,
   `opengtd_tutorial_economy` and `opengtd_weak_region`, which you open from the
   main menu with **Play Scenario**;
 - the documentation (`README.md`, `INSTALL.md`, `docs/opengtd/` (manual, project report and decisions)).
 
-No sound or music sets are included. The game runs silently unless you download
-OpenSFX/OpenMSX from the in-game **Check Online Content** window.
+The game uses OpenSFX and OpenMSX automatically, so it has sound effects and music
+out of the box. You can switch sets (or turn them off with *NoSound* / *NoMusic*) in
+**Game Options > Sound > Base sounds set / Base music set**.
+
+**Upgrading from an older OpenGTD without sound:** an older version that found no sound
+set saved *NoSound* as your choice in `openttd.cfg` (`soundsset = NoSound`). The game
+then stays silent after the upgrade until you pick **OpenSFX** under **Game Options > Sound >
+Base sounds set**, or delete that `soundsset` line from the configuration file.
 
 ## Download
 
@@ -119,9 +128,10 @@ Ninja. Then, from the source folder, run:
 
     tools/package.sh
 
-This configures a Release build in `build-release/`, puts the OpenGFX base set in
-`build-release/baseset/` (copied from `build/baseset/` when present, otherwise
-downloaded with `tools/fetch_opengfx.sh`), builds the game and runs CPack for the
+This configures a Release build in `build-release/`, puts the OpenGFX, OpenSFX and
+OpenMSX base sets in `build-release/baseset/` (copied from `build/baseset/` when
+present, otherwise downloaded with `tools/fetch_basesets.sh`, also available under its
+old name `tools/fetch_opengfx.sh`), builds the game and runs CPack for the
 current platform. It prints the files it made, which are in `build-release/bundles/`:
 
 - **macOS:** `opengtd-<version>-macos-<arch>.dmg`. Libraries from MacPorts or Homebrew are
@@ -140,8 +150,11 @@ current platform. It prints the files it made, which are in `build-release/bundl
 
 Extra arguments after the build folder are passed to CMake.
 
-Packaging fails with "the OpenGFX base set is missing" if `baseset/opengfx-8.0.tar` is
-not in the build folder. A package without it would not start.
+Packaging fails with "the base set ... is missing" if `baseset/opengfx-8.0.tar`,
+`baseset/opensfx-1.0.3.tar` or the folder `baseset/openmsx-0.4.2/` is not in the build
+folder (OpenMSX is unpacked, because the game does not look for music inside tar files): a package without OpenGFX would not start, and one without
+OpenSFX/OpenMSX would be silent. Run `tools/fetch_basesets.sh <build folder>` to get them
+(the downloads are checked against pinned SHA-256 sums).
 
 The same steps run on GitHub Actions in `.github/workflows/opengtd-release.yml`. You
 can start that workflow by hand (**Actions > OpenGTD Release > Run workflow**), or by

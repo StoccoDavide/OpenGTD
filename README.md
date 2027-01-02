@@ -26,7 +26,7 @@ reliable, affordable electricity.
 ## Quick start
 
     cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo && ninja -C build
-    tools/fetch_opengfx.sh build        # OpenGFX graphics, once
+    tools/fetch_basesets.sh build       # OpenGFX graphics, OpenSFX sounds, OpenMSX music, once
     build/opengtd                       # then Play Scenario > opengtd_tutorial
 
 In the game the Power Grid toolbar opens at start: build a substation near a town, one next
@@ -45,7 +45,8 @@ Scenario* lists the tutorials and the weak-region challenge.
 
 OpenGTD is licensed under the GNU General Public License version 2, like OpenTTD; all
 OpenTTD copyright notices and credits are kept (see `COPYING.md` and `CREDITS.md`).
-Graphics come from OpenGFX (`tools/fetch_opengfx.sh`); no original Transport Tycoon assets are used.
+Graphics, sounds and music come from the free OpenTTD base sets OpenGFX, OpenSFX and OpenMSX
+(`tools/fetch_basesets.sh`, shipped in every package); no original Transport Tycoon assets are used.
 
 The original OpenTTD README follows.
 

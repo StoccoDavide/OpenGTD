@@ -24,21 +24,31 @@ install(TARGETS openttd
         )
 
 if (NOT EMSCRIPTEN)
-    # OpenGTD: packages must be self-sufficient, so the OpenGFX base set has to
-    # be in ${CMAKE_BINARY_DIR}/baseset (tools/fetch_opengfx.sh puts it there).
-    # Warn at configure time and fail the install (and so cpack) without it.
-    file(GLOB OPENGTD_BASESET_TARS "${CMAKE_BINARY_DIR}/baseset/opengfx-*.tar")
-    if(NOT OPENGTD_BASESET_TARS)
-        message(WARNING "OpenGFX base set not found in ${CMAKE_BINARY_DIR}/baseset. "
-            "Run 'tools/fetch_opengfx.sh ${CMAKE_BINARY_DIR}' before 'cmake --install' or 'cpack'; "
-            "installing or packaging without it fails, as the game cannot start without base graphics.")
-    endif()
+    # OpenGTD: packages must be self-sufficient, so the OpenGFX (graphics),
+    # OpenSFX (sounds) and OpenMSX (music) base sets have to be in
+    # ${CMAKE_BINARY_DIR}/baseset (tools/fetch_basesets.sh, also known as
+    # tools/fetch_opengfx.sh, puts them there). Warn at configure time and fail
+    # the install (and so cpack) without them: without OpenGFX the game cannot
+    # start, without OpenSFX/OpenMSX it is silent. OpenGFX and OpenSFX are tars;
+    # OpenMSX is an extracted directory, because music sets are not searched
+    # inside tars (BaseSetTraits<MusicSet>::search_in_tars is false).
+    set(OPENGTD_BASESET_PATTERNS "opengfx-*.tar" "opensfx-*.tar" "openmsx-*/openmsx.obm")
+    foreach(OPENGTD_PATTERN IN LISTS OPENGTD_BASESET_PATTERNS)
+        file(GLOB OPENGTD_BASESET_FOUND "${CMAKE_BINARY_DIR}/baseset/${OPENGTD_PATTERN}")
+        if(NOT OPENGTD_BASESET_FOUND)
+            message(WARNING "Base set ${OPENGTD_PATTERN} not found in ${CMAKE_BINARY_DIR}/baseset. "
+                "Run 'tools/fetch_basesets.sh ${CMAKE_BINARY_DIR}' before 'cmake --install' or 'cpack'; "
+                "installing or packaging without it fails.")
+        endif()
+    endforeach()
     install(CODE
             "
-                file(GLOB OPENGTD_BASESET_TARS \"${CMAKE_BINARY_DIR}/baseset/opengfx-*.tar\")
-                if(NOT OPENGTD_BASESET_TARS)
-                    message(FATAL_ERROR \"OpenGTD packaging: the OpenGFX base set is missing from ${CMAKE_BINARY_DIR}/baseset. Run tools/fetch_opengfx.sh ${CMAKE_BINARY_DIR} first.\")
-                endif()
+                foreach(OPENGTD_PATTERN IN ITEMS ${OPENGTD_BASESET_PATTERNS})
+                    file(GLOB OPENGTD_BASESET_FOUND \"${CMAKE_BINARY_DIR}/baseset/\${OPENGTD_PATTERN}\")
+                    if(NOT OPENGTD_BASESET_FOUND)
+                        message(FATAL_ERROR \"OpenGTD packaging: the base set \${OPENGTD_PATTERN} is missing from ${CMAKE_BINARY_DIR}/baseset. Run tools/fetch_basesets.sh ${CMAKE_BINARY_DIR} first.\")
+                    endif()
+                endforeach()
             "
             COMPONENT language_files)
 
@@ -55,20 +65,29 @@ if (NOT EMSCRIPTEN)
             REGEX "ai/[^\.]+$" EXCLUDE # Ignore subdirs in ai dir
     )
 
-    # OpenGTD: the base set's license and readme, also outside the tar.
+    # OpenGTD: each base set's license, readme and changelog, also outside the
+    # set, in docs/opengfx, docs/opensfx and docs/openmsx.
     install(CODE
             "
-                file(GLOB OPENGTD_BASESET_TARS \"${CMAKE_BINARY_DIR}/baseset/opengfx-*.tar\")
-                foreach(OPENGTD_TAR IN LISTS OPENGTD_BASESET_TARS)
-                    set(OPENGTD_TMP \"${CMAKE_BINARY_DIR}/opengfx-docs\")
-                    file(REMOVE_RECURSE \"\${OPENGTD_TMP}\")
-                    file(ARCHIVE_EXTRACT INPUT \"\${OPENGTD_TAR}\" DESTINATION \"\${OPENGTD_TMP}\" PATTERNS \"*/license.txt\" \"*/readme.txt\" \"*/changelog.txt\")
-                    file(GLOB OPENGTD_DOCS \"\${OPENGTD_TMP}/*/*.txt\")
-                    if(OPENGTD_DOCS)
-                        file(INSTALL DESTINATION \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/${DOCS_DESTINATION_DIR}/docs/opengfx\" TYPE FILE FILES \${OPENGTD_DOCS})
-                    else()
-                        message(WARNING \"OpenGTD packaging: no OpenGFX license/readme found in \${OPENGTD_TAR}\")
-                    endif()
+                foreach(OPENGTD_PATTERN IN ITEMS ${OPENGTD_BASESET_PATTERNS})
+                    string(REGEX MATCH \"^[a-z]+\" OPENGTD_SET \"\${OPENGTD_PATTERN}\")
+                    file(GLOB OPENGTD_BASESET_FOUND \"${CMAKE_BINARY_DIR}/baseset/\${OPENGTD_PATTERN}\")
+                    foreach(OPENGTD_FILE IN LISTS OPENGTD_BASESET_FOUND)
+                        if(OPENGTD_FILE MATCHES \"[.]tar$\")
+                            set(OPENGTD_TMP \"${CMAKE_BINARY_DIR}/\${OPENGTD_SET}-docs\")
+                            file(REMOVE_RECURSE \"\${OPENGTD_TMP}\")
+                            file(ARCHIVE_EXTRACT INPUT \"\${OPENGTD_FILE}\" DESTINATION \"\${OPENGTD_TMP}\" PATTERNS \"*/license.txt\" \"*/readme.txt\" \"*/changelog.txt\")
+                            file(GLOB OPENGTD_DOCS \"\${OPENGTD_TMP}/*/*.txt\")
+                        else()
+                            get_filename_component(OPENGTD_DIR \"\${OPENGTD_FILE}\" DIRECTORY)
+                            file(GLOB OPENGTD_DOCS \"\${OPENGTD_DIR}/license.txt\" \"\${OPENGTD_DIR}/readme.txt\" \"\${OPENGTD_DIR}/changelog.txt\")
+                        endif()
+                        if(OPENGTD_DOCS)
+                            file(INSTALL DESTINATION \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/${DOCS_DESTINATION_DIR}/docs/\${OPENGTD_SET}\" TYPE FILE FILES \${OPENGTD_DOCS})
+                        else()
+                            message(WARNING \"OpenGTD packaging: no license/readme found for \${OPENGTD_FILE}\")
+                        endif()
+                    endforeach()
                 endforeach()
             "
             COMPONENT docs)

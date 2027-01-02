@@ -4,6 +4,16 @@ OpenGTD (unofficial power grid fork of OpenTTD 16.0) adds the power grid code in
 `src/grid/`. All credit for the underlying game goes to the OpenTTD team and contributors
 listed below.
 
+OpenGTD packages ship the free OpenTTD base sets, made by the OpenTTD community:
+
+- OpenGFX (base graphics, GPLv2) - by the OpenGFX team; see `docs/opengfx/readme.txt`
+  (https://github.com/OpenTTD/OpenGFX).
+- OpenSFX (base sounds; sounds CC BY-SA 3.0, other files GPLv2 or later / CDDL 1.1) - by
+  the OpenSFX team; the author and source of every sound is listed in
+  `docs/opensfx/readme.txt` (https://github.com/OpenTTD/OpenSFX).
+- OpenMSX (base music, GPLv2) - by the OpenMSX team; the composer of every song is listed
+  in `docs/openmsx/readme.txt` (https://github.com/OpenTTD/OpenMSX).
+
 ### The OpenTTD team (in alphabetical order):
 
 - Matthijs Kooijman (blathijs) - Pathfinder-guru, Debian port (since 0.3)

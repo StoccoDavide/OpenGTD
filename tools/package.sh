@@ -1,6 +1,6 @@
 #!/bin/sh
 # Build the OpenGTD installers for the host platform in one go.
-#   macOS:   OpenGTD DMG (bundle with OpenGFX, scenarios and docs)
+#   macOS:   OpenGTD DMG (bundle with OpenGFX/OpenSFX/OpenMSX, scenarios and docs)
 #   Linux:   .deb (Debian/Ubuntu), .rpm (Fedora/RHEL) or .tar.xz (others), FHS layout under /usr
 #            pass -DOPTION_PACKAGE_DEPENDENCIES=ON for a portable .tar.xz with bundled libraries
 #   Windows: ZIP + NSIS installer (run from Git Bash in a Visual Studio developer prompt,
@@ -8,7 +8,7 @@
 #
 # Usage: tools/package.sh [build-dir] [extra cmake arguments...]
 #   build-dir defaults to build-release (relative paths are relative to the source root).
-# The OpenGFX base set is copied from build/baseset when present, else downloaded.
+# The base sets (OpenGFX, OpenSFX, OpenMSX) are copied from build/baseset when present, else downloaded.
 # Produced files are written to <build-dir>/bundles and listed at the end.
 set -e
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -17,14 +17,15 @@ if [ $# -gt 0 ] && [ "${1#-}" = "$1" ]; then BUILD="$1"; shift; fi
 case "$BUILD" in /*) ;; *) BUILD="$ROOT/$BUILD";; esac
 
 mkdir -p "$BUILD/baseset"
-if [ ! -f "$BUILD/baseset/opengfx-8.0.tar" ]; then
-	if [ -f "$ROOT/build/baseset/opengfx-8.0.tar" ]; then
-		cp "$ROOT/build/baseset/opengfx-8.0.tar" "$BUILD/baseset/"
-		echo "OpenGFX copied from build/baseset"
-	else
-		"$ROOT/tools/fetch_opengfx.sh" "$BUILD"
+# OpenMSX is a directory (music sets are not searched inside tars).
+for SET in opengfx-8.0.tar opensfx-1.0.3.tar openmsx-0.4.2; do
+	if [ ! -e "$BUILD/baseset/$SET" ] && [ -e "$ROOT/build/baseset/$SET" ]; then
+		cp -R "$ROOT/build/baseset/$SET" "$BUILD/baseset/"
+		echo "$SET copied from build/baseset"
 	fi
-fi
+done
+# Downloads only the sets still missing.
+"$ROOT/tools/fetch_basesets.sh" "$BUILD"
 
 GENERATOR=""
 if command -v ninja > /dev/null 2>&1; then GENERATOR="-G Ninja"; fi

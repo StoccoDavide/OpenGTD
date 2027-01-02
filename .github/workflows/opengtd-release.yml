@@ -57,7 +57,7 @@ jobs:
       run: |
         brew install pandoc
 
-    - name: Get OpenGFX
+    - name: Get base sets (OpenGFX, OpenSFX, OpenMSX)
       run: |
         tools/fetch_opengfx.sh build-arm64
         tools/fetch_opengfx.sh build-x64
@@ -153,6 +153,10 @@ jobs:
         cd build-x64
         APP=$(echo _CPack_Packages/*/Bundle/opengtd-*/OpenGTD.app)
         test -f "${APP}/Contents/Resources/baseset/opengfx-8.0.tar"
+        test -f "${APP}/Contents/Resources/baseset/opensfx-1.0.3.tar"
+        test -f "${APP}/Contents/Resources/baseset/openmsx-0.4.2/openmsx.obm"
+        test -f "${APP}/Contents/Resources/docs/opensfx/license.txt"
+        test -f "${APP}/Contents/Resources/docs/openmsx/license.txt"
         test -f "${APP}/Contents/Resources/scenario/opengtd_tutorial.scn"
         test -f "${APP}/Contents/Resources/lang/english.lng"
         codesign --verify --deep --verbose=2 "${APP}"
@@ -199,7 +203,7 @@ jobs:
       run: |
         choco install pandoc nsis
 
-    - name: Get OpenGFX
+    - name: Get base sets (OpenGFX, OpenSFX, OpenMSX)
       shell: bash
       run: |
         tools/fetch_opengfx.sh build
@@ -368,7 +372,7 @@ jobs:
         vcpkg-location: /vcpkg
         mono-install-command: 'yum install -y mono-complete'
 
-    - name: Get OpenGFX
+    - name: Get base sets (OpenGFX, OpenSFX, OpenMSX)
       run: |
         tools/fetch_opengfx.sh build
 
@@ -498,7 +502,7 @@ jobs:
       run: |
         git config --global --add safe.directory ${GITHUB_WORKSPACE}
 
-    - name: Get OpenGFX
+    - name: Get base sets (OpenGFX, OpenSFX, OpenMSX)
       run: |
         tools/fetch_opengfx.sh build
 
@@ -540,7 +544,7 @@ jobs:
         else
           rpm -qlp opengtd-*.rpm | tee contents.txt
         fi
-        for f in "opengtd/baseset/opengfx-8.0.tar" "opengtd/scenario/opengtd_tutorial.scn" "share/applications/opengtd.desktop"; do
+        for f in "opengtd/baseset/opengfx-8.0.tar" "opengtd/baseset/opensfx-1.0.3.tar" "opengtd/baseset/openmsx-0.4.2/openmsx.obm" "opensfx/license.txt" "openmsx/license.txt" "opengtd/scenario/opengtd_tutorial.scn" "share/applications/opengtd.desktop"; do
           if ! grep -q "$f" contents.txt; then
             echo "::error title=missing in ${{ matrix.name }} package::$f not found. Package contents:%0A$(grep -v '/usr/share/doc\|/lang/\|/ai/\|/game/' contents.txt | head -n 120 | awk '{printf "%s%%0A", $0}')"
             exit 1

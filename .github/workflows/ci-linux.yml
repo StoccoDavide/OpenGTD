@@ -72,10 +72,10 @@ jobs:
       env:
         DEBIAN_FRONTEND: noninteractive
 
-    - name: Get OpenGFX
+    - name: Get base sets (OpenGFX, OpenSFX, OpenMSX)
       run: |
-        # OpenGTD: the base set goes into build/baseset, where the game (binary
-        # directory search path) and the opengtd_headless test find it.
+        # OpenGTD: the base sets go into build/baseset, where the game (binary
+        # directory search path) and the opengtd_headless test find them.
         tools/fetch_opengfx.sh build
 
     - name: Install GCC problem matcher
