@@ -830,8 +830,9 @@ How to tune the governors in the weak region:
    from the table in section 15 marked stable works, for example 60 MW/Hz with 0.1 s.
 3. Switch the overlay to *Stability* and wait for the next morning (demand rises at 06:00
    and 07:00): the squares should be green or yellow and the overview's collapse counter
-   should stop increasing. In our tests the region then served 100% of its demand every
-   month.
+   should stop increasing. In our tests the region then served 100% of its demand, except
+   in a month when the power station's single unit fails (section 7): a few days of blackout
+   that no governor tuning can prevent, only a second unit or a line to another plant.
 4. Then rebuild the town's trust: keep the price moderate; blackouts from the collapses
    raised its opposition, which falls again after a month without blackouts.
 

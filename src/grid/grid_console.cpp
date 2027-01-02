@@ -465,6 +465,20 @@ static bool ConGridRatingDivisor(std::span<std::string_view> argv)
 }
 
 /** @copydoc IConsoleCmdProc */
+static bool ConGridOutages(std::span<std::string_view> argv)
+{
+	if (argv.size() != 2) {
+		IConsolePrint(CC_HELP, "Test only: switch the forced outages of generating units off (0) or on (1), for tests of other features. Not saved and not multiplayer safe. Usage: 'gtd_outages <0|1>'.");
+		return true;
+	}
+	auto v = ParseInteger(argv[1]);
+	if (!v.has_value() || *v > 1) return false;
+	_grid_test_outages = *v == 1;
+	GridConsoleReport(fmt::format("GTD_OUTAGES {}", *v));
+	return true;
+}
+
+/** @copydoc IConsoleCmdProc */
 static bool ConGridDemandScale(std::span<std::string_view> argv)
 {
 	if (argv.size() != 2) {
@@ -985,6 +999,7 @@ void GridRegisterConsoleCommands()
 	IConsole::CmdRegister("gtd_scenario", ConGridScenario, ConHookGridNoNetwork);
 	IConsole::CmdRegister("gtd_demand_scale", ConGridDemandScale, ConHookGridNoNetwork);
 	IConsole::CmdRegister("gtd_rating_divisor", ConGridRatingDivisor, ConHookGridNoNetwork);
+	IConsole::CmdRegister("gtd_outages", ConGridOutages, ConHookGridNoNetwork);
 	IConsole::CmdRegister("gtd_stressbuild", ConGridStressBuild, ConHookGridNoNetwork);
 	IConsole::CmdRegister("gtd_tileinfo", ConGridTileInfo);
 	IConsole::CmdRegister("gtd_probe", ConGridProbe);

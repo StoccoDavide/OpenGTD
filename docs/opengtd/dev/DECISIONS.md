@@ -587,8 +587,12 @@ docs/opengtd/BALANCE.md. Changes (tables and two small functions):
   windows, the probe and the overview show it. A stranded plant produces nothing (its island has no
   load), so dispatch needed no change.
 - The balance player (`gtd_balance_report play`) counts only connected capacity (`firm_mw`), reports
-  `stranded_mw`, expands only at substations that reach customers and first retries the line to any
-  stranded substation of its own.
+  `stranded_mw`, expands only at substations that reach customers, builds the substation and line of
+  a new site before the plant (and no plant when the line cannot be built), and every January retries
+  the line to any stranded substation of its own. `long90` (1990, seed 4242, 25 years): before,
+  `stranded_mw` grew from 40 MW in 1999 to 1,125 MW in 2008 and money fell to -£5.6M by 2015; after,
+  0 MW stranded and money +£12.6M in 2014. Both stay at 210 MW connected from 1998 because from 2002
+  town opposition is at 100 % and refuses every new line (185 refused expansions): a society limit.
 
 ## 72. Forced outages, planned maintenance, and real disturbances for the swing simulation (assessment 1, items 4 and 16)
 - **Forced outages** per technology (`_grid_outage_data` in grid_plants.cpp): forced outage rate and
@@ -619,13 +623,25 @@ docs/opengtd/BALANCE.md. Changes (tables and two small functions):
 - **Disturbances** that start a swing simulation: line trips and storm faults (as before), unit
   failures, and a fast demand change. For the demand change, the scheduled dispatch and secondary
   control (AGC) follow the hourly change; only a quarter of it (the unforeseen part) is a sudden step
-  for the governors. The trigger stays at a change of 8 % of the load in the hour, so the number of
-  runs is unchanged (bounded by one per island per hour). A healthy grid now sees morning dips four
+  for the governors. The trigger stays at a change of 8 % of the load in the hour, so the runs stay
+  bounded by one per island per hour (unit failures add a few a year per unit, and only start a
+  run in an hour that had none). A healthy grid now sees morning dips four
   times smaller; a negatively damped island (badly tuned governors: the weak region, the stability
   tutorial) still grows from the smaller step and collapses, so those scenarios stay unstable until
   retuned.
 - The balance player keeps **N-1**: it adds a unit when the peak passes 95 % of its connected
   capacity without its largest unit (before: 90 % of all capacity).
+- **False collapses fixed**: `IsGrowing` of the swing simulation compared the envelope late in the
+  run with the one after the first transient; once a well damped transient had decayed, rounding
+  noise of the fixed point solution (tens of raw units) could be "twice" the early envelope, and a
+  single 30 MW coal unit with the default governor "collapsed" 36-112 times a year on ordinary
+  demand ramps (found in the 1950 balance runs). A late envelope below 1/32 of the first swing is now
+  noise. Real growth (the weak region, the untuned stability tutorial, `dyn_bad`) is unaffected.
+- **Tests**: `regress_outages` (a failed unit produces nothing, N-1 with two units, both out is a
+  blackout, a random failure runs the swing simulation with a frequency dip, the window shows it).
+  Tests of other features on single-unit grids (`plants_starter`, `plants`, `weak_fixed`, the plants
+  resume check) switch forced outages off with the test-only console command `gtd_outages 0` (not
+  saved, reset for every game, refused in multiplayer), so their `reliability=1000` checks stay.
 - Not done here (other areas): a reserve check of the regulator, and aggregation of the news (one
   news item per failed unit of the local company).
 
@@ -634,8 +650,10 @@ docs/opengtd/BALANCE.md. Changes (tables and two small functions):
   0.4 x per tile), standard = 132 kV (unchanged: 200 MW, the price table's line, so old saves,
   scenarios and the economy calibration keep their numbers), heavy = 400 kV double circuit (1,500 MW,
   reactance 0.15 x, cost 4 x, maintenance 4 x), cable = 132 kV underground (unchanged). Real ratios
-  per km relative to 132 kV: cost 0.4 x (33 kV) and 4 x (400 kV double circuit, about £2M/km); capacity
-  a quarter and 7-10 x. So light is cheapest per km and dearest per MW, heavy dearest per km and
+  per km relative to 132 kV: cost 0.4 x (33 kV) and 4 x (400 kV double circuit, about £2M/km against
+  £0.5M/km); capacity a quarter and 7-10 x. The standard line keeps its old price (£250k/km, the 66 kV
+  reference of the price table), so all classes sit at about half their real price per km (heavy
+  £1M/km) with the real ratios between them. So light is cheapest per km and dearest per MW, heavy dearest per km and
   cheapest per MW only when its capacity is used (above two standard lines): a real trade-off instead
   of heavy being best at everything.
 - **Reactance ratios compressed**: per unit, 33 kV is about 15 x and 400 kV about 0.05 x the 132 kV

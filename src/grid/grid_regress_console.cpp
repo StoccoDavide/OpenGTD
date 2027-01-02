@@ -331,16 +331,17 @@ static std::string GridRegressChangeOwner()
 }
 
 /**
- * Starting a new game or loading one resets the test-only demand scale and rating divisor.
+ * Starting a new game or loading one resets the test-only demand scale, rating divisor and outage switch.
  * @return Empty string on success, else the failure reason.
  */
 static std::string GridRegressInitReset()
 {
 	_grid_test_demand_scale = 7;
 	_grid_test_rating_divisor = 3;
+	_grid_test_outages = false;
 	InitializeGrid();
-	GridConsoleReport(fmt::format("GTD_REGRESS init_reset demand_scale={} rating_divisor={}", _grid_test_demand_scale, _grid_test_rating_divisor));
-	if (_grid_test_demand_scale != 1 || _grid_test_rating_divisor != 1) return "test scales not reset";
+	GridConsoleReport(fmt::format("GTD_REGRESS init_reset demand_scale={} rating_divisor={} outages={}", _grid_test_demand_scale, _grid_test_rating_divisor, _grid_test_outages ? 1 : 0));
+	if (_grid_test_demand_scale != 1 || _grid_test_rating_divisor != 1 || !_grid_test_outages) return "test scales not reset";
 	return {};
 }
 

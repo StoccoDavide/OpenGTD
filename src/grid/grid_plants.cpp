@@ -137,7 +137,7 @@ std::vector<GridUnitTrip> GridPlantsForcedOutages(int32_t year)
 			/* A map power station keeps running with its other units; only one unit is out at a time. */
 			continue;
 		}
-		if (p->output <= 0 || !Company::IsValidID(p->owner)) continue;
+		if (p->output <= 0 || !Company::IsValidID(p->owner) || !_grid_test_outages) continue;
 		const GridOutageData &d = _grid_outage_data[to_underlying(p->type)];
 		/* Mean running hours between failures for a forced outage rate f and a repair time r: r (1 - f) / f. */
 		uint32_t mtbf = std::max<uint32_t>(1, d.repair_hours * (1000 - d.forced_permille) / d.forced_permille);

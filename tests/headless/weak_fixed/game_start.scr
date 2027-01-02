@@ -1,3 +1,4 @@
 gtd_company
+gtd_outages 0
 gtd_scenario weak
 schedule on-next-calendar-month scripts/monthly.scr

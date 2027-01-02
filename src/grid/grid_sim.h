@@ -113,6 +113,7 @@ struct Town;
 /* grid_sim.cpp */
 extern uint _grid_test_demand_scale;
 extern uint _grid_test_rating_divisor;
+extern bool _grid_test_outages;
 extern bool _grid_test_hour_log;
 void GridSimInitialize();
 void GridSimMarkTopologyDirty();

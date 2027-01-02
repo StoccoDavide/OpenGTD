@@ -192,15 +192,14 @@ static uint DistanceToIndustry(const Industry *ind, TileIndex tile)
  * Closest substation of any owner to a town centre, from the saved game state only (object pool order, lowest tile on ties),
  * exactly as the topology attaches towns.
  * @param tile Town centre.
+ * @param subs All substation tiles, in object pool order.
  * @return The substation tile or INVALID_TILE.
  */
-static TileIndex GridFindTownSubstation(TileIndex tile)
+static TileIndex GridFindTownSubstation(TileIndex tile, const std::vector<TileIndex> &subs)
 {
 	TileIndex best = INVALID_TILE;
 	uint best_dist = UINT_MAX;
-	for (const Object *o : Object::Iterate()) {
-		if (o->type != OBJECT_SUBSTATION) continue;
-		TileIndex s = o->location.tile;
+	for (TileIndex s : subs) {
 		uint d = DistanceMax(tile, s);
 		if (d <= GRID_TOWN_CONNECT_RADIUS && (d < best_dist || (d == best_dist && s < best))) {
 			best = s;
@@ -241,18 +240,21 @@ std::set<TileIndex> GridSubstationsReachingLoad()
 		if (!parent.contains(b)) parent[b] = b;
 	}
 
+	std::vector<TileIndex> subs;
+	for (const Object *o : Object::Iterate()) {
+		if (o->type == OBJECT_SUBSTATION) subs.push_back(o->location.tile);
+	}
+
 	std::set<TileIndex> with_load;
 	for (const Town *town : Town::Iterate()) {
-		TileIndex s = GridFindTownSubstation(town->xy);
+		TileIndex s = GridFindTownSubstation(town->xy, subs);
 		if (s != INVALID_TILE) with_load.insert(find(s));
 	}
 	for (const Industry *ind : Industry::Iterate()) {
 		if (GridIsPowerStation(ind)) continue;
 		TileIndex best = INVALID_TILE;
 		uint best_dist = UINT_MAX;
-		for (const Object *o : Object::Iterate()) {
-			if (o->type != OBJECT_SUBSTATION) continue;
-			TileIndex s = o->location.tile;
+		for (TileIndex s : subs) {
 			uint d = DistanceToIndustry(ind, s);
 			if (d <= GRID_INDUSTRY_CONNECT_RADIUS && (d < best_dist || (d == best_dist && s < best))) {
 				best_dist = d;
@@ -264,8 +266,8 @@ std::set<TileIndex> GridSubstationsReachingLoad()
 	for (const auto &[tile, ic] : _grid_interconnectors) with_load.insert(find(tile));
 
 	std::set<TileIndex> result;
-	for (const Object *o : Object::Iterate()) {
-		if (o->type == OBJECT_SUBSTATION && with_load.contains(find(o->location.tile))) result.insert(o->location.tile);
+	for (TileIndex s : subs) {
+		if (with_load.contains(find(s))) result.insert(s);
 	}
 	return result;
 }
@@ -487,6 +489,8 @@ Fix GridTownPeakDemand(const Town *town)
 uint _grid_test_demand_scale = 1;
 /** Test-only line rating divisor set by the 'gtd_rating_divisor' console command (not saved, not for multiplayer). */
 uint _grid_test_rating_divisor = 1;
+/** Test-only switch of the forced outages, 'gtd_outages' console command (not saved, not for multiplayer). */
+bool _grid_test_outages = true;
 
 static constexpr Fix GRID_SUSCEPTANCE_PER_TILE = FixFromInt(20000); ///< Susceptance of one tile of line in MW/rad (divided by length).
 static constexpr Fix GRID_HEAT_TRIP = FixFromRatio(115, 100); ///< Heating level that trips a line.
@@ -1364,6 +1368,7 @@ void GridSimInitialize()
 	_grid_topo_dirty = true;
 	_grid_test_demand_scale = 1;
 	_grid_test_rating_divisor = 1;
+	_grid_test_outages = true;
 	_grid_bus_hour.clear();
 	_grid_towns.clear();
 	_grid_industries.clear();
@@ -1438,6 +1443,7 @@ void GridBuildStructureLines(TileIndex tile, std::vector<std::string> &lines)
 		}
 		std::vector<GridPlantID> bus_plants = GridGetBusPlants(tile);
 		if (type == OBJECT_SUBSTATION && !bus_plants.empty() && !GridSubstationsReachingLoad().contains(tile)) {
+			/* One line for the substation, not one per plant. */
 			lines.push_back(GetString(STR_GRID_STRUCTURE_PLANT_STRANDED));
 		}
 		for (GridPlantID id : bus_plants) {
@@ -1478,11 +1484,12 @@ void GridBuildStructureLines(TileIndex tile, std::vector<std::string> &lines)
 	}
 
 	/* Plants built as objects. */
+	std::set<TileIndex> reach = GridSubstationsReachingLoad();
 	for (const GridPlant *p : GridPlant::Iterate()) {
 		if (p->tile != tile || p->IsIndustryPlant()) continue;
 		if (FindClosestSubstation(tile, GRID_PLANT_CONNECT_RADIUS, p->owner) == INVALID_TILE) {
 			lines.push_back(GetString(STR_GRID_STRUCTURE_PLANT_UNCONNECTED, GRID_PLANT_CONNECT_RADIUS));
-		} else if (GridPlantIsStranded(p)) {
+		} else if (GridPlantIsStranded(p, &reach)) {
 			lines.push_back(GetString(STR_GRID_STRUCTURE_PLANT_STRANDED));
 		}
 		if (p->type >= GridPlantType::Coal) {

@@ -9,14 +9,6 @@ mkdir -p "$S"
 check() { # name, pattern, log
 	if grep -q "$2" "$3"; then echo "PASS $1"; else echo "FAIL $1"; FAIL=1; grep "GTD_" "$3" | sed 's/.*GTD_/  GTD_/' | tail -5; fi
 }
-# A town line with full reliability, or (since plants fail, DECISIONS 72) at least 90 % when units of the
-# grid failed: a single unit out for its repair of about 3 days costs a town up to 10 % of a month.
-reliable_or_outage() { # town-line log
-	case "$1" in *reliability=1000\ *) return 0;; esac
-	R=$(echo "$1" | sed -E 's/.* reliability=([0-9]+) .*/\1/')
-	T=$(grep "GTD_REPORT" "$2" | tail -1 | sed -E 's/.* unit_trips=([0-9]+).*/\1/')
-	[ -n "$R" ] && [ -n "$T" ] && [ "$R" -ge 900 ] && [ "$T" -ge 1 ]
-}
 run() { # name ticks seed script-or-dir [args]
 	N="$1"; shift
 	tools/headless_run.sh "$N" "$@" > "run/tests/$N.log" 2>&1
@@ -62,11 +54,10 @@ case "$LAST" in *steps_done=1\ *) case "$LASTR" in *collapses=[5-9][0-9][0-9]\ *
 # Tutorial "Economy and public opinion".
 L=$(run tutorial_economy 12000 4242 tests/headless/tutorial_economy -g); check "economy tutorial completes" "steps=4 steps_done=4 story_pages=6 " "$L"
 L=$(run weak_fixed 9000 4242 tests/headless/weak_fixed -g)
-# Retuned: no more collapses in the last month, and full reliability in one of the last two months
-# (a month may lose a few days to a failure of the single power station unit, DECISIONS 72).
-C1=$(grep "GTD_REPORT" "$L" | tail -2 | head -1 | sed -E 's/.* collapses=([0-9]+) .*/\1/'); C2=$(grep "GTD_REPORT" "$L" | tail -1 | sed -E 's/.* collapses=([0-9]+) .*/\1/')
-LAST=$(grep "GTD_TOWN 26" "$L" | tail -2 | tr '\n' ' ')
-if [ -n "$C1" ] && [ "$C1" = "$C2" ] && echo "$LAST" | grep -q "reliability=1000 "; then echo "PASS weak region recovers after retuning (collapses stay at $C2)"; else echo "FAIL weak region recovers after retuning: collapses $C1 -> $C2, $LAST"; FAIL=1; fi
+# The scripts of weak_fixed, plants_starter and plants switch forced outages off (gtd_outages 0, test only):
+# they test stability and dispatch; outages are tested by regress_outages (DECISIONS 72).
+LAST=$(grep "GTD_TOWN 26" "$L" | tail -1)
+case "$LAST" in *reliability=1000*) echo "PASS weak region recovers after retuning";; *) echo "FAIL weak region recovers after retuning: $LAST"; FAIL=1;; esac
 printf 'gtd_report\n' > "$S/report.scr"
 L=$(run load_tutorial 30 1 "$S/report.scr" -g "$ROOT/scenario/opengtd_tutorial.sav"); check "tutorial scenario loads" "scenario=1 step=0" "$L"
 L=$(run load_weak 30 1 "$S/report.scr" -g "$ROOT/scenario/opengtd_weak_region.sav"); check "weak scenario loads" "scenario=2 step=0" "$L"
@@ -182,10 +173,10 @@ export OPENGTD_EXTRA_CFG='[difficulty]\nindustry_density = 0'
 # A new company in 1950 builds a coal plant, substations and the line with its own money (maximum loan).
 L=$(run plants_starter 5000 4242 tests/headless/plants_starter -g -t 1950); check "plants: starter coal grid affordable with the maximum loan" "GTD_PLANTTEST starter PASS" "$L"
 LAST=$(grep "GTD_TOWN " "$L" | tail -1)
-case "$LAST" in *supplier=0\ *served=[1-9]*) if reliable_or_outage "$LAST" "$L"; then echo "PASS plants: starter grid supplies the town reliably (apart from unit failures)"; else echo "FAIL plants: starter grid supplies the town reliably: $LAST"; FAIL=1; fi;; *) echo "FAIL plants: starter grid supplies the town reliably: $LAST"; FAIL=1;; esac
+case "$LAST" in *supplier=0\ *served=[1-9]*reliability=1000\ *) echo "PASS plants: starter grid supplies the town reliably";; *) echo "FAIL plants: starter grid supplies the town reliably: $LAST"; FAIL=1;; esac
 L=$(run plants 12000 4242 tests/headless/plants -g -t 2020); check "plants: cheap first, pumped hydro charges at night and generates at the peak" "GTD_PLANTTEST dispatch PASS" "$L"
 LAST=$(grep "GTD_TOWN " "$L" | tail -1)
-if grep -q "type=industry" "$L"; then echo "FAIL plants: map without power station industries"; FAIL=1; else case "$LAST" in *supplier=0\ *served=[1-9]*) if reliable_or_outage "$LAST" "$L"; then echo "PASS plants: town supplied without power station industries"; else echo "FAIL plants: town supplied without power station industries: $LAST"; FAIL=1; fi;; *) echo "FAIL plants: town supplied without power station industries: $LAST"; FAIL=1;; esac; fi
+if grep -q "type=industry" "$L"; then echo "FAIL plants: map without power station industries"; FAIL=1; else case "$LAST" in *supplier=0\ *served=[1-9]*reliability=1000\ *) echo "PASS plants: town supplied without power station industries";; *) echo "FAIL plants: town supplied without power station industries: $LAST"; FAIL=1;; esac; fi
 grep GTD_HASH "$L" | sed 's/.*GTD_HASH/GTD_HASH/' > run/tests/plants1.hashes
 # Carbon price in the merit order (decision 69): in 2030 coal's fuel alone is cheaper than the
 # combined cycle's, but with the carbon price the combined cycle runs first and coal only tops up.
@@ -201,7 +192,7 @@ L=$(run plants_rt 1 1 "$S/plants_rt.scr" -g "$ROOT/run/tests/plants/save/plants.
 check "plants: technologies restored after load" "GTD_PLANTINFO .* type=pumped " "$L"
 # Resume from a mid-game save: ramps, hydro water and storage continue exactly.
 SAVE="$ROOT/$(ls run/tests/plants/save/gtd_*.sav 2>/dev/null | sort | sed -n 2p)"
-L=$(run plants_resume 12000 4242 tests/headless/resume -g "$SAVE")
+L=$(run plants_resume 12000 4242 tests/headless/resume_no_outages -g "$SAVE")
 grep GTD_HASH "$L" | sed 's/.*GTD_HASH/GTD_HASH/' > run/tests/plants3.hashes
 MATCHED=0; DIFF=0
 while read -r line; do

@@ -249,6 +249,7 @@ CommandCost CmdSetGovernor(DoCommandFlags flags, TileIndex substation, uint16_t 
 	/* Find the plants from the saved state only: the cached topology is not saved and may be
 	 * empty (just loaded or joined) or outdated until the next grid hour. */
 	bool any = false;
+	std::set<TileIndex> reach = GridSubstationsReachingLoad();
 	for (GridPlant *p : GridPlant::Iterate()) {
 		if (p->kind != GridPlantKind::Thermal) continue;
 		if (p->IsIndustryPlant()) {
@@ -257,7 +258,7 @@ CommandCost CmdSetGovernor(DoCommandFlags flags, TileIndex substation, uint16_t 
 		} else if (p->owner != _current_company) {
 			continue;
 		}
-		if (GridFindPlantSubstation(p) != substation) continue;
+		if (GridFindPlantSubstation(p, &reach) != substation) continue;
 		any = true;
 		if (flags.Test(DoCommandFlag::Execute)) {
 			p->gov_gain = FixFromInt(gain);
