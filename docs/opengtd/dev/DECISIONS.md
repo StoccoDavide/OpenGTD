@@ -630,7 +630,10 @@ docs/opengtd/BALANCE.md. Changes (tables and two small functions):
   tutorial) still grows from the smaller step and collapses, so those scenarios stay unstable until
   retuned.
 - The balance player keeps **N-1**: it adds a unit when the peak passes 95 % of its connected
-  capacity without its largest unit (before: 90 % of all capacity).
+  capacity without its largest unit (before: 90 % of all capacity), and keeps £200,000 (before
+  £100,000) when it repays its loan. All `auto` runs stay solvent and reliable, but the reserve
+  lowers net cash in every era and the 2020 start no longer pays back in 10 years (BALANCE.md,
+  round 2): a matter for the economy (tariff, capacity payment), not for the outage rates.
 - **False collapses fixed**: `IsGrowing` of the swing simulation compared the envelope late in the
   run with the one after the first transient; once a well damped transient had decayed, rounding
   noise of the fixed point solution (tens of raw units) could be "twice" the early envelope, and a
