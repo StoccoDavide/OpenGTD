@@ -364,10 +364,10 @@ static bool ConGridReport(std::span<std::string_view> argv)
 	}
 	GridConsoleReport(fmt::format("GTD_SCENARIO_STATE scenario={} step={} steps={} steps_done={} story_pages={} goals={}", to_underlying(_grid_state.scenario), _grid_state.tutorial_step,
 		GridTutorialStepCount(), _grid_stats.tutorial_steps_done, StoryPage::GetNumItems(), Goal::GetNumItems()));
-	GridConsoleReport(fmt::format("GTD_REPORT hours={} trips={} cascade_rounds={} storm_faults={} spans={} plants={} wind={} cloud={} dyn_runs={} ufls={} collapses={} last_nadir_mhz={} last_damping_pct={} fuel_delivered={} fuel_from_stock={} fuel_bought={}",
+	GridConsoleReport(fmt::format("GTD_REPORT hours={} trips={} cascade_rounds={} storm_faults={} spans={} plants={} wind={} cloud={} dyn_runs={} ufls={} collapses={} last_nadir_mhz={} last_damping_pct={} fuel_delivered={} fuel_from_stock={} fuel_bought={} unit_trips={}",
 		_grid_stats.hours, _grid_stats.trips, _grid_stats.cascade_rounds, _grid_stats.storm_faults, GridSpan::GetNumItems(), GridPlant::GetNumItems(), _grid_state.wind, _grid_state.cloud,
 		_grid_stats.dynamic_runs, _grid_stats.ufls, _grid_stats.collapses, FixToInt(_grid_last_event.nadir * 1000), FixToInt(_grid_last_event.damping * 100),
-		FixToInt(_grid_stats.fuel_delivered), FixToInt(_grid_stats.fuel_from_stock), FixToInt(_grid_stats.fuel_bought)));
+		FixToInt(_grid_stats.fuel_delivered), FixToInt(_grid_stats.fuel_from_stock), FixToInt(_grid_stats.fuel_bought), _grid_stats.unit_trips));
 	for (const Town *t : Town::Iterate()) {
 		GridConsoleReport(fmt::format("GTD_TOWNPOP {} pop={} houses={} service={} growth_rate={} growing={}",
 			t->index.base(), t->cache.population, t->cache.num_houses, GridTownServiceLevel(t), t->growth_rate, t->flags.Test(TownFlag::IsGrowing) ? 1 : 0));
@@ -477,6 +477,20 @@ static bool ConGridRatingDivisor(std::span<std::string_view> argv)
 	if (!v.has_value() || *v < 1 || *v > 1000) return false;
 	_grid_test_rating_divisor = static_cast<uint>(*v);
 	GridConsoleReport(fmt::format("GTD_RATING_DIVISOR {}", *v));
+	return true;
+}
+
+/** @copydoc IConsoleCmdProc */
+static bool ConGridOutages(std::span<std::string_view> argv)
+{
+	if (argv.size() != 2) {
+		IConsolePrint(CC_HELP, "Test only: switch the forced outages of generating units off (0) or on (1), for tests of other features. Not saved and not multiplayer safe. Usage: 'gtd_outages <0|1>'.");
+		return true;
+	}
+	auto v = ParseInteger(argv[1]);
+	if (!v.has_value() || *v > 1) return false;
+	_grid_test_outages = *v == 1;
+	GridConsoleReport(fmt::format("GTD_OUTAGES {}", *v));
 	return true;
 }
 
@@ -650,9 +664,9 @@ static void GridConsoleProbeBus(uint32_t bus)
 {
 	const GridProbeBus &pb = _grid_probe.buses[bus];
 	const GridProbeIsland &isl = _grid_probe.islands[pb.island];
-	GridConsoleReport(fmt::format("GTD_PROBE_BUS tile={} x={} y={} island={} slack={} theta_urad={} theta_ddeg={} inj_kw={} load={} served={} gen={} blackout={}",
+	GridConsoleReport(fmt::format("GTD_PROBE_BUS tile={} x={} y={} island={} slack={} theta_urad={} theta_ddeg={} inj_kw={} load={} served={} gen={} blackout={} loss_kw={}",
 		pb.tile.base(), TileX(pb.tile), TileY(pb.tile), pb.island, isl.slack == bus ? 1 : 0, FixToInt(pb.theta * 1000000), GridAngleDeciDegrees(pb.theta), FixToInt(pb.injection * 1000),
-		FixToInt(pb.load), FixToInt(pb.served), FixToInt(pb.gen), (isl.load > 0 && isl.served <= 0) ? 1 : 0));
+		FixToInt(pb.load), FixToInt(pb.served), FixToInt(pb.gen), (isl.load > 0 && isl.served <= 0) ? 1 : 0, FixToInt(pb.loss * 1000)));
 }
 
 /**
@@ -664,9 +678,9 @@ static void GridConsoleProbeBranch(const GridProbeBranch &br)
 	const GridProbeBus &a = _grid_probe.buses[br.bus_a];
 	const GridProbeBus &b = _grid_probe.buses[br.bus_b];
 	int loading = br.rating > 0 ? static_cast<int>(FixToInt(FixDiv(FixAbs(br.flow), br.rating) * 100)) : 0;
-	GridConsoleReport(fmt::format("GTD_PROBE_LINE a={} b={} length={} in_service={} b_mmw={} shift_urad={} theta_a_urad={} theta_b_urad={} flow_kw={} rating_mw={} loading_pct={} heat_pct={}",
+	GridConsoleReport(fmt::format("GTD_PROBE_LINE a={} b={} length={} in_service={} b_mmw={} shift_urad={} theta_a_urad={} theta_b_urad={} flow_kw={} rating_mw={} loading_pct={} heat_pct={} loss_kw={}",
 		a.tile.base(), b.tile.base(), br.length, br.in_service ? 1 : 0, FixToInt(br.susceptance * 1000), FixToInt(br.phase_shift * 1000000),
-		FixToInt(a.theta * 1000000), FixToInt(b.theta * 1000000), FixToInt(br.flow * 1000), FixToInt(br.rating), loading, FixToInt(br.temperature * 100)));
+		FixToInt(a.theta * 1000000), FixToInt(b.theta * 1000000), FixToInt(br.flow * 1000), FixToInt(br.rating), loading, FixToInt(br.temperature * 100), FixToInt(br.loss * 1000)));
 }
 
 /** @copydoc IConsoleCmdProc */
@@ -681,8 +695,8 @@ static bool ConGridProbe(std::span<std::string_view> argv)
 		GridConsoleReport(fmt::format("GTD_PROBE_ALL hour={} buses={} branches={} islands={}", p.hour, p.buses.size(), p.branches.size(), p.islands.size()));
 		for (size_t i = 0; i < p.islands.size(); i++) {
 			const GridProbeIsland &isl = p.islands[i];
-			GridConsoleReport(fmt::format("GTD_PROBE_ISLAND id={} slack_tile={} slack_theta_urad={} buses={} load={} served={} gen={}",
-				i, p.buses[isl.slack].tile.base(), FixToInt(p.buses[isl.slack].theta * 1000000), isl.num_buses, FixToInt(isl.load), FixToInt(isl.served), FixToInt(isl.gen)));
+			GridConsoleReport(fmt::format("GTD_PROBE_ISLAND id={} slack_tile={} slack_theta_urad={} buses={} load={} served={} gen={} loss_kw={}",
+				i, p.buses[isl.slack].tile.base(), FixToInt(p.buses[isl.slack].theta * 1000000), isl.num_buses, FixToInt(isl.load), FixToInt(isl.served), FixToInt(isl.gen), FixToInt(isl.loss * 1000)));
 		}
 		for (uint32_t b = 0; b < p.buses.size(); b++) GridConsoleProbeBus(b);
 		for (const GridProbeBranch &br : p.branches) GridConsoleProbeBranch(br);
@@ -1010,6 +1024,7 @@ void GridRegisterConsoleCommands()
 	IConsole::CmdRegister("gtd_scenario", ConGridScenario, ConHookGridNoNetwork);
 	IConsole::CmdRegister("gtd_demand_scale", ConGridDemandScale, ConHookGridNoNetwork);
 	IConsole::CmdRegister("gtd_rating_divisor", ConGridRatingDivisor, ConHookGridNoNetwork);
+	IConsole::CmdRegister("gtd_outages", ConGridOutages, ConHookGridNoNetwork);
 	IConsole::CmdRegister("gtd_stressbuild", ConGridStressBuild, ConHookGridNoNetwork);
 	IConsole::CmdRegister("gtd_tileinfo", ConGridTileInfo);
 	IConsole::CmdRegister("gtd_probe", ConGridProbe);

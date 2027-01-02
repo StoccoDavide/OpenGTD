@@ -373,6 +373,8 @@ bool EstimateDamping(const std::vector<Fix> &pp, Fix &zeta)
 
 /**
  * Detect a growing oscillation: the envelope at the end of the run is more than twice the envelope after the first transient.
+ * A late envelope below 1/32 of the first swing is rounding noise of the fixed point solution after a decayed
+ * transient (seen as false collapses of well damped single machine islands), not growth.
  * @param pp Peak to peak amplitudes of successive half cycles.
  * @return True if the oscillation grows.
  */
@@ -386,7 +388,7 @@ bool IsGrowing(const std::vector<Fix> &pp)
 	Fix early = 0, late = 0;
 	for (size_t k = n / 4; k < n / 2; k++) early = std::max(early, pp[k]);
 	for (size_t k = 3 * n / 4; k < n; k++) late = std::max(late, pp[k]);
-	if (late < PEAK_FLOOR) return false;
+	if (late < PEAK_FLOOR || late < pp[0] / 32) return false;
 	return late > 2 * early;
 }
 
@@ -436,6 +438,14 @@ Fix GridDynFixLn(Fix x)
  *
  * The governor limits are widened to contain Pm0, so a consistent steady state
  * never jumps at the first step.
+ *
+ * The semi-implicit Euler step is only stable for swings faster than 2 / h
+ * rad/s. Short lines of low reactance between machines of small inertia swing
+ * faster than that, so when a bound of the fastest swing (from the
+ * susceptance at each machine bus and its inertia, with two rotors on the
+ * line) exceeds 1.5 / h, every step is split into as many equal sub-steps as
+ * needed (at most #GRID_DYN_MAX_SUBSTEPS). Without stiff lines there is one
+ * sub-step and the result is unchanged.
  *
  * @param num_buses Number of buses.
  * @param branches Network branches.
@@ -573,6 +583,22 @@ GridDynResult GridSimulateDynamics(int num_buses, std::span<const GridDynBranch>
 	Reduction red;
 	red.Build(nb, edges, unknown);
 
+	/* Sub-steps for stiff networks: omega^2 <= 2 * (sum of the susceptances at the rotor bus) / M, and omega * h must stay below 1.5. */
+	int substeps = 1;
+	if (nr >= 2) {
+		std::vector<Fix> bsum(nb, 0);
+		for (const Edge &e : edges) {
+			bsum[e.a] += e.s;
+			bsum[e.b] += e.s;
+		}
+		Fix w2max = 0;
+		for (int r = 0; r < nr; r++) w2max = std::max(w2max, DivR(2 * bsum[rotor_bus[r]], rotor_m[r]));
+		/* (omega h)^2 against 1.5^2 = 2.25 per sub-step. */
+		const Fix wh2 = MulR(MulR(w2max, h), h);
+		while (substeps < GRID_DYN_MAX_SUBSTEPS && wh2 > FixFromRatio(225, 100) * substeps * substeps) substeps++;
+	}
+	const Fix hs = h / substeps;
+
 	/* Machine states. */
 	std::vector<Fix> pm(nm, 0), pm_lo(nm, 0), pm_hi(nm, 0);
 	std::vector<std::vector<Fix>> hist(nm);
@@ -582,7 +608,7 @@ GridDynResult GridSimulateDynamics(int num_buses, std::span<const GridDynBranch>
 		pm[i] = mc.Pm0;
 		pm_lo[i] = std::min<Fix>(0, mc.Pm0);
 		pm_hi[i] = std::max(mc.Pmax, mc.Pm0);
-		hist[i].assign(std::max(mc.delay_steps, 0) + 1, 0);
+		hist[i].assign(std::max(mc.delay_steps, 0) * substeps + 1, 0);
 	}
 
 	std::vector<PeakTracker> trackers(nr >= 2 ? nr + 1 : 1);
@@ -604,76 +630,74 @@ GridDynResult GridSimulateDynamics(int num_buses, std::span<const GridDynBranch>
 	Fix w_coi = 0;
 	record(w_coi);
 	int step = 0;
-	for (; step < cfg.steps; step++) {
-		/* Loads including fast frequency response, using the present speed. */
-		load = la;
-		for (const GridDynFfr &f : cfg.ffr) {
-			if (f.bus < 0 || f.bus >= nb) continue;
-			const Fix lim = FixAbs(f.limit);
-			load[f.bus] -= std::clamp<Fix>(-MulR(f.R, w_coi), -lim, lim);
-		}
+	bool over = false;
+	for (; step < cfg.steps && !over; step++) {
+		for (int sub = 0; sub < substeps && !over; sub++) {
+			/* Loads including fast frequency response, using the present speed. */
+			load = la;
+			for (const GridDynFfr &f : cfg.ffr) {
+				if (f.bus < 0 || f.bus >= nb) continue;
+				const Fix lim = FixAbs(f.limit);
+				load[f.bus] -= std::clamp<Fix>(-MulR(f.R, w_coi), -lim, lim);
+			}
 
-		/* Network: eliminate the load bus angles. */
-		for (int bus = 0; bus < nb; bus++) {
-			theta[bus] = 0;
-			inj[bus] = -load[bus];
-		}
-		for (int r = 0; r < nr; r++) theta[rotor_bus[r]] = delta[r];
-		red.Solve(theta, inj);
+			/* Network: eliminate the load bus angles. */
+			for (int bus = 0; bus < nb; bus++) {
+				theta[bus] = 0;
+				inj[bus] = -load[bus];
+			}
+			for (int r = 0; r < nr; r++) theta[rotor_bus[r]] = delta[r];
+			red.Solve(theta, inj);
 
-		const Fix delta_coi = coi_of(delta);
-		for (int bus = 0; bus < nb; bus++) {
-			if (!energised[bus]) continue;
-			res.max_angle_dev[bus] = std::max(res.max_angle_dev[bus], FixAbs(theta[bus] - delta_coi - theta_ref[bus]));
-		}
+			const Fix delta_coi = coi_of(delta);
+			for (int bus = 0; bus < nb; bus++) {
+				if (!energised[bus]) continue;
+				res.max_angle_dev[bus] = std::max(res.max_angle_dev[bus], FixAbs(theta[bus] - delta_coi - theta_ref[bus]));
+			}
 
-		/* Swing equation, semi-implicit Euler. */
-		std::fill(rotor_pm.begin(), rotor_pm.end(), 0);
-		for (int i = 0; i < nm; i++) {
-			if (rotor_of_machine[i] >= 0) rotor_pm[rotor_of_machine[i]] += pm[i];
-		}
-		for (int r = 0; r < nr; r++) {
-			const int bus = rotor_bus[r];
-			const Fix pe = NetworkOutflow(adj, theta, bus) + load[bus] + pe_corr[r];
-			w[r] = DivR(MulR(rotor_m[r], w[r]) + MulR(h, rotor_pm[r] - pe), rotor_m[r] + MulR(h, rotor_d[r]));
-			delta[r] += MulR(h, w[r]);
-		}
+			/* Swing equation, semi-implicit Euler. */
+			std::fill(rotor_pm.begin(), rotor_pm.end(), 0);
+			for (int i = 0; i < nm; i++) {
+				if (rotor_of_machine[i] >= 0) rotor_pm[rotor_of_machine[i]] += pm[i];
+			}
+			for (int r = 0; r < nr; r++) {
+				const int bus = rotor_bus[r];
+				const Fix pe = NetworkOutflow(adj, theta, bus) + load[bus] + pe_corr[r];
+				w[r] = DivR(MulR(rotor_m[r], w[r]) + MulR(hs, rotor_pm[r] - pe), rotor_m[r] + MulR(hs, rotor_d[r]));
+				delta[r] += MulR(hs, w[r]);
+			}
 
-		/* Governors with dead time and lag (backward Euler on the lag). */
-		for (int i = 0; i < nm; i++) {
-			const int r = rotor_of_machine[i];
-			if (r < 0) continue;
-			const GridDynMachine &mc = machines[i];
-			std::vector<Fix> &buf = hist[i];
-			const int size = static_cast<int>(buf.size());
-			buf[hist_pos[i]] = w[r];
-			hist_pos[i] = (hist_pos[i] + 1) % size;
-			const Fix w_delayed = buf[hist_pos[i]]; // oldest entry: delay_steps steps ago
-			const Fix target = mc.Pref - MulR(mc.K, w_delayed);
-			const Fix p = mc.T > 0 ? pm[i] + DivR(MulR(h, target - pm[i]), mc.T + h) : target;
-			pm[i] = std::clamp(p, pm_lo[i], pm_hi[i]);
-			res.max_abs_w[i] = std::max(res.max_abs_w[i], FixAbs(w[r]));
-		}
+			/* Governors with dead time and lag (backward Euler on the lag). */
+			for (int i = 0; i < nm; i++) {
+				const int r = rotor_of_machine[i];
+				if (r < 0) continue;
+				const GridDynMachine &mc = machines[i];
+				std::vector<Fix> &buf = hist[i];
+				const int size = static_cast<int>(buf.size());
+				buf[hist_pos[i]] = w[r];
+				hist_pos[i] = (hist_pos[i] + 1) % size;
+				const Fix w_delayed = buf[hist_pos[i]]; // oldest entry: delay_steps steps ago
+				const Fix target = mc.Pref - MulR(mc.K, w_delayed);
+				const Fix p = mc.T > 0 ? pm[i] + DivR(MulR(hs, target - pm[i]), mc.T + hs) : target;
+				pm[i] = std::clamp(p, pm_lo[i], pm_hi[i]);
+				res.max_abs_w[i] = std::max(res.max_abs_w[i], FixAbs(w[r]));
+			}
 
-		/* Monitoring. */
-		w_coi = coi_of(w);
-		const Fix hz = DivR(w_coi, FIX_TWO_PI);
-		res.nadir = std::min(res.nadir, hz);
-		res.zenith = std::max(res.zenith, hz);
-		res.final_dev = hz;
-		trackers[0].Add(w_coi);
-		if (nr >= 2) {
-			for (int r = 0; r < nr; r++) trackers[r + 1].Add(w[r] - w_coi);
+			/* Monitoring. */
+			w_coi = coi_of(w);
+			const Fix hz = DivR(w_coi, FIX_TWO_PI);
+			res.nadir = std::min(res.nadir, hz);
+			res.zenith = std::max(res.zenith, hz);
+			res.final_dev = hz;
+			trackers[0].Add(w_coi);
+			if (nr >= 2) {
+				for (int r = 0; r < nr; r++) trackers[r + 1].Add(w[r] - w_coi);
+			}
+
+			for (int r = 0; r < nr; r++) over |= FixAbs(w[r]) > cfg.w_limit;
 		}
 		if ((step + 1) % record_every == 0) record(w_coi);
-
-		bool over = false;
-		for (int r = 0; r < nr; r++) over |= FixAbs(w[r]) > cfg.w_limit;
-		if (over) {
-			res.unstable = true;
-			step++;
-			break;
-		}
+		if (over) res.unstable = true;
 	}
 	res.steps_done = step;
 

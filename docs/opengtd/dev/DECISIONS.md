@@ -170,6 +170,9 @@ saves load with every span standard.
 | Heavy | 500 MW | 45% | 60 | 22 | 180% | 60% | 10 |
 | Cable | 260 MW | 35% | 160 | 30 | 0 | none | 6 |
 
+(Light and heavy were rebalanced as voltage classes in decision 73: light 50 MW, 400%, 10, 4;
+heavy 1,500 MW, 15%, 100, 40.)
+
 Underground cables are also limited to 40 tiles of continuous cable between two buses (the
 charging current of long AC cables); the DC model has no charging, so this is a build rule.
 Opposition: a pylon counts 40 permille of town opposition times the largest opposition weight of
@@ -824,3 +827,112 @@ ASSESSMENT_1 §4.6: towns never shrank.
   `CanDeleteHouse`). Growth already stops below 70 % (service level 0). A town that got no
   energy at all (substation not yet connected) does not count.
 - Test `rules_unreliable`: town 3 goes from 58 to 55 houses after its 7th poor month.
+## 81. Plants prefer a substation that reaches customers; stranded plants (assessment 1, item 2)
+- A plant (or map power station) joins, among the substations in its 6-tile range, one whose
+  lines connect it to a customer (a town, an industry load or an interconnector); only when no
+  substation in range does, it joins the closest one and is **stranded**. Before, it always
+  joined the closest substation, so a new substation beside a plant that failed to connect took
+  every later unit (the `long50`/`long90` runs of assessment 1: up to 320 MW stranded).
+- Reaching a customer is computed from the saved state only (`GridSubstationsReachingLoad`: spans,
+  substations, towns, industries, interconnectors), so commands can use it (decision 68), and the
+  town and industry attachment follow exactly the topology's rules (closest, lowest tile on ties).
+  **Tripped lines count**: a plant never moves to another substation, or changes owner, because a
+  line is open for a few hours.
+- `GridPlantIsStranded` is the query for windows, news and the overview; the plant and substation
+  windows, the probe and the overview show it. A stranded plant produces nothing (its island has no
+  load), so dispatch needed no change.
+- The balance player (`gtd_balance_report play`) counts only connected capacity (`firm_mw`), reports
+  `stranded_mw`, expands only at substations that reach customers, builds the substation and line of
+  a new site before the plant (and no plant when the line cannot be built), and every January retries
+  the line to any stranded substation of its own. `long90` (1990, seed 4242, 25 years): before,
+  `stranded_mw` grew from 40 MW in 1999 to 1,125 MW in 2008 and money fell to -£5.6M by 2015; after,
+  0 MW stranded and money +£12.6M in 2014. Both stay at 210 MW connected from 1998 because from 2002
+  town opposition is at 100 % and refuses every new line (185 refused expansions): a society limit.
+
+## 82. Forced outages, planned maintenance, and real disturbances for the swing simulation (assessment 1, items 4 and 16)
+- **Forced outages** per technology (`_grid_outage_data` in grid_plants.cpp): forced outage rate and
+  mean repair time, coal 4 % / 72 h, oil 4 % / 48 h, open cycle gas 3 % / 24 h, combined cycle 3 % /
+  72 h, hydro 2 % / 48 h, nuclear 4 % / 168 h; a map power station fails per 40 MW unit with the coal
+  values. Wind, solar and storage are many small units and have none. A unit can fail only in an
+  hour after it ran: the chance per hour is 1 / MTBF with MTBF = repair (1 - rate) / rate running
+  hours (coal about 1,700 h, so about five failures a year of running), the repair lasts 0.5-1.5 times
+  the mean. A map power station loses one 40 MW unit, a player plant the whole plant; one outage at a
+  time per plant. The rolls use the grid's random generator (saved, `GridChance`), as the brief asked;
+  this shifts the weather sequence of every test, which is fine because no test depends on a
+  particular storm beyond the forced ones.
+- **Planned maintenance**: once a year per plant, 5-28 days (coal 14, nuclear 28 for refuelling), in
+  the low-demand season (months whose daily peak is not above the yearly average of the month peaks,
+  from the demand model, so it follows the climate and the era). At 00:00 each day, in every island,
+  the plant longest due goes out if the rest of the island's dispatchable capacity plus its
+  interconnectors covers today's estimated peak with 10 % margin. Maintenance is deferred, never
+  forced: a plant that had none in the last or current year is **overdue** and fails twice as often.
+  This is where spare capacity pays even without failures.
+- Saved per plant (`GridRealism`): `outage_hours`, `outage_planned`, `maint_year` (0 = unknown, set to
+  the current year at the next hour, so old saves start with nothing overdue).
+- **Unit failures are disturbances** of the swing simulation: the failed unit's output of the last
+  hour (saved `output`, its share for a map station) fed the load before t = 0 (`load_before` is lower
+  by it at its bus) and the other machines start at their pre-failure dispatch (the existing scaling
+  to the pre-disturbance net load). Units in an outage have no inertia and no governor. The hour's
+  dispatch already excludes the unit, so a lack of capacity shows as unserved energy (N-1 adequacy)
+  and a lack of fast governor headroom as a frequency dip or load shedding.
+- **Disturbances** that start a swing simulation: line trips and storm faults (as before), unit
+  failures, and a fast demand change. For the demand change, the scheduled dispatch and secondary
+  control (AGC) follow the hourly change; only a quarter of it (the unforeseen part) is a sudden step
+  for the governors. The trigger stays at a change of 8 % of the load in the hour, so the runs stay
+  bounded by one per island per hour (unit failures add a few a year per unit, and only start a
+  run in an hour that had none). A healthy grid now sees morning dips four
+  times smaller; a negatively damped island (badly tuned governors: the weak region, the stability
+  tutorial) still grows from the smaller step and collapses, so those scenarios stay unstable until
+  retuned.
+- The balance player keeps **N-1**: it adds a unit when the peak passes 95 % of its connected
+  capacity without its largest unit (before: 90 % of all capacity), and keeps £200,000 (before
+  £100,000) when it repays its loan. All `auto` runs stay solvent and reliable, but the reserve
+  lowers net cash in every era and the 2020 start no longer pays back in 10 years (BALANCE.md,
+  round 2): a matter for the economy (tariff, capacity payment), not for the outage rates.
+- **False collapses fixed**: `IsGrowing` of the swing simulation compared the envelope late in the
+  run with the one after the first transient; once a well damped transient had decayed, rounding
+  noise of the fixed point solution (tens of raw units) could be "twice" the early envelope, and a
+  single 30 MW coal unit with the default governor "collapsed" 36-112 times a year on ordinary
+  demand ramps (found in the 1950 balance runs). A late envelope below 1/32 of the first swing is now
+  noise. Real growth (the weak region, the untuned stability tutorial, `dyn_bad`) is unaffected.
+- **Tests**: `regress_outages` (a failed unit produces nothing, N-1 with two units, both out is a
+  blackout, a random failure runs the swing simulation with a frequency dip, the window shows it).
+  Tests of other features on single-unit grids (`plants_starter`, `plants`, `weak_fixed`, the plants
+  resume check) switch forced outages off with the test-only console command `gtd_outages 0` (not
+  saved, reset for every game, refused in multiplayer), so their `reliability=1000` checks stay.
+- Not done here (other areas): a reserve check of the regulator, and aggregation of the news (one
+  news item per failed unit of the local company).
+
+## 83. Line types are voltage classes; I^2 R line losses (assessment 1, items 6 and 7)
+- **Voltage classes**: light = 33 kV wood pole line (50 MW, reactance 4 x, cost 0.4 x, maintenance
+  0.4 x per tile), standard = 132 kV (unchanged: 200 MW, the price table's line, so old saves,
+  scenarios and the economy calibration keep their numbers), heavy = 400 kV double circuit (1,500 MW,
+  reactance 0.15 x, cost 4 x, maintenance 4 x), cable = 132 kV underground (unchanged). Real ratios
+  per km relative to 132 kV: cost 0.4 x (33 kV) and 4 x (400 kV double circuit, about £2M/km against
+  £0.5M/km); capacity a quarter and 7-10 x. The standard line keeps its old price (£250k/km, the 66 kV
+  reference of the price table), so all classes sit at about half their real price per km (heavy
+  £1M/km) with the real ratios between them. So light is cheapest per km and dearest per MW, heavy dearest per km and
+  cheapest per MW only when its capacity is used (above two standard lines): a real trade-off instead
+  of heavy being best at everything.
+- **Reactance ratios compressed**: per unit, 33 kV is about 15 x and 400 kV about 0.05 x the 132 kV
+  line. We use 4 x and 0.15 x so parallel lines of different classes still share flow visibly and a
+  light line of 20 tiles can still carry its rating at a sensible angle.
+- **Stiff swings**: short low-reactance lines between small machines swing faster than one
+  semi-implicit Euler step of 0.02 s can follow (omega h > 2 gives spurious collapses; already
+  possible with the old heavy line). `GridSimulateDynamics` bounds the fastest swing from the
+  susceptance at each rotor bus and its inertia and splits each step into up to 8 sub-steps when
+  omega h > 1.5. Without stiff lines there is one sub-step and the result is bit-identical (unit tests
+  unchanged; a new unit test covers omega h = 4.6).
+- **Losses**: resistance per tile and voltage per type in `_grid_line_electrical` (kept apart from the
+  drawing columns of the type table): 33 kV 0.18 ohm/km, 132 kV 0.08, 400 kV pair 0.009, cable 0.03.
+  A branch's loss is sum(R L / V^2) x P^2 (`GridLineLossCoefficient`, scaled by 1e12 in integers).
+  The DC flow stays lossless for the angles; the losses of each branch, **estimated from the flows of
+  the previous hour** (saved on the spans, so a loaded game computes the same), are drawn half at each
+  end bus as extra withdrawal: the plants generate them in the dispatch, customers are served from
+  what is left once they are covered, and the flow solve includes them (Kirchhoff holds in the
+  probe). No second solve per hour.
+- **Cost**: losses are generated energy, so their fuel (or import) is already booked; no separate
+  ledger line. The energy is counted per company per month (`GridMonthStats::losses`, saved,
+  `GridRealism`) for the overview ("Line losses last month") and the economy agent. Typical values:
+  200 MW over 45 tiles of 132 kV loses about 2 %, 40 MW over 10 tiles of 33 kV about 3 %, 1,000 MW
+  over 100 tiles of 400 kV about 0.3 %.

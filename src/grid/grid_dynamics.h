@@ -27,6 +27,8 @@
 static constexpr Fix FIX_PI = 3294199; ///< pi in fixed point (rounded).
 static constexpr Fix FIX_TWO_PI = 6588397; ///< 2 * pi in fixed point (rounded).
 
+static constexpr int GRID_DYN_MAX_SUBSTEPS = 8; ///< Most sub-steps per integration step on stiff networks (see GridSimulateDynamics).
+
 /** A branch (line or transformer) of the DC network. */
 struct GridDynBranch {
 	int from = 0; ///< First bus.

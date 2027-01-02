@@ -17,6 +17,7 @@
 #include "../core/backup_type.hpp"
 #include "../core/string_consumer.hpp"
 #include "../object_cmd.h"
+#include "../landscape_cmd.h"
 #include "../object_base.h"
 #include "../industry.h"
 #include "../town.h"
@@ -484,7 +485,8 @@ static std::string GridPlantShowcase()
 
 /* ---------- Balance: a reasonable player (docs/opengtd/BALANCE.md) ---------- */
 
-static constexpr Money GRID_BALANCE_RESERVE = 100000; ///< Cash the balance test player keeps when it repays its loan.
+static constexpr Money GRID_BALANCE_RESERVE = 100000; ///< Cash the balance test player keeps after an investment.
+static constexpr Money GRID_BALANCE_CASH_KEPT = 200000; ///< Cash the balance test player keeps when it repays its loan (N-1 reserve units raise the fixed costs, DECISIONS 72).
 
 /**
  * Peak demand of a town in the current month (demand by era).
@@ -621,7 +623,7 @@ static std::string GridBalanceBuild(GridPlantType main, uint demand_permille, ui
 	/* The build commands ran with Execute and paid for themselves (DoCommand books the cost). */
 	if (spent > budget) return "the grid costs more than the money with the maximum loan";
 	/* Repay the loan not needed, keeping a cash reserve. */
-	Money spare = c->money - GRID_BALANCE_RESERVE;
+	Money spare = c->money - GRID_BALANCE_CASH_KEPT;
 	spare -= spare % LOAN_INTERVAL;
 	if (spare >= LOAN_INTERVAL) Command<Commands::DecreaseLoan>::Do(DoCommandFlag::Execute, LoanCommand::Amount, std::min<Money>(spare, c->current_loan));
 	return {};
@@ -665,29 +667,68 @@ static bool ConGridBalance(std::span<std::string_view> argv)
  * @param[out] peak MW.
  * @param[out] capacity MW of thermal plants.
  */
-static void GridBalancePeakAndCapacity(Fix &peak, Fix &capacity)
+static void GridBalancePeakAndCapacity(Fix &peak, Fix &capacity, Fix *stranded = nullptr, Fix *largest = nullptr)
 {
 	peak = 0;
 	capacity = 0;
+	if (stranded != nullptr) *stranded = 0;
+	if (largest != nullptr) *largest = 0;
 	for (const auto &[tid, ts] : _grid_towns) {
 		if (ts.supplier == _local_company && Town::IsValidID(tid)) peak += GridBalanceTownPeak(Town::Get(tid));
 	}
+	/* Only plants whose substation reaches a customer count (a stranded unit serves nobody). */
+	std::set<TileIndex> reach = GridSubstationsReachingLoad();
 	for (const GridPlant *p : GridPlant::Iterate()) {
-		if (p->owner == _local_company && (p->kind == GridPlantKind::Thermal || p->kind == GridPlantKind::Battery)) capacity += p->GetCapacity();
+		if (p->owner != _local_company || (p->kind != GridPlantKind::Thermal && p->kind != GridPlantKind::Battery)) continue;
+		if (GridPlantIsStranded(p, &reach)) {
+			if (stranded != nullptr) *stranded += p->GetCapacity();
+			continue;
+		}
+		capacity += p->GetCapacity();
+		if (largest != nullptr && GridPlantHasOutages(p)) *largest = std::max(*largest, GridPlantUnitSize(p));
 	}
 }
 
 /**
- * The reasonable player's monthly investment: when the peak demand of its towns passes 90 % of its
- * dispatchable capacity, it builds another unit of its first technology (or a cheaper peaking unit) at a substation,
+ * The reasonable player reconnects its stranded plants: a line from each own substation that holds a
+ * stranded plant to the nearest own substation that reaches a customer.
+ * @return Number of substations reconnected.
+ */
+static uint GridBalanceReconnect()
+{
+	std::set<TileIndex> reach = GridSubstationsReachingLoad();
+	std::set<TileIndex> stranded;
+	for (const GridPlant *p : GridPlant::Iterate()) {
+		if (p->owner != _local_company || !GridPlantIsStranded(p, &reach)) continue;
+		stranded.insert(GridFindPlantSubstation(p, &reach));
+	}
+	uint done = 0;
+	for (TileIndex s : stranded) {
+		TileIndex from = INVALID_TILE;
+		for (TileIndex r : reach) {
+			if (GetTileOwner(r) != _local_company) continue;
+			if (from == INVALID_TILE || DistanceManhattan(r, s) < DistanceManhattan(from, s)) from = r;
+		}
+		if (from == INVALID_TILE) continue;
+		std::string r = GridConsoleConnect(from, s);
+		GridConsoleReport(fmt::format("GTD_BALANCE_RECONNECT year={} sub={} from={} result={}", TimerGameCalendar::year.base(), s.base(), from.base(), r.empty() ? "OK" : r));
+		if (r.empty()) done++;
+	}
+	return done;
+}
+
+/**
+ * The reasonable player's monthly investment: when the peak demand of its towns passes 95 % of its
+ * dispatchable capacity without its largest unit (N-1), it builds another unit of its first technology (or a cheaper peaking unit) at a substation,
  * borrowing if needed (within the maximum loan).
  * @return Console name of the technology built, or empty.
  */
 static std::string GridBalanceExpand()
 {
-	Fix peak, capacity;
-	GridBalancePeakAndCapacity(peak, capacity);
-	if (capacity == 0 || peak * 100 <= capacity * 90) return {};
+	/* N-1: the peak must be covered with the largest unit out (forced outage or maintenance), with a 5 % margin. */
+	Fix peak, capacity, largest;
+	GridBalancePeakAndCapacity(peak, capacity, nullptr, &largest);
+	if (capacity == 0 || peak * 100 <= (capacity - largest) * 95) return {};
 	const GridPlant *first = nullptr;
 	for (const GridPlant *p : GridPlant::Iterate()) {
 		if (p->owner == _local_company && p->kind == GridPlantKind::Thermal) { first = p; break; }
@@ -709,9 +750,11 @@ static std::string GridBalanceExpand()
 	}
 	if (type == GridPlantType::End) return {};
 	const GridPlantTypeInfo &info = GetGridPlantTypeInfo(type);
+	/* Only substations that reach a customer: a plant beside a stranded substation would be stranded too. */
+	std::set<TileIndex> reach = GridSubstationsReachingLoad();
 	std::vector<TileIndex> subs;
 	for (const Object *o : Object::Iterate()) {
-		if (o->type == OBJECT_SUBSTATION && GetTileOwner(o->location.tile) == _local_company) subs.push_back(o->location.tile);
+		if (o->type == OBJECT_SUBSTATION && GetTileOwner(o->location.tile) == _local_company && reach.contains(o->location.tile)) subs.push_back(o->location.tile);
 	}
 	if (subs.empty()) return {};
 	/* Borrow first: the build commands check the money. Unused loan is repaid in January. */
@@ -733,21 +776,23 @@ static std::string GridBalanceExpand()
 		result = "no site";
 
 	} else {
-		if (Command<Commands::BuildObject>::Do({DoCommandFlag::Execute, DoCommandFlag::Auto}, site, info.object, 0).Failed()) {
-			result = "refused";
-		} else {
-			bool joined = false;
-			for (TileIndex s : subs) joined |= DistanceMax(s, site) <= GRID_PLANT_CONNECT_RADIUS;
-			if (!joined) {
-				Money spent = 0;
-				new_sub = GridTestBuildSubstation(site, 1, 3, spent);
-				TileIndex from = subs[0];
-				for (TileIndex s : subs) {
-					if (DistanceManhattan(s, site) < DistanceManhattan(from, site)) from = s;
-				}
-				if (new_sub == INVALID_TILE || !GridConsoleConnect(from, new_sub).empty()) result = "not connected";
+		/* A site away from the grid gets its substation and line first; when the line cannot be
+		 * built, the substation is removed again and no plant is built (it would be stranded). */
+		bool joined = false;
+		for (TileIndex s : subs) joined |= DistanceMax(s, site) <= GRID_PLANT_CONNECT_RADIUS;
+		if (!joined) {
+			Money spent = 0;
+			new_sub = GridTestBuildSubstation(site, 1, 3, spent);
+			TileIndex from = subs[0];
+			for (TileIndex s : subs) {
+				if (DistanceManhattan(s, site) < DistanceManhattan(from, site)) from = s;
+			}
+			if (new_sub == INVALID_TILE || !GridConsoleConnect(from, new_sub).empty()) {
+				result = "not connected";
+				if (new_sub != INVALID_TILE) Command<Commands::LandscapeClear>::Do(DoCommandFlag::Execute, new_sub);
 			}
 		}
+		if (result.empty() && Command<Commands::BuildObject>::Do({DoCommandFlag::Execute, DoCommandFlag::Auto}, site, info.object, 0).Failed()) result = "refused";
 	}
 	GridConsoleReport(fmt::format("GTD_BALANCE_EXPAND year={} month={} tech={} site={} new_sub={} peak={} capacity={} result={}", TimerGameCalendar::year.base(), TimerGameCalendar::month + 1,
 		info.console_name, site.base(), new_sub.base(), FixToInt(peak), FixToInt(capacity), result.empty() ? "OK" : result));
@@ -758,7 +803,7 @@ static std::string GridBalanceExpand()
 static bool ConGridBalanceReport(std::span<std::string_view> argv)
 {
 	if (argv.empty() || argv.size() > 2) {
-		IConsolePrint(CC_HELP, "Balance test report, run monthly: money, loan, the finances of last year and the grid of the local company; with 'play', the player also adds a unit when the peak passes 90 % of its capacity and, in January, repays the loan down to a cash reserve. Usage: 'gtd_balance_report [play]'.");
+		IConsolePrint(CC_HELP, "Balance test report, run monthly: money, loan, the finances of last year and the grid of the local company; with 'play', the player also adds a unit when the peak passes 95 % of its capacity without its largest unit (N-1), reconnects stranded plants and, in January, repays the loan down to a cash reserve. Usage: 'gtd_balance_report [play]'.");
 		return true;
 	}
 	if (!Company::IsValidID(_local_company)) return false;
@@ -766,10 +811,11 @@ static bool ConGridBalanceReport(std::span<std::string_view> argv)
 	std::string expanded;
 	if (argv.size() == 2 && argv[1] == "play") {
 		Backup<CompanyID> cur_company(_current_company, _local_company);
+		if (TimerGameCalendar::month == 0) GridBalanceReconnect();
 		expanded = GridBalanceExpand();
 		if (TimerGameCalendar::month == 0) {
 			/* Once a year: repay the loan down to a cash reserve. */
-			Money spare = std::min<Money>(c->money - GRID_BALANCE_RESERVE, c->current_loan);
+			Money spare = std::min<Money>(c->money - GRID_BALANCE_CASH_KEPT, c->current_loan);
 			spare -= spare % LOAN_INTERVAL;
 			if (spare >= LOAN_INTERVAL) Command<Commands::DecreaseLoan>::Do(DoCommandFlag::Execute, LoanCommand::Amount, spare);
 		}
@@ -794,16 +840,16 @@ static bool ConGridBalanceReport(std::span<std::string_view> argv)
 		saidi += cs.old_stats[i].saidi;
 		events += cs.old_stats[i].ufls + cs.old_stats[i].collapses;
 	}
-	Fix peak, capacity;
-	GridBalancePeakAndCapacity(peak, capacity);
+	Fix peak, capacity, stranded;
+	GridBalancePeakAndCapacity(peak, capacity, &stranded);
 	uint opposition = 0;
 	for (const auto &[tid, ts] : _grid_towns) {
 		if (ts.supplier == _local_company) opposition = std::max<uint>(opposition, ts.opposition);
 	}
-	GridConsoleReport(fmt::format("GTD_BALANCE_YEAR year={} month={} money={} loan={} value={} last_year: sales={} fuel={} maint={} penalties={} carbon={} regulator={} construction={} interest={} total={} grid: reliability={} saidi_12m={} events_12m={} trips_total={} population={} growth={} expanded={} opposition={} peak_mw={} firm_mw={} gen_mwh={} wind_mwh={} solar_mwh={} co2_t={}",
+	GridConsoleReport(fmt::format("GTD_BALANCE_YEAR year={} month={} money={} loan={} value={} last_year: sales={} fuel={} maint={} penalties={} carbon={} regulator={} construction={} interest={} total={} grid: reliability={} saidi_12m={} events_12m={} trips_total={} population={} growth={} expanded={} opposition={} peak_mw={} firm_mw={} gen_mwh={} wind_mwh={} solar_mwh={} co2_t={} stranded_mw={}",
 		TimerGameCalendar::year.base(), TimerGameCalendar::month + 1, c->money, c->current_loan, sc.value,
 		-e[ExpensesType::TrainRevenue], e[ExpensesType::TrainRun], e[ExpensesType::Property], e[ExpensesType::RoadVehRun], e[ExpensesType::AircraftRun], e[ExpensesType::ShipRun],
-		e[ExpensesType::Construction], e[ExpensesType::LoanInterest], -total, sc.reliability, saidi, events, _grid_stats.trips, sc.population, sc.growth, expanded.empty() ? "-" : expanded, opposition, FixToInt(peak), FixToInt(capacity), FixToInt(gen), FixToInt(wind), FixToInt(solar), FixToInt(co2)));
+		e[ExpensesType::Construction], e[ExpensesType::LoanInterest], -total, sc.reliability, saidi, events, _grid_stats.trips, sc.population, sc.growth, expanded.empty() ? "-" : expanded, opposition, FixToInt(peak), FixToInt(capacity), FixToInt(gen), FixToInt(wind), FixToInt(solar), FixToInt(co2), FixToInt(stranded)));
 	return true;
 }
 
@@ -855,8 +901,8 @@ static bool ConGridPlants(std::span<std::string_view> argv)
 		return true;
 	}
 	for (const GridPlant *p : GridPlant::Iterate()) {
-		GridConsoleReport(fmt::format("GTD_PLANTINFO {} type={} kind={} owner={} tile={} output={} soc={} cap={}", p->index.base(), GetGridPlantTypeInfo(p->type).console_name,
-			to_underlying(p->kind), p->owner.base(), p->tile.base(), FixToInt(p->output), FixToInt(p->soc), FixToInt(p->GetCapacity())));
+		GridConsoleReport(fmt::format("GTD_PLANTINFO {} type={} kind={} owner={} tile={} output={} soc={} cap={} outage_hours={} planned={} maint_year={}", p->index.base(), GetGridPlantTypeInfo(p->type).console_name,
+			to_underlying(p->kind), p->owner.base(), p->tile.base(), FixToInt(p->output), FixToInt(p->soc), FixToInt(p->GetCapacity()), p->outage_hours, p->outage_planned ? 1 : 0, p->maint_year));
 	}
 	return true;
 }

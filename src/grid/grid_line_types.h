@@ -18,6 +18,7 @@
 #include "../economy_type.h"
 #include "../strings_type.h"
 #include "../gfx_type.h"
+#include "../tile_type.h"
 #include "grid_type.h"
 #include "grid_fixed.h"
 
@@ -42,6 +43,14 @@ struct GridLineTypeSpec {
 	Colours colour; ///< Colour of the conductors (or of the cable trace) in the neutral overlay.
 };
 
+/** Electrical data of a line type used for the losses (kept apart from the drawing data of #GridLineTypeSpec). */
+struct GridLineElectrical {
+	uint16_t kv; ///< Voltage class in kV (line to line).
+	uint16_t milliohm_per_tile; ///< Series resistance per phase per tile in milliohm.
+};
+
+static constexpr uint64_t GRID_LOSS_COEFF_SCALE = 1'000'000'000'000ULL; ///< Scale of #GridLineLossCoefficient (1e12).
+
 static constexpr uint GRID_CABLE_MAX_RUN = 40; ///< Longest continuous run of underground cable between two buses, in tiles (charging current).
 
 const GridLineTypeSpec &GetGridLineTypeSpec(GridLineType type);
@@ -50,12 +59,9 @@ Money GridGetLineTypeBuildCost(GridLineType type, uint length);
 Fix GridLineTypeMonthlyOM(GridLineType type, uint length);
 uint GridGetCableRun(TileIndex tile_a, TileIndex tile_b);
 uint GridPylonVisualWeight(TileIndex tile);
+const GridLineElectrical &GetGridLineElectrical(GridLineType type);
+uint64_t GridLineLossCoefficient(GridLineType type, uint length);
 
-/**
- * Thermal limit of a line type including the test-only rating divisor.
- * @param type Line type.
- * @return Rating in MW (fixed point).
- */
 Fix GridLineTypeRating(GridLineType type);
 
 #endif /* GRID_LINE_TYPES_H */

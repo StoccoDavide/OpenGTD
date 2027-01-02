@@ -1,0 +1,3 @@
+gtd_outages 0
+gtd_hash
+schedule on-next-calendar-month scripts/monthly.scr

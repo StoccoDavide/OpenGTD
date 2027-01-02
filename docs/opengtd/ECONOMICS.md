@@ -38,7 +38,7 @@ line tile costs £2,343 and the standard tariff is £2.81/MWh at Low. The balanc
 
 | Item (row) | Reference (2020s, £) | Game unit | Game price (1950 £) | O&M per year (share of capex) | Game O&M per month |
 |---|---|---|---|---|---|
-| Line, standard (`LineTile`) | 66 kV overhead line, 250k per km (public figures 0.2–0.35M/km; 132 kV 0.5–1M/km; 400 kV about 2M/km) | per tile (0.5 km) | £3,125 | 1.5 % | £3.91 per tile |
+| Line, standard (`LineTile`) | The standard (132 kV) line keeps the 66 kV price of 250k per km (public figures 66 kV 0.2–0.35M/km; 132 kV 0.5–1M/km; 400 kV about 2M/km); the other line types scale it by the real ratios (light 33 kV 0.4 x, heavy 400 kV double circuit 4 x, cable 6.4 x; DECISIONS 73) | per tile (0.5 km) | £3,125 | 1.5 % | £3.91 per tile |
 | Pylon (`Pylon`) | 66 kV angle or terminal tower with foundations, 60k | each | £1,500 | 1.5 % | £1.88 |
 | Substation (`Substation`) | 66/11 kV primary, 2 × 30 MVA, 2.4M (33/11 kV about 20 MVA: 1–2M; 132/33 kV: 4–8M; 400/132 kV: 15–30M) | each | £60,000 | 2 % | £100 |
 | Wind turbine (`WindTurbine`) | onshore wind 1.4M per MW × 6 MW | each | £210,000 | 3 % | £525 |

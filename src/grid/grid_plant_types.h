@@ -67,6 +67,19 @@ CommandCost GridCheckPlantSiting(TileIndex tile, GridPlantType type);
 CommandCost GridCheckPlantBuild(TileIndex tile, ObjectType object, uint &extra);
 
 /* grid_plants.cpp */
+/** A generating unit that failed (forced outage) in this hour. */
+struct GridUnitTrip {
+	GridPlantID plant; ///< The plant of the unit.
+	Fix mw; ///< Output of the unit when it failed (MW).
+};
+bool GridPlantHasOutages(const GridPlant *p);
+Fix GridPlantUnitSize(const GridPlant *p);
+Fix GridPlantAvailableCapacity(const GridPlant *p);
+bool GridPlantMaintenanceOverdue(const GridPlant *p, int32_t year);
+uint GridPlantMaintenanceDays(const GridPlant *p);
+std::vector<GridUnitTrip> GridPlantsForcedOutages(int32_t year);
+void GridPlantStartMaintenance(GridPlant *p, int32_t year);
+void GridPlantBuildOutageLines(const GridPlant *p, std::vector<std::string> &lines);
 void GridPlantSetupNew(GridPlant *p);
 Fix GridPlantCO2PerMWh(const GridPlant *p);
 Fix GridPlantTypeCO2PerMWh(GridPlantType type);

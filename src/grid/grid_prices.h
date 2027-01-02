@@ -54,7 +54,9 @@ struct GridPriceSpec {
 
 /**
  * The grid price table. Reference units (see docs/opengtd/ECONOMICS.md):
- * - LineTile: 66 kV wood/steel pole line at 250k per km, a tile is #GRID_TILE_LENGTH_M.
+ * - LineTile: the standard line (132 kV class since DECISIONS 73) at the price of a 66 kV wood/steel pole line,
+ *   250k per km, kept so the economy calibration holds; the other line types scale it by the real ratios of their
+ *   voltage classes (grid_line_types.cpp). A tile is #GRID_TILE_LENGTH_M.
  * - Pylon: 66 kV angle tower with foundations.
  * - Substation: 66/11 kV primary substation, 2 x 30 MVA.
  * - Wind 1.4M per MW, solar 0.7M per MW, battery 300k per MWh (4 hours).

@@ -62,6 +62,8 @@ case "$LAST" in *steps_done=1\ *) case "$LASTR" in *collapses=[5-9][0-9][0-9]\ *
 # Tutorial "Economy and public opinion".
 L=$(run tutorial_economy 12000 4242 tests/headless/tutorial_economy -g); check "economy tutorial completes" "steps=4 steps_done=4 story_pages=6 " "$L"
 L=$(run weak_fixed 9000 4242 tests/headless/weak_fixed -g)
+# The scripts of weak_fixed, plants_starter and plants switch forced outages off (gtd_outages 0, test only):
+# they test stability and dispatch; outages are tested by regress_outages (DECISIONS 72).
 LAST=$(grep "GTD_TOWN 26" "$L" | tail -1)
 case "$LAST" in *reliability=1000*) echo "PASS weak region recovers after retuning";; *) echo "FAIL weak region recovers after retuning: $LAST"; FAIL=1;; esac
 printf 'gtd_report\n' > "$S/report.scr"
@@ -221,7 +223,7 @@ L=$(run plants_rt 1 1 "$S/plants_rt.scr" -g "$ROOT/run/tests/plants/save/plants.
 check "plants: technologies restored after load" "GTD_PLANTINFO .* type=pumped " "$L"
 # Resume from a mid-game save: ramps, hydro water and storage continue exactly.
 SAVE="$ROOT/$(ls run/tests/plants/save/gtd_*.sav 2>/dev/null | sort | sed -n 2p)"
-L=$(run plants_resume 12000 4242 tests/headless/resume -g "$SAVE")
+L=$(run plants_resume 12000 4242 tests/headless/resume_no_outages -g "$SAVE")
 grep GTD_HASH "$L" | sed 's/.*GTD_HASH/GTD_HASH/' > run/tests/plants3.hashes
 MATCHED=0; DIFF=0
 while read -r line; do
@@ -341,6 +343,12 @@ L=$(run regress_tutorial_news 300 4242 tests/headless/regress_tutorial_news -g);
 # Main menu: the title game (media/baseset/opntitle.dat, tools/make_title_save.sh) is an OpenGTD grid.
 L=$(run title 500 1 tests/headless/title -v null:ticks=500,endscript=title.scr); check "main menu title game has a power company with a gas plant" "GTD_PLANTINFO .*type=ccgt .*owner=0" "$L"
 check "main menu title game has power lines" "GTD_LINETYPES light=[0-9]* standard=[1-9]" "$L"
+# A plant joins a substation that reaches customers rather than a closer isolated one; without any, it is stranded (assessment 1, item 2).
+L=$(run regress_stranded 5 4242 tests/headless/regress_stranded -g -t 2015); check "plant prefers a connected substation; an isolated one strands it" "GTD_REGRESS stranded PASS" "$L"
+# Forced outages: N-1 with two units, a failed unit is a frequency disturbance (assessment 1, item 4).
+L=$(run regress_outages 5 4242 tests/headless/regress_outages -g -t 2015); check "failed unit out for repair, N-1 holds, failure is a swing disturbance" "GTD_REGRESS outages PASS" "$L"
+# Line losses: generation = served + I2R losses, counted per company; 400 kV loses far less than 132 kV (assessment 1, items 6 and 7).
+L=$(run regress_losses 5 4242 tests/headless/regress_losses -g -t 2015); check "line losses generated, counted, and lower at 400 kV" "GTD_REGRESS losses PASS" "$L"
 
 # Balance (docs/opengtd/BALANCE.md): a reasonable player who starts in 1950 (coal) or 2020 (gas, wind
 # and solar) with the default loan never has negative money (checked every month), serves its

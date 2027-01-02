@@ -71,6 +71,9 @@ static const SaveLoad _grid_plant_desc[] = {
 	SaveLoad::Variable<VarFileType::I64>("gov_gain", SLE_OBJECT_ADDRESS(GridPlant, gov_gain), SaveLoadVersion::GridSimulation),
 	SaveLoad::Variable<VarFileType::U8>("gov_delay", SLE_OBJECT_ADDRESS(GridPlant, gov_delay), SaveLoadVersion::GridSimulation),
 	SaveLoad::Variable<VarFileType::U8>("type", SLE_OBJECT_ADDRESS(GridPlant, type), SaveLoadVersion::GridPlayerPlants),
+	SaveLoad::Variable<VarFileType::U16>("outage_hours", SLE_OBJECT_ADDRESS(GridPlant, outage_hours), SaveLoadVersion::GridRealism),
+	SaveLoad::Variable<VarFileType::Bool>("outage_planned", SLE_OBJECT_ADDRESS(GridPlant, outage_planned), SaveLoadVersion::GridRealism),
+	SaveLoad::Variable<VarFileType::I32>("maint_year", SLE_OBJECT_ADDRESS(GridPlant, maint_year), SaveLoadVersion::GridRealism),
 };
 
 /** Power plants. */
@@ -240,6 +243,8 @@ public:
 		SaveLoad::Variable<VarFileType::U16>("saidi", SLE_OBJECT_ADDRESS(GridMonthStats, saidi), SaveLoadVersion::GridDemandCarbon),
 		SaveLoad::Variable<VarFileType::U16>("ufls", SLE_OBJECT_ADDRESS(GridMonthStats, ufls), SaveLoadVersion::GridDemandCarbon),
 		SaveLoad::Variable<VarFileType::U16>("collapses", SLE_OBJECT_ADDRESS(GridMonthStats, collapses), SaveLoadVersion::GridDemandCarbon),
+		SaveLoad::Variable<VarFileType::I64>("losses", SLE_OBJECT_ADDRESS(GridMonthStats, losses), SaveLoadVersion::GridRealism),
+		SaveLoad::Variable<VarFileType::U16>("unit_trips", SLE_OBJECT_ADDRESS(GridMonthStats, unit_trips), SaveLoadVersion::GridRealism),
 	};
 	static inline const SaveLoadCompatTable compat_description = {};
 

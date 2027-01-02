@@ -6156,6 +6156,7 @@ STR_GRID_STRUCTURE_LINE                                         :Line to {NUM},{
 STR_GRID_STRUCTURE_LINE_TRIPPED                                 :{RED} TRIPPED
 STR_GRID_STRUCTURE_LINE_PST                                     :{BLUE} phase shift {NUM} mrad
 STR_GRID_STRUCTURE_PLANT_UNCONNECTED                            :Not connected: build a substation within {NUM} tiles
+STR_GRID_STRUCTURE_PLANT_STRANDED                               :{RED}Stranded: no line connects its substation to any customer
 STR_GRID_OVERVIEW_TARIFF                                        :Electricity tariff: {NUM}% ({CURRENCY_LONG} per 100 MWh)
 STR_GRID_OVERVIEW_TARIFF_DEMAND                                 :Customers buy {NUM}% of their normal demand at this tariff; opposition and town growth follow last month's average tariff of {NUM}%
 STR_GRID_OVERVIEW_ENERGY                                        :Energy sold this month: {NUM} MWh   last month: {NUM} MWh
@@ -6236,6 +6237,7 @@ STR_GRID_PROBE_NOTHING                                          :Nothing electri
 STR_GRID_PROBE_DANGLING                                         :This line does not connect two buses yet, so it carries no power
 STR_GRID_PROBE_PLANT                                            :Power plant: output {NUM} MW of {NUM} MW capacity
 STR_GRID_PROBE_PLANT_UNCONNECTED                                :{RED}The plant is not connected: build a substation within {NUM} tiles
+STR_GRID_PROBE_PLANT_STRANDED                                   :{RED}The plant is stranded: no line connects its substation to any customer
 STR_GRID_PROBE_BUS                                              :Bus at {NUM},{NUM}, in island {NUM} of {NUM} bus{P "" es}
 STR_GRID_PROBE_ANGLE                                            :Phase angle: {RAW_STRING}° (reference bus at {NUM},{NUM} is 0°)
 STR_GRID_PROBE_ANGLE_REFERENCE                                  :Phase angle: 0° - this is the reference (slack) bus of the island, its largest generator
@@ -6361,12 +6363,12 @@ STR_GRID_STATS_SERIES_POPULATION                                :Population
 STR_GRID_STATS_SERIES_HOUSES                                    :Houses
 
 # ## OpenGTD line types and interconnectors
-STR_GRID_LINE_TYPE_LIGHT                                        :Light line
-STR_GRID_LINE_TYPE_STANDARD                                     :Standard line
-STR_GRID_LINE_TYPE_HEAVY                                        :Heavy double circuit
-STR_GRID_LINE_TYPE_CABLE                                        :Underground cable
+STR_GRID_LINE_TYPE_LIGHT                                        :Light line (33 kV)
+STR_GRID_LINE_TYPE_STANDARD                                     :Standard line (132 kV)
+STR_GRID_LINE_TYPE_HEAVY                                        :Heavy double circuit (400 kV)
+STR_GRID_LINE_TYPE_CABLE                                        :Underground cable (132 kV)
 STR_GRID_LINE_TYPE_ITEM                                         :{STRING}: {NUM} MW, {CURRENCY_LONG} per tile, spans up to {NUM} tiles
-STR_GRID_TOOLBAR_LINE_TYPE_TOOLTIP                              :{BLACK}Line type built by the line tool and the route planner: light lines are cheap and barely noticed, heavy double circuits carry much more power but their tall pylons upset residents, underground cables are expensive and invisible and storms cannot reach them
+STR_GRID_TOOLBAR_LINE_TYPE_TOOLTIP                              :{BLACK}Line type built by the line tool and the route planner: light lines (33 kV) are the cheapest per tile and barely noticed but carry little and lose much over distance, heavy double circuits (400 kV) cost four times a standard line per tile and pay only for bulk transfer, their tall pylons upset residents, underground cables are expensive and invisible and storms cannot reach them
 STR_GRID_TOOLBAR_UPGRADE_LINE                                   :Rebuild
 STR_GRID_TOOLBAR_UPGRADE_LINE_TOOLTIP                           :{BLACK}Rebuild a power line as the selected line type: click both ends of the span. You pay the difference of the build costs
 STR_GRID_STRUCTURE_LINE_TYPE                                    : [{STRING}]
@@ -6421,6 +6423,16 @@ STR_GRID_PLANT_DETAIL_OPERATION                                 :Minimum stable 
 STR_GRID_PLANT_DETAIL_GOVERNOR                                  :Governor gain {NUM} MW/Hz, delay {NUM}.{NUM} s
 STR_GRID_PLANT_DETAIL_MAINTENANCE                               :Maintenance {CURRENCY_LONG} per year
 STR_GRID_OVERVIEW_POWER_STATIONS                                :Power stations: {NUM} ({NUM} MW)
+STR_GRID_PLANT_OUTAGE_FORCED                                    :{RED}Failed: one unit ({NUM} MW) under repair, back in about {NUM} day{P "" s}
+STR_GRID_PLANT_OUTAGE_PLANNED                                   :{ORANGE}Planned maintenance: one unit ({NUM} MW) out, back in about {NUM} day{P "" s}
+STR_GRID_PLANT_RELIABILITY                                      :Forced outage rate {NUM}.{NUM}%, planned maintenance {NUM} days a year in the low-demand season
+STR_GRID_PLANT_MAINTENANCE_OVERDUE                              :{RED}Maintenance overdue (no spare capacity to take the unit out): it fails twice as often
+STR_GRID_OVERVIEW_LOSSES                                        :Line losses last month: {NUM} MWh ({NUM}.{NUM}% of the energy sent out); unit failures: {NUM}
+STR_GRID_OVERVIEW_OUTAGES                                       :Units out of service now: {NUM} MW failed, {NUM} MW in planned maintenance
+STR_GRID_OVERVIEW_STRANDED                                      :{RED}Stranded plants: {NUM} MW, no line connects their substation to any customer
+STR_NEWS_GRID_UNIT_FAILED                                       :{BIG_FONT}{BLACK}Generating unit near {TOWN} failed! {NUM} MW out for about {NUM} day{P "" s}
+STR_GRID_PROBE_LOSSES                                           :Line losses: {NUM} kW drawn here, {NUM} kW in the whole island
+STR_GRID_PROBE_BRANCH_LOSS                                      :Losses at this flow: {NUM} kW (resistance rises with length, falls with the square of the voltage)
 STR_ERROR_GRID_PLANT_NOT_YET_AVAILABLE                          :{WHITE}... {STRING} is not available before {NUM}
 STR_ERROR_GRID_PLANT_NO_LONGER_AVAILABLE                        :{WHITE}... {STRING} is no longer built after {NUM}
 STR_ERROR_GRID_PLANT_NEEDS_COOLING_WATER                        :{WHITE}... needs cooling water (sea, lake, river or canal) within {NUM} tiles

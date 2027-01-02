@@ -322,6 +322,7 @@ void GridBuildOverviewLines(CompanyID company, std::vector<std::string> &lines)
 		station_mw += p->GetCapacity();
 	}
 	if (stations > 0) lines.push_back(GetString(STR_GRID_OVERVIEW_POWER_STATIONS, stations, FixToInt(station_mw)));
+	GridBuildRealismOverviewLines(company, lines);
 	lines.push_back(GetString(STR_GRID_OVERVIEW_WEATHER, _grid_state.wind / 10, _grid_state.cloud / 10,
 		_grid_state.storm_hours > 0 ? GetString(STR_GRID_OVERVIEW_WEATHER_STORM, _grid_state.storm_hours) : std::string{}));
 	lines.push_back(GetString(STR_GRID_OVERVIEW_DYNAMICS, _grid_stats.trips, _grid_stats.ufls, _grid_stats.collapses));
@@ -407,6 +408,9 @@ uint64_t GridStateHash()
 		HashMix(h, static_cast<uint64_t>(p->output));
 		HashMix(h, static_cast<uint64_t>(p->gov_gain));
 		HashMix(h, p->gov_delay);
+		HashMix(h, p->outage_hours);
+		HashMix(h, p->outage_planned);
+		HashMix(h, static_cast<uint64_t>(p->maint_year));
 	}
 	for (const auto &[tid, ts] : _grid_towns) {
 		HashMix(h, tid.base());
@@ -471,6 +475,8 @@ uint64_t GridStateHash()
 			HashMix(h, static_cast<uint64_t>(st.co2));
 			HashMix(h, st.saidi);
 			HashMix(h, st.ufls);
+			HashMix(h, static_cast<uint64_t>(st.losses));
+			HashMix(h, st.unit_trips);
 			HashMix(h, st.collapses);
 		}
 	}

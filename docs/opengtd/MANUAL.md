@@ -322,9 +322,12 @@ line and island.
   its rating is the lowest rating of its spans.
 - **Connections.** A town is supplied by the closest substation (of *any* company) within 12
   tiles of its centre. Other industries within 6 tiles of one of your substations are
-  customers too (section 9). Map power stations connect to the closest substation within 6
-  tiles of the industry; your own plants, wind, solar and storage to your closest
-  substation within 6 tiles.
+  customers too (section 9). Map power stations connect to a substation within 6 tiles of
+  the industry; your own plants, wind, solar and storage to one of your substations within
+  6 tiles. A substation whose lines lead to a customer (a town, an industry or an
+  interconnector) is preferred over a closer one without; if no substation in range leads
+  to a customer, the plant joins the closest and is **stranded**: it produces nothing and
+  its window, the probe and the overview say so in red. Connect that substation to your grid.
 - **Demand** in 1950 is 10 kW per inhabitant at the evening peak and follows a daily curve
   (lowest at night, highest at 18:00). It grows and changes shape over the decades
   (section 9).
@@ -333,8 +336,15 @@ line and island.
   interconnectors (section 8), and computes the flow on every line (DC power flow). If
   generation is short, every customer in the island gets the same share; an hour in which
   a town gets less than 90% of its demand is a **blackout hour**.
-- **Line rating** depends on the line type: light 90 MW, standard 200 MW, heavy 500 MW,
+- **Line rating** depends on the line type: light 50 MW, standard 200 MW, heavy 1,500 MW,
   cable 260 MW (section 6).
+- **Line losses.** Current heats the conductors: a line loses its resistance times the
+  square of the current, so losses grow with the square of the flow and with the length,
+  and fall with the square of the voltage. The plants generate the losses on top of the
+  demand (you pay their fuel, you sell nothing for them). 200 MW over 45 tiles of standard
+  line loses about 2 %; 40 MW over 10 tiles of light line about 3 %; a heavy line hardly
+  anything. The probe shows the losses of a line and an island; the overview shows last
+  month's losses.
   - Above **150%** a line trips at once. The flows are recomputed; other lines may now be
     overloaded and trip too (a **cascade**).
   - A sustained overload heats the conductor; it trips when the heating reaches 115%,
@@ -373,19 +383,24 @@ become silhouettes and each span is drawn with fewer conductors, and far out wit
 
 | | Light line | Standard line | Heavy double circuit | Underground cable |
 |---|---|---|---|---|
-| Capacity (rating) | 90 MW | 200 MW | 500 MW | 260 MW |
-| Reactance per tile | 1.5 × standard | 1 | 0.45 × standard | 0.35 × standard |
-| Build price per tile | 0.56 × standard | 1 (£3,125 in 1950) | 2.4 × standard | 6.4 × standard |
-| Maintenance per tile | 0.6 × standard | 1 | 2.2 × standard | 3 × standard |
+| Voltage class | 33 kV | 132 kV | 400 kV | 132 kV |
+| Capacity (rating) | 50 MW | 200 MW | 1,500 MW | 260 MW |
+| Reactance per tile | 4 × standard | 1 | 0.15 × standard | 0.35 × standard |
+| Losses at the same flow | 36 × standard | 1 | 0.014 × standard | 0.38 × standard |
+| Build price per tile | 0.4 × standard | 1 (£3,125 in 1950) | 4 × standard | 6.4 × standard |
+| Maintenance per tile | 0.4 × standard | 1 | 4 × standard | 3 × standard |
 | Opposition of its pylons | half (2% per pylon) | 4% per pylon | 1.8 × (7.2% per pylon) | none |
 | Storm fault chance per hour | about 1 in 29 | 1 in 40 | about 1 in 67 | never |
 | Longest span | 8 tiles | 10 tiles | 10 tiles | 6 tiles |
 | Look | wooden poles, 3 conductors | lattice pylons, 3 conductors + earth wire | tall lattice pylons, 6 bundled conductors + earth wire | sealing ends, buried trace |
 
-- **Light lines** are cheap and barely noticed: good for small towns and short feeders.
-  Their high reactance means that in a meshed grid they take little of the flow.
-- **Heavy double circuits** carry 2.5 times a standard line and their low reactance draws
-  power onto them: trunk lines from big plants and interconnectors. Their tall pylons raise
+- **Light lines** (33 kV) are the cheapest per tile and barely noticed: good for small
+  towns and short feeders. Per MW they are the dearest, their losses are high over distance
+  and their high reactance means that in a meshed grid they take little of the flow.
+- **Heavy double circuits** (400 kV) cost 4 times a standard line per tile but carry 7.5
+  times as much with almost no losses: the cheapest per MW only when you use their capacity
+  (more than two standard lines' worth), for trunks from big plants, between regions and to
+  interconnectors. Their low reactance draws power onto them. Their tall pylons raise
   opposition near towns (building near a town costs more and counts as a more visible
   structure).
 - **Underground cables** are expensive, never seen and storms cannot reach them. A cable
@@ -466,6 +481,34 @@ fuel and CO2; technologies not yet invented are greyed with their first year.
   of their substation (section 15).
 - **Maintenance.** Each plant costs a fixed amount per MW and year (charged monthly as
   infrastructure), plus a small amount per MWh generated for fuel burning plants.
+
+### Failures and maintenance (outages)
+
+Fuel burning, hydro and nuclear units fail now and then and must be repaired (forced
+outages), and they need yearly maintenance:
+
+| Technology | Forced outage rate | Mean repair | Maintenance per year |
+|---|---|---|---|
+| Coal, map power station (per 40 MW unit) | 4% | 3 days | 14 days |
+| Oil | 4% | 2 days | 10 days |
+| Gas turbine (open cycle) | 3% | 1 day | 5 days |
+| Combined cycle gas | 3% | 3 days | 10 days |
+| Hydro | 2% | 2 days | 7 days |
+| Nuclear | 4% | 7 days | 28 days (refuelling) |
+
+- A unit can only fail while it runs; a coal unit running all year fails about five times. A
+  map power station loses one 40 MW unit and keeps running with the others; your own plant
+  is one unit. The news tells you ("Generating unit near ... failed"), the plant window shows
+  the repair time, the overview the MW out of service.
+- A failure is also a **frequency disturbance** (section 15): the rest of the island's
+  machines must pick up the lost output within seconds.
+- **N-1.** If your largest unit can fail, your grid should still cover the peak without it.
+  With one plant, every failure is a blackout of days.
+- **Maintenance** happens by itself in the low-demand season (spring and summer in a
+  temperate climate), one plant per island at a time, and only when the rest of the
+  island's plants and interconnectors cover today's peak with 10% to spare. A plant that gets
+  no window for a whole year is **overdue** (red line in its window) and fails twice as often:
+  spare capacity pays even when nothing fails.
 
 ### Dispatch and merit order
 
@@ -759,12 +802,20 @@ causes go away: fewer pylons in sight, a lower price, no blackouts.
 
 ## 15. Frequency and governors
 
-After a disturbance (a line trip or a storm fault in an island, or a demand change of more
-than 8% from one hour to the next, e.g. the morning ramp) the game simulates 15 seconds of
+After a disturbance (a line trip or a storm fault in an island, a generating unit failure,
+or a demand change of more than 8% from one hour to the next, e.g. the morning ramp) the
+game simulates 15 seconds of
 the swing dynamics of the island: every fuel burning, hydro and nuclear plant is a rotating
 machine; when load and generation no longer match, the frequency moves and the machines
 swing against each other. Wind, solar, batteries and pumped hydro do not contribute. An interconnector
 adds the neighbouring grid as a very large, stiff machine (section 8).
+
+- A **unit failure** removes its output at once: the other machines' governors must make it
+  up. Without enough running machines with spare capacity the frequency falls and load is shed.
+- The **morning ramp** is mostly scheduled in advance and followed by secondary control;
+  only a quarter of the hourly change hits the governors as a sudden step. A healthy grid
+  barely notices it, but badly tuned governors (an oscillation that grows) still collapse
+  from it.
 
 - The **governor** of a power station changes its output in proportion to the frequency
   deviation. **Gain** (MW/Hz) is how strongly it reacts; **delay** (seconds) how late.
@@ -885,8 +936,9 @@ How to tune the governors in the weak region:
    from the table in section 15 marked stable works, for example 60 MW/Hz with 0.1 s.
 3. Switch the overlay to *Stability* and wait for the next morning (demand rises at 06:00
    and 07:00): the squares should be green or yellow and the overview's collapse counter
-   should stop increasing. In our tests the region then served 100% of its demand every
-   month.
+   should stop increasing. In our tests the region then served 100% of its demand, except
+   in a month when the power station's single unit fails (section 7): a few days of blackout
+   that no governor tuning can prevent, only a second unit or a line to another plant.
 4. Then rebuild the town's trust: keep the price moderate; blackouts from the collapses
    raised its opposition, which falls again after a month without blackouts.
 
@@ -901,9 +953,9 @@ These follow from the rules above; the years are those of free play.
 - Without a map power station: coal (cooling water within 4 tiles) is the cheap fuel;
   hydro (river and hills) burns nothing; pumped hydro (from 1930) covers the evening peak;
   gas turbines arrive in 1955 and are cheap to build but dear to run, good for peaks only.
-- Demand is small (10 kW per inhabitant at the 18:00 peak): light lines (90 MW, about half
-  the price and half the opposition) are enough for small towns; use standard lines for
-  trunks.
+- Demand is small (10 kW per inhabitant at the 18:00 peak): light lines (33 kV, 50 MW, 0.4
+  times the price and half the opposition) are enough for short feeders to small towns,
+  but lose a lot over long distances; use standard lines for trunks.
 - The regulator is lenient (240 blackout minutes, 3 frequency events a month), but keep
   *gain x delay* below 6 anyway: collapses cost sales, penalties and town growth.
 - A cold coal plant ramps 50% per hour: keep it running into the evening peak.
@@ -914,7 +966,8 @@ These follow from the rules above; the years are those of free play.
   takes that much power day and night, or with pumped storage or an interconnector to
   absorb the surplus. Keep it well away from towns.
 - Demand grows with appliances and electric heating (winter peaks, higher night load):
-  heavy double circuits (500 MW) for trunk lines, and keep an eye on the loading overlay.
+  heavy double circuits (400 kV, 1,500 MW, four times the price of a standard line per tile)
+  once a trunk carries more than two standard lines, and keep an eye on the loading overlay.
 - The 1974 and 1979 oil shocks make oil the dearest fuel for the rest of the century: do
   not rely on oil plants; gas turbines are the peakers.
 - From 1970 the regulator allows 120 minutes and 2 events a month.
