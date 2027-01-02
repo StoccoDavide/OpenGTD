@@ -483,7 +483,8 @@ static std::string GridPlantShowcase()
 
 /* ---------- Balance: a reasonable player (docs/opengtd/BALANCE.md) ---------- */
 
-static constexpr Money GRID_BALANCE_RESERVE = 200000; ///< Cash the balance test player keeps when it repays its loan (N-1 reserve units raise the fixed costs, DECISIONS 72).
+static constexpr Money GRID_BALANCE_RESERVE = 100000; ///< Cash the balance test player keeps after an investment.
+static constexpr Money GRID_BALANCE_CASH_KEPT = 200000; ///< Cash the balance test player keeps when it repays its loan (N-1 reserve units raise the fixed costs, DECISIONS 72).
 
 /**
  * Peak demand of a town in the current month (demand by era).
@@ -620,7 +621,7 @@ static std::string GridBalanceBuild(GridPlantType main, uint demand_permille, ui
 	/* The build commands ran with Execute and paid for themselves (DoCommand books the cost). */
 	if (spent > budget) return "the grid costs more than the money with the maximum loan";
 	/* Repay the loan not needed, keeping a cash reserve. */
-	Money spare = c->money - GRID_BALANCE_RESERVE;
+	Money spare = c->money - GRID_BALANCE_CASH_KEPT;
 	spare -= spare % LOAN_INTERVAL;
 	if (spare >= LOAN_INTERVAL) Command<Commands::DecreaseLoan>::Do(DoCommandFlag::Execute, LoanCommand::Amount, std::min<Money>(spare, c->current_loan));
 	return {};
@@ -812,7 +813,7 @@ static bool ConGridBalanceReport(std::span<std::string_view> argv)
 		expanded = GridBalanceExpand();
 		if (TimerGameCalendar::month == 0) {
 			/* Once a year: repay the loan down to a cash reserve. */
-			Money spare = std::min<Money>(c->money - GRID_BALANCE_RESERVE, c->current_loan);
+			Money spare = std::min<Money>(c->money - GRID_BALANCE_CASH_KEPT, c->current_loan);
 			spare -= spare % LOAN_INTERVAL;
 			if (spare >= LOAN_INTERVAL) Command<Commands::DecreaseLoan>::Do(DoCommandFlag::Execute, LoanCommand::Amount, spare);
 		}
