@@ -3,14 +3,14 @@
 # start of a free game and plays it for some years; prints the build line and one line per game year.
 # Usage: tools/balance.sh <name> <start year> <seed> <years> <gtd_balance arguments...>
 # Example: tools/balance.sh b1950 1950 4242 10 auto
-# Full log in run/tests/<name>.log.
+# Full log in run/tests/<name>.log; it has a monthly GTD_HASH line (determinism reference, tests/fixtures/).
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 NAME="$1"; YEAR="$2"; SEED="$3"; YEARS="$4"; shift 4
 DIR="$ROOT/run/tests/scripts/$NAME"
 mkdir -p "$DIR"
 # BALANCE_PLAY=0: the player never invests again after the first build (reliability neglected).
 if [ "${BALANCE_PLAY:-1}" = 0 ]; then
-	printf 'gtd_balance_report\nschedule on-next-calendar-month scripts/monthly.scr\n' > "$DIR/monthly.scr"
+	printf 'gtd_balance_report\ngtd_hash\nschedule on-next-calendar-month scripts/monthly.scr\n' > "$DIR/monthly.scr"
 else
 	cp "$ROOT/tests/headless/balance/monthly.scr" "$DIR/"
 fi

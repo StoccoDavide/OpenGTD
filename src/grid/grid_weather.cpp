@@ -129,7 +129,11 @@ uint GridWeatherHour()
 		/* On average one storm every two months; none while a tutorial runs. */
 		if (GridChance(1, 24 * 60) && !GridTutorialRunning()) {
 			g.storm_hours = static_cast<uint16_t>(6 + GridRandom(10));
-			g.storm_tile = TileXY(GridRandom(Map::SizeX()), GridRandom(Map::SizeY()));
+			/* Separate statements: the evaluation order of function arguments is unspecified (GCC draws
+			 * Y first, Clang X first), which would desync multiplayer games between platforms. */
+			const uint storm_x = GridRandom(Map::SizeX());
+			const uint storm_y = GridRandom(Map::SizeY());
+			g.storm_tile = TileXY(storm_x, storm_y);
 			g.storm_radius = static_cast<uint8_t>(12 + GridRandom(20));
 			GridNewsOnStorm(g.storm_tile, g.storm_radius);
 		}

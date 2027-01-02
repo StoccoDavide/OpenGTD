@@ -388,6 +388,24 @@ for Y in 1950 2020; do
 		printf "%s build=%s years=%d negative_money_months=%d last_operating_profit=%s last_reliability=%s money=%s loan=%s\n", ok ? "OK" : "BAD", build, n - 1, neg, op, v["reliability"], v["money"], v["loan"] }' "run/tests/bal_$Y.log" "run/tests/bal_$Y.txt")
 	case "$R" in OK*) echo "PASS balance: $Y start stays solvent and profitable in year 5 (${R#OK })";; *) echo "FAIL balance: $Y start stays solvent and profitable in year 5 (${R#BAD })"; FAIL=1;; esac
 done
+# Cross-platform determinism: the monthly grid hash, money and loan of both balance games must equal
+# the reference in tests/fixtures (produced on macOS), so that a build whose simulation differs
+# (compiler, standard library, OS) fails here instead of desyncing multiplayer games.
+# An intended change of the simulation regenerates them: GTD_UPDATE_HASHES=1 sh tools/run_headless_tests.sh
+for Y in 1950 2020; do
+	REF="tests/fixtures/determinism_$Y.hashes"
+	awk '/GTD_BALANCE_YEAR/ { for (i = 2; i <= NF; i++) { split($i, kv, "="); v[kv[1]] = kv[2] } }
+	/GTD_HASH / { sub(/.*GTD_HASH /, ""); printf "%s hash=%s money=%s loan=%s\n", $NF, $1, v["money"], v["loan"] }' "run/tests/bal_$Y.log" > "run/tests/determinism_$Y.hashes"
+	N=$(wc -l < "run/tests/determinism_$Y.hashes" | tr -d ' ')
+	if [ "${GTD_UPDATE_HASHES:-0}" = 1 ] && [ "$N" -ge 60 ]; then cp "run/tests/determinism_$Y.hashes" "$REF"; echo "NOTE reference $REF regenerated ($N months)"; fi
+	if [ "$N" -ge 60 ] && cmp -s "run/tests/determinism_$Y.hashes" "$REF"; then
+		echo "PASS determinism: $Y balance game matches the reference ($N monthly hashes)"
+	else
+		echo "FAIL determinism: $Y balance game differs from $REF ($N monthly hashes); first difference:"
+		diff "$REF" "run/tests/determinism_$Y.hashes" | grep '^[<>]' | head -2 | sed 's/^/  /'
+		FAIL=1
+	fi
+done
 
 # Multiplayer: dedicated server and client, grid built with network commands, no desync.
 if tools/mp_test.sh 24 > run/tests/mp.log 2>&1; then sed 's/^PASS /PASS multiplayer: /' run/tests/mp.log | grep "^PASS"; else echo "FAIL multiplayer"; cat run/tests/mp.log; FAIL=1; fi
