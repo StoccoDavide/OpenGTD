@@ -17,6 +17,7 @@
 
 struct GridPlant;
 struct GridCompanyState;
+struct GridMonthStats;
 
 /* grid_carbon.cpp */
 /** A CO2 intensity target of all companies. */
@@ -42,8 +43,24 @@ void GridBuildCarbonLines(CompanyID company, std::vector<std::string> &lines);
 /* grid_regulator.cpp */
 uint GridRegulatorSaidiTarget(int32_t year, uint month);
 uint GridRegulatorEventsAllowed(int32_t year);
-Fix GridRegulatorAmount(Fix revenue, uint saidi, uint saidi_target, uint events, uint events_allowed);
+
+/** What the regulator measured for a company at the end of a month (DECISIONS 86). */
+struct GridRegulatorInput {
+	Fix revenue = 0; ///< Revenue of the month at the standard tariff (money).
+	Fix year_demand = 0; ///< Demand of the rolling 12 months (MWh), scaled up to a full year for a younger company.
+	Fix ens_before = 0; ///< Energy not supplied in the 11 months before this one, excused energy deducted (MWh).
+	Fix ens_month = 0; ///< Energy not supplied this month, excused energy deducted (MWh).
+	uint events = 0; ///< Frequency events of the rolling 12 months that are not excused.
+	uint saidi_target = 0; ///< Allowed customer minutes lost per year.
+	uint events_allowed = 0; ///< Allowed frequency events per 12 months.
+	Fix fine_price = 0; ///< Fine per MWh not supplied beyond the budget (money).
+};
+
+Fix GridRegulatorAmount(const GridRegulatorInput &in);
 uint GridRegulatorPriceCap(int32_t year);
+uint GridCompanyPriceCap(CompanyID company, int32_t year);
+void GridRegulatorMeasure(const GridCompanyState &cs, const GridMonthStats &month, GridRegulatorInput &in, uint &minutes);
+Fix GridCapacityReserve(CompanyID company, Fix &peak, Fix &firm, Fix &paid);
 Fix GridRegulatorPriceCapAmount(Fix revenue, uint avg_tariff, uint price_cap);
 void GridOnMonthRegulator();
 void GridBuildRegulatorLines(CompanyID company, std::vector<std::string> &lines);

@@ -145,12 +145,26 @@ const GridCompanyState &GridFindCompanyState(CompanyID c);
 void GridBuildEconomyLines(CompanyID company, std::vector<std::string> &lines);
 void GridOnFuelDelivered(Industry *ind, CargoType cargo, uint amount);
 uint GridCompanyMonthTariff(const GridCompanyState &cs);
+
+/** Projection of a tariff for the overview (DECISIONS 88). */
+struct GridTariffPreview {
+	uint demand_permille = 1000; ///< Demand at the tariff, permille of the demand at the standard price.
+	Money sales = 0; ///< Monthly sales at the tariff.
+	Money clawback = 0; ///< Monthly clawback above the price cap.
+	Money margin = 0; ///< Monthly sales less clawback, fuel and carbon.
+	uint growth_factor = 1000; ///< Growth factor of a reliably supplied town (permille of the growth interval).
+	uint opposition = 0; ///< Level the price opposition moves to (permille).
+};
+GridTariffPreview GridPreviewTariff(CompanyID company, uint tariff);
 Money GridStationTakeoverPrice(const Industry *ind);
 Money GridSubstationTakeoverPrice(TileIndex tile);
 
 /* grid_society.cpp */
 void GridOnMonthSociety();
 uint GridTownGrowthFactor(const Town *t);
+uint GridTownGrowthFactorAt(uint reliability, uint tariff);
+uint GridPriceOppositionTarget(uint tariff);
+Money GridCommunityFundCost(const Town *t);
 int GridTownServiceLevel(const Town *t);
 uint16_t GridAdjustTownGrowthRate(const Town *t, uint16_t rate);
 CommandCost GridCheckOpposition(TileIndex tile, uint &extra);

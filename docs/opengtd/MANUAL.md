@@ -185,7 +185,7 @@ full* is on):
 |---|---|---|
 | **Grid faults** | Line trips, load shedding and collapses of your grid. The first day with faults after 30 quiet days is reported at once ("3 power lines near X tripped, at up to 162% load"). A grid that keeps failing gets one **fault report** at the end of the month with the month's trips, load shedding events and collapses, and where the worst one was. | breaker clunk |
 | **Storms over your grid** | A storm that covers at least one of your lines. | wind |
-| **Grid alerts** | A supplied town whose reliability fell below 99, 95, 90, 75 or 50% last month, with the likely reason: frequency events (add reserve or retune governors), line trips (reinforce the grid), or neither, which means the demand is above the generation or line capacity that reaches the town (for example a plant connected to a substation without a line to the towns). Several towns in one month share one item. A town is alerted again only after it recovered 2 points above the threshold. **Regulator warnings**: once a month, when the blackout minutes or frequency events of the running month already exceed the regulator's standard (section 12). | bell |
+| **Grid alerts** | A supplied town whose reliability fell below 99, 95, 90, 75 or 50% last month, with the likely reason: frequency events (add reserve or retune governors), line trips (reinforce the grid), or neither, which means the demand is above the generation or line capacity that reaches the town (for example a plant connected to a substation without a line to the towns). Several towns in one month share one item. A town is alerted again only after it recovered 2 points above the threshold. **Regulator warnings**: once a month, when the energy not supplied of the running month already goes beyond what is left of the regulator's yearly budget, or there were too many frequency events in 12 months (section 12). | bell |
 
 Carbon price, CO2 targets and the regulator's verdicts stay in the *Economy* category.
 
@@ -208,7 +208,7 @@ The second dropdown selects the page; click a legend entry to hide or show that 
 | Income and costs | Income, Costs, Profit |
 | Supplied towns | Population, Houses |
 | CO2 emissions | CO2 (t), and *CO2 at target intensity*: what your generation would emit at the current CO2 target (only while a target is announced) |
-| Blackout minutes per customer | Blackout minutes, and the regulator's standard |
+| Customer minutes lost | Customer minutes lost per customer in the month (energy not supplied, excused N-1 shedding not counted) |
 
 ### Route planner (toolbar *Planner*, then two substations)
 
@@ -655,7 +655,12 @@ The grid overview ledger shows the same amounts in detail.
   builds up price opposition (section 13) and, above the regulator's **price cap**, is clawed
   back (section 12). Public opposition, growth and the price cap judge the **average tariff of
   the month** (sampled daily), so lowering the price only around the first of the month hides
-  nothing.
+  nothing. A high average tariff over ten years also lowers your price cap at the next
+  licence review (section 12).
+- **Tariff projection**: before you press a tariff button, the overview shows for the current
+  tariff and one step down and up, from last month's sales: the share of the demand customers
+  buy, the monthly sales (and the clawback above the cap), the margin after fuel and carbon,
+  how fast reliably supplied towns grow, and the level the price opposition moves to.
 - **Fuel**: fuel burning plants burn coal, oil, gas or uranium. Fuel already delivered to a
   map power station is used first; the rest is bought on the market automatically. You
   never transport fuel yourself. Market prices follow history (for example the oil shocks
@@ -705,34 +710,60 @@ Details and tables: [DEMAND.md](DEMAND.md), section 3.
 
 Details: [DEMAND.md](DEMAND.md), sections 4 and 5.
 
-Every month the regulator looks at each company that supplies towns:
+Every month the regulator looks at each company that supplies towns, over the **last 12
+months** (a rolling window; a young company's months are scaled up to a year):
 
-- **Blackout minutes per customer** (like SAIDI): the blackout hours of each supplied town
-  weighted by its population, in minutes.
+- **Energy not supplied**: the energy your supplied towns did not get (the energy you
+  compensate them for), expressed as **customer minutes lost** per customer and year (like
+  SAIDI: 1 minute is 1/525,600 of the year's demand).
 - **Frequency events**: under-frequency load shedding events and collapses of your grid.
 
-| From | Blackout minutes per customer and month | Frequency events per month |
-|---|---|---|
-| 1950 | 240 | 3 |
-| 1970 | 120 | 2 |
-| 1990 | 60 | 1 |
-| 2010 | 20 | 0 |
-| 2030 | 10 | 0 |
+**N-1 is excused.** When a single generating unit fails and the rest of your island still
+serves the whole load, but the frequency dip sheds some load for an hour, the regulator
+excuses that event and its energy: your reserve did its job. The overview shows what was
+excused last month.
 
-The minutes are interpolated between the years; the events change at the years. Fines and
-bonuses are a share of the month's revenue at the standard tariff:
+| From | Customer minutes lost per customer and year | Frequency events in 12 months | Price cap |
+|---|---|---|---|
+| 1950 | 1,440 | 12 | 150% |
+| 1970 | 600 | 8 | 145% |
+| 1990 | 240 | 4 | 140% |
+| 2010 | 90 | 2 | 135% |
+| 2030 | 60 | 1 | 130% |
 
-- blackout minutes above the standard: fine of 10% for every multiple of the standard by which
-  they exceed it (10% at twice the standard, 20% at three times), at most 40%;
-- below the standard: bonus up to 4% (4% without any blackout);
-- each frequency event above the allowed number: fine 3%, for every event;
-- no frequency event at all: bonus 1%;
-- the fines of a month are at most 100% of the month's revenue.
+The minutes are interpolated between the years; the events and the cap change at the years.
+The minutes are a **yearly budget** of energy not supplied:
 
-**Price cap.** The regulator limits the average tariff of a month: 200% from 1950, 180% from
-1970, 160% from 1990, 150% from 2010 and 140% from 2030. Revenue above the cap (the energy
-served times the standard price times the excess) is clawed back with a 20% surcharge, with a
-news item.
+- energy not supplied within what is left of the budget costs nothing extra (beyond the
+  compensation to the towns);
+- energy not supplied **beyond** the budget is fined at 2 times the compensation per MWh (a
+  share of the value of lost load), at most 50% of the month's revenue;
+- with more frequency events in 12 months than allowed, all energy not supplied in the month
+  is fined;
+- a month without any energy not supplied earns a **bonus** of up to 3% of its revenue, in
+  proportion to the budget left unused.
+
+So one outage does not make a year of fines: a grid with reserve (N-1) keeps its budget and
+earns the bonus most months, a grid without reserve uses up its budget with the first long
+outage and pays for the rest.
+
+**Capacity payment (from 1990).** The system operator pays for firm reserve, as the capacity
+market does: every month you get the capacity price (£60,000 per MW and year in 2020s
+pounds, with inflation) for your firm capacity above the year's peak demand of the towns and
+industries you supply, up to the larger of your largest unit and 20% of the peak. Firm
+capacity is your fuel-burning plants, hydro and batteries that reach a customer (not wind,
+solar or interconnectors). The payment is booked as *Regulator* and shown in the overview.
+
+**Price cap.** The regulator limits the average tariff of a month (table above). Revenue above
+the cap (the energy served times the standard price times the excess) is clawed back with a
+20% surcharge. A news item announces the clawback when it starts or the cap changes, then at
+most once a quarter while it lasts.
+
+**Licence review.** In January of every year ending in 0 the regulator reviews your licence.
+If your average tariff since the last review (at least 24 months) was above 110%, your price
+cap is cut by half the excess (at most 30 points) until the next review: at 150% for ten
+years the cap falls by 20 points. The overview shows the average so far and the date of the
+next review.
 
 **Supply licence.** A month in which your grid serves less than 80% of its demand counts
 against your licence; a better month clears one such month. At 6 the regulator warns you; at
@@ -741,8 +772,9 @@ company whose grid serves nothing yet (a town substation waiting for its plant) 
 judged. The overview shows the price cap and the licence state.
 
 The net amount is booked as *Regulator*. A news item tells you when the verdict changes and
-when new standards apply. The overview shows the standard and last month's verdict; the
-statistics window has the page *Blackout minutes per customer*.
+when new standards apply; the regulator warns during a month that already goes beyond the
+budget. The overview shows the standard and the verdict over the last 12 months; the
+statistics window has the page *Customer minutes lost*.
 
 **Sandbox scores.** The overview and three league tables (updated monthly) compare the
 companies: **company value** (OpenTTD's company value), **reliability** (share of the demand
@@ -770,19 +802,38 @@ centre first, until the supply recovers.
 of your company; below 90% it drops, more with every blackout hour.
 
 **Public opposition** (shown in the town window, updated at the start of every month) is
-the sum of four causes, at most 100%:
+the sum of four causes, less goodwill and a community fund, between 0% and 100%:
 
-| Cause | How it adds up | Limit |
+| Cause | Level | Limit |
 |---|---|---|
-| Structures nearby | within the town's area plus 4 tiles, any company's: each pylon 4% times its line type (light 2%, heavy 7.2%, cable only 0%), substation 2%, wind turbine 6%, coal or oil plant 4%, gas plant 3%, hydro or pumped hydro 2%, battery 1% | 60% |
-| Pollution | fuel burning power stations producing within 20 tiles, more when closer and bigger | 50% |
+| Structures nearby | within the town's area plus 4 tiles, any company's: each pylon 4% times its line type (light 2%, heavy 7.2%, cable only 0%), substation 2%, wind turbine 6%, coal or oil plant 4%, gas plant 3%, hydro or pumped hydro 2%, battery 1% | 45% |
+| Pollution | fuel burning power stations producing within 20 tiles, more when closer and bigger, and in proportion to their CO2 per MWh (a gas turbine counts about 40% of a coal plant) | 50% |
 | Blackouts | 0.5% per blackout hour last month | 40% |
-| High price | 4% for every 10% of last month's average tariff above 100%; it moves a quarter of the way towards that level every month, so it builds up and fades slowly | 80% |
+| High price | 4% for every 10% of last month's average tariff above 100% | 80% |
+
+The town **remembers**: each cause moves a third of the way up to its level every month and
+fades an eighth of the way down when the reason goes away (the price a quarter of the way
+both ways). One month with 80 blackout hours adds about 13%, not 40%, and it fades over
+about two years.
+
+Structures alone (45% at most) never make a town refuse: it takes pollution, blackouts or a
+high price on top.
+
+**Goodwill.** Every month of reliable supply (99.5% or more, no blackout hour) at a fair
+price (average tariff up to 120%) earns 1% goodwill, up to 20%; a month below 95% loses 4%.
+Goodwill is subtracted from the opposition.
+
+**Community fund.** The town window's *Community fund* button pays into a local fund (parks,
+a community hall, local energy schemes): £100 per inhabitant in 2020s pounds (at least as for
+500 inhabitants), with inflation; the town window shows the price. The opposition falls by
+30% at once; the relief fades by 2.5% a month (a year in all), and the town accepts the next
+fund 18 months after the last.
 
 Opposition makes grid construction near the town more expensive (by the opposition
 percentage; for lines scaled by the visibility of the line type) and from **60%** the town
-**refuses** new grid structures and overhead lines near it. Opposition falls again when its
-causes go away: fewer pylons in sight, a lower price, no blackouts.
+**refuses** new grid structures and overhead lines near it. The error message names the
+main cause and the ways out: underground cable is always accepted, the route planner's
+*accepted* profile keeps lines away from the houses, and a community fund wins the town back.
 
 ## 14. Weather, renewables and storage
 

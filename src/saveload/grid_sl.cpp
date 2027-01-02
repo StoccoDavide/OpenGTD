@@ -123,6 +123,9 @@ static const SaveLoad _grid_town_desc[] = {
 	SaveLoad::Variable<VarFileType::U16>("opp_blackouts", SLE_OBJECT_ADDRESS(GridTownStateSL, opp_blackouts), SaveLoadVersion::GridSimulation),
 	SaveLoad::Variable<VarFileType::U16>("opp_price", SLE_OBJECT_ADDRESS(GridTownStateSL, opp_price), SaveLoadVersion::GridSimulation),
 	SaveLoad::Variable<VarFileType::U8>("poor_months", SLE_OBJECT_ADDRESS(GridTownStateSL, poor_months), SaveLoadVersion::GridRules),
+	SaveLoad::Variable<VarFileType::U16>("goodwill", SLE_OBJECT_ADDRESS(GridTownStateSL, goodwill), SaveLoadVersion::GridSociety2),
+	SaveLoad::Variable<VarFileType::U16>("fund", SLE_OBJECT_ADDRESS(GridTownStateSL, fund), SaveLoadVersion::GridSociety2),
+	SaveLoad::Variable<VarFileType::U8>("fund_cooldown", SLE_OBJECT_ADDRESS(GridTownStateSL, fund_cooldown), SaveLoadVersion::GridSociety2),
 };
 
 /** Per-town grid state. */
@@ -245,6 +248,12 @@ public:
 		SaveLoad::Variable<VarFileType::U16>("collapses", SLE_OBJECT_ADDRESS(GridMonthStats, collapses), SaveLoadVersion::GridDemandCarbon),
 		SaveLoad::Variable<VarFileType::I64>("losses", SLE_OBJECT_ADDRESS(GridMonthStats, losses), SaveLoadVersion::GridRealism),
 		SaveLoad::Variable<VarFileType::U16>("unit_trips", SLE_OBJECT_ADDRESS(GridMonthStats, unit_trips), SaveLoadVersion::GridRealism),
+		SaveLoad::Variable<VarFileType::I64>("unserved", SLE_OBJECT_ADDRESS(GridMonthStats, unserved), SaveLoadVersion::GridSociety2),
+		SaveLoad::Variable<VarFileType::I64>("excused", SLE_OBJECT_ADDRESS(GridMonthStats, excused), SaveLoadVersion::GridSociety2),
+		SaveLoad::Variable<VarFileType::U16>("excused_events", SLE_OBJECT_ADDRESS(GridMonthStats, excused_events), SaveLoadVersion::GridSociety2),
+		SaveLoad::Variable<VarFileType::I64>("reserve", SLE_OBJECT_ADDRESS(GridMonthStats, reserve), SaveLoadVersion::GridSociety2),
+		SaveLoad::Variable<VarFileType::I64>("capacity_payment", SLE_OBJECT_ADDRESS(GridMonthStats, capacity_payment), SaveLoadVersion::GridSociety2),
+		SaveLoad::Variable<VarFileType::U16>("tariff", SLE_OBJECT_ADDRESS(GridMonthStats, tariff), SaveLoadVersion::GridSociety2),
 	};
 	static inline const SaveLoadCompatTable compat_description = {};
 
@@ -299,6 +308,9 @@ static const SaveLoad _grid_company_desc[] = {
 	SaveLoad::Variable<VarFileType::U16>("avg_tariff", SLE_OBJECT_ADDRESS(GridCompanyStateSL, avg_tariff), SaveLoadVersion::GridRules),
 	SaveLoad::Variable<VarFileType::U8>("licence_strikes", SLE_OBJECT_ADDRESS(GridCompanyStateSL, licence_strikes), SaveLoadVersion::GridRules),
 	SaveLoad::Variable<VarFileType::U8>("licence", SLE_OBJECT_ADDRESS(GridCompanyStateSL, licence), SaveLoadVersion::GridRules),
+	SaveLoad::Variable<VarFileType::U16>("tariff_months", SLE_OBJECT_ADDRESS(GridCompanyStateSL, tariff_months), SaveLoadVersion::GridSociety2),
+	SaveLoad::Variable<VarFileType::U32>("tariff_months_sum", SLE_OBJECT_ADDRESS(GridCompanyStateSL, tariff_months_sum), SaveLoadVersion::GridSociety2),
+	SaveLoad::Variable<VarFileType::U8>("cap_cut", SLE_OBJECT_ADDRESS(GridCompanyStateSL, cap_cut), SaveLoadVersion::GridSociety2),
 };
 
 /** Per-company grid ledger. */

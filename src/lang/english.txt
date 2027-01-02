@@ -6159,13 +6159,23 @@ STR_GRID_STRUCTURE_PLANT_UNCONNECTED                            :Not connected: 
 STR_GRID_STRUCTURE_PLANT_STRANDED                               :{RED}Stranded: no line connects its substation to any customer
 STR_GRID_OVERVIEW_TARIFF                                        :Electricity tariff: {NUM}% ({CURRENCY_LONG} per 100 MWh)
 STR_GRID_OVERVIEW_TARIFF_DEMAND                                 :Customers buy {NUM}% of their normal demand at this tariff; opposition and town growth follow last month's average tariff of {NUM}%
+STR_GRID_OVERVIEW_TARIFF_PREVIEW_HEADER                         :Tariff steps, projected from last month's sales:
+STR_GRID_OVERVIEW_TARIFF_PREVIEW_NOW                            :  {NUM}% (now): customers buy {NUM}%, sales {CURRENCY_LONG} a month{STRING}, after fuel and carbon {CURRENCY_LONG}; towns grow at {NUM}% of normal speed; price opposition heads to {NUM}%
+STR_GRID_OVERVIEW_TARIFF_PREVIEW                                :  {NUM}%: customers buy {NUM}%, sales {CURRENCY_LONG} a month{STRING}, after fuel and carbon {CURRENCY_LONG}; towns grow at {NUM}% of normal speed; price opposition heads to {NUM}%
+STR_GRID_OVERVIEW_TARIFF_PREVIEW_CLAWBACK                       : less {CURRENCY_LONG} clawed back above the cap
 STR_GRID_OVERVIEW_ENERGY                                        :Energy sold this month: {NUM} MWh   last month: {NUM} MWh
 STR_GRID_OVERVIEW_LEDGER                                        :{STRING}: this month {CURRENCY_LONG}, last month {CURRENCY_LONG}
 STR_GRID_LEDGER_SALES                                           :Electricity sales
 STR_GRID_LEDGER_FUEL                                            :Fuel purchases
 STR_GRID_LEDGER_MAINTENANCE                                     :Maintenance
 STR_GRID_LEDGER_PENALTIES                                       :Blackout penalties
-STR_ERROR_GRID_OPPOSITION_REFUSES                               :{WHITE}... public opposition in {TOWN} is too high
+STR_ERROR_GRID_OPPOSITION_REFUSES                               :{WHITE}... public opposition in {TOWN} is too high ({NUM}%, mostly {STRING}). Underground cable is accepted, the route planner's "accepted" profile keeps lines away from towns, and a community fund (town window) wins the town back
+STR_GRID_OPPOSITION_CAUSE_PYLONS                                :pylons and structures nearby
+STR_GRID_OPPOSITION_CAUSE_POLLUTION                             :pollution
+STR_GRID_OPPOSITION_CAUSE_BLACKOUTS                             :blackouts
+STR_GRID_OPPOSITION_CAUSE_PRICE                                 :the electricity price
+STR_ERROR_GRID_FUND_CANT                                        :{WHITE}Can't pay into the community fund...
+STR_ERROR_GRID_FUND_TOO_SOON                                    :{WHITE}... the town accepts another community fund in {NUM} month{P "" s}
 STR_ERROR_GRID_LICENCE_REVOKED                                  :{WHITE}... the regulator has revoked the supply licence
 STR_TOWN_VIEW_GRID_SUPPLY                                       :{BLACK}Electricity: {COMPANY} supplies {NUM} of {NUM} MW
 STR_TOWN_VIEW_GRID_RELIABILITY                                  :{BLACK}Reliability last month: {NUM}.{NUM}%, blackout hours: {NUM}
@@ -6176,6 +6186,11 @@ STR_TOWN_VIEW_GRID_NO_SUPPLY                                    :{BLACK}Electric
 STR_TOWN_VIEW_GRID_OPPOSITION                                   :{BLACK}Public opposition to power infrastructure: {NUM}%{STRING}
 STR_TOWN_VIEW_GRID_OPPOSITION_REFUSING                          :{RED} (refuses new construction)
 STR_TOWN_VIEW_GRID_OPPOSITION_CAUSES                            :{BLACK}  Causes: pylons nearby {NUM}%, pollution {NUM}%, blackouts {NUM}%, high price {NUM}%
+STR_TOWN_VIEW_GRID_OPPOSITION_RELIEF                            :{BLACK}  Against it: goodwill from reliable supply {NUM}%, community fund {NUM}%
+STR_TOWN_VIEW_GRID_FUND_COST                                    :{BLACK}A community fund costs {CURRENCY_LONG} and lowers the opposition by {NUM}% at once, fading over a year
+STR_TOWN_VIEW_GRID_FUND_WAIT                                    :{BLACK}The town accepts another community fund in {NUM} month{P "" s}
+STR_TOWN_VIEW_GRID_FUND_BUTTON                                  :Community fund
+STR_TOWN_VIEW_GRID_FUND_TOOLTIP                                 :{BLACK}Pay into a community fund of the town (parks, a community hall, local energy schemes): its opposition to power infrastructure falls at once and the relief fades over a year. The price is shown above
 STR_NEWS_GRID_STORM                                             :{BIG_FONT}{BLACK}Storm approaching {TOWN}!{}Power lines may fail
 STR_GRID_OVERVIEW_WEATHER                                       :Weather: wind {NUM}%, clouds {NUM}%{RAW_STRING}
 STR_GRID_OVERVIEW_WEATHER_STORM                                 :{RED}, storm ({NUM} hours left)
@@ -6190,7 +6205,7 @@ STR_NEWS_GRID_RELIABILITY_DROP_TOWNS                            :{BIG_FONT}{BLAC
 STR_NEWS_GRID_RELIABILITY_REASON_FREQUENCY                      :Frequency events shed load: add reserve or retune governors
 STR_NEWS_GRID_RELIABILITY_REASON_TRIPS                          :Overloaded lines tripped: reinforce the grid
 STR_NEWS_GRID_RELIABILITY_REASON_CAPACITY                       :No line trips: demand exceeds the generation or line capacity that reaches the town
-STR_NEWS_GRID_REGULATOR_WARNING                                 :{BIG_FONT}{BLACK}Regulator warning!{}This month: {NUM} blackout minutes per customer (standard {NUM}), {NUM} frequency events (allowed {NUM}). A fine follows at the end of the month
+STR_NEWS_GRID_REGULATOR_WARNING                                 :{BIG_FONT}{BLACK}Regulator warning!{}Over the last 12 months: {NUM} customer minutes lost per customer (standard {NUM} a year), {NUM} frequency events (allowed {NUM}). The energy not supplied beyond the yearly budget is fined at the end of the month
 STR_ERROR_GRID_NO_THERMAL_PLANT                                 :{WHITE}... no power station of yours is connected to this substation
 STR_ERROR_GRID_CAN_T_CHANGE                                     :{WHITE}Can't change this...
 STR_GRID_STRUCTURE_GOV_GAIN_DOWN                                :Gain -
@@ -6443,7 +6458,7 @@ STR_ERROR_GRID_PLANT_TOWN_REFUSES                               :{WHITE}... the 
 
 # ## OpenGTD demand, carbon and regulator
 STR_GRID_LEDGER_CARBON                                          :Carbon price
-STR_GRID_LEDGER_REGULATOR                                       :Regulator fines and bonuses
+STR_GRID_LEDGER_REGULATOR                                       :Regulator: fines, bonuses, capacity payments
 STR_INDUSTRY_VIEW_GRID_SUPPLY                                   :{BLACK}Electricity: supplied by {COMPANY}, demand {NUM}.{NUM} MW
 STR_INDUSTRY_VIEW_GRID_SERVED                                   :{BLACK}Power served last month: {NUM}.{NUM}%
 STR_INDUSTRY_VIEW_GRID_NO_SUPPLY                                :{BLACK}Electricity: not connected (needs a substation within {NUM} tiles, demand {NUM}.{NUM} MW)
@@ -6458,12 +6473,15 @@ STR_GRID_OVERVIEW_CARBON_PRICE                                  :Carbon price: {
 STR_GRID_OVERVIEW_CARBON_PRICE_NONE                             :Carbon price: none yet (carbon pricing starts in {NUM})
 STR_GRID_OVERVIEW_CARBON_TARGET                                 :CO2 target: below {NUM} kg/MWh over the 12 months before January {NUM}
 STR_GRID_OVERVIEW_CARBON_TARGET_NONE                            :CO2 target: none yet (the next target is announced in {NUM})
-STR_GRID_OVERVIEW_REGULATOR_STANDARD                            :Regulator standard: at most {NUM} blackout minutes per customer and {NUM} frequency events per month
-STR_GRID_OVERVIEW_REGULATOR_LAST                                :Regulator last month: {NUM} blackout minutes per customer, {NUM} frequency events: {STRING} {CURRENCY_LONG}
+STR_GRID_OVERVIEW_REGULATOR_STANDARD                            :Regulator standard: at most {NUM} customer minutes lost per customer a year and {NUM} frequency events in 12 months; shedding after a unit trip your reserve covered is excused
+STR_GRID_OVERVIEW_REGULATOR_LAST                                :Regulator, last 12 months: {NUM} customer minutes lost, {NUM} frequency events (excused last month: {NUM} MWh, {NUM} events): {STRING} {CURRENCY_LONG}
 STR_GRID_OVERVIEW_REGULATOR_FINED                               :{RED}fined
 STR_GRID_OVERVIEW_REGULATOR_REWARDED                            :{GREEN}bonus
 STR_GRID_OVERVIEW_REGULATOR_NEUTRAL                             :no fine or bonus
 STR_GRID_OVERVIEW_PRICE_CAP                                     :Regulator price cap: {NUM}% of the standard price (your average tariff last month: {NUM}%); revenue above the cap is clawed back with a 20% surcharge
+STR_GRID_OVERVIEW_PRICE_CAP_CUT                                 :{ORANGE}Your last licence review cut your price cap by {NUM} points for high prices, until the next review
+STR_GRID_OVERVIEW_LICENCE_REVIEW                                :Next licence review in January {NUM}: your average tariff since the last review is {NUM}% (above {NUM}% the price cap is cut)
+STR_GRID_OVERVIEW_CAPACITY_PAYMENT                              :Capacity payment last month: {CURRENCY_LONG} for {NUM} MW of firm reserve above the peak
 STR_GRID_OVERVIEW_LICENCE_OK                                    :Supply licence: in good standing
 STR_GRID_OVERVIEW_LICENCE_STRIKES                               :{ORANGE}Supply licence: {NUM} of {NUM} months against you (less than {NUM}% of demand served); good months clear them one by one
 STR_GRID_OVERVIEW_LICENCE_REVOKED_INSOLVENT                     :{RED}Supply licence revoked: the company stayed insolvent
@@ -6478,11 +6496,13 @@ STR_NEWS_GRID_CARBON_PRICE_START                                :{BIG_FONT}{BLAC
 STR_NEWS_GRID_CARBON_TARGET                                     :{BIG_FONT}{BLACK}New climate target!{}The CO2 intensity of electricity must fall below {NUM} kg/MWh by {NUM}
 STR_NEWS_GRID_CARBON_TARGET_MET                                 :{BIG_FONT}{BLACK}{COMPANY} meets the CO2 target of {NUM} kg/MWh ({NUM} kg/MWh)
 STR_NEWS_GRID_CARBON_TARGET_MISSED                              :{BIG_FONT}{BLACK}{COMPANY} misses the CO2 target of {NUM} kg/MWh ({NUM} kg/MWh)
-STR_NEWS_GRID_REGULATOR_STANDARD                                :{BIG_FONT}{BLACK}Reliability regulator sets new standards:{}at most {NUM} blackout minutes per customer and {NUM} frequency events per month
-STR_NEWS_GRID_REGULATOR_FINE                                    :{BIG_FONT}{BLACK}Regulator fines {COMPANY} {CURRENCY_LONG}{}{NUM} blackout minutes per customer (standard {NUM}), {NUM} frequency events (allowed {NUM})
-STR_NEWS_GRID_REGULATOR_BONUS                                   :{BIG_FONT}{BLACK}Regulator rewards {COMPANY} with {CURRENCY_LONG}{}{NUM} blackout minutes per customer (standard {NUM}), {NUM} frequency events (allowed {NUM})
-STR_NEWS_GRID_REGULATOR_PRICE_CAP                               :{BIG_FONT}{BLACK}Regulator claws back {CURRENCY_LONG} from {COMPANY}{}The average tariff of {NUM}% last month was above the price cap of {NUM}%
+STR_NEWS_GRID_REGULATOR_STANDARD                                :{BIG_FONT}{BLACK}Regulator sets new standards:{}at most {NUM} customer minutes lost per customer a year and {NUM} frequency events in 12 months; price cap {NUM}%
+STR_NEWS_GRID_REGULATOR_FINE                                    :{BIG_FONT}{BLACK}Regulator fines {COMPANY} {CURRENCY_LONG}{}Energy not supplied beyond the yearly budget: {NUM} customer minutes lost in 12 months (standard {NUM}), {NUM} frequency events (allowed {NUM})
+STR_NEWS_GRID_REGULATOR_BONUS                                   :{BIG_FONT}{BLACK}Regulator rewards {COMPANY} with {CURRENCY_LONG}{}{NUM} customer minutes lost in 12 months (standard {NUM}), {NUM} frequency events (allowed {NUM})
+STR_NEWS_GRID_REGULATOR_PRICE_CAP                               :{BIG_FONT}{BLACK}Regulator claws back {CURRENCY_LONG} from {COMPANY}{}The average tariff of {NUM}% last month was above the price cap of {NUM}%. This news repeats at most once a quarter while the clawback lasts
 STR_NEWS_GRID_LICENCE_WARNING                                   :{BIG_FONT}{BLACK}Regulator warns {COMPANY}: supply licence at risk{}Less than {NUM}% of demand was served in {NUM} recent months. {NUM} more such months and the licence is revoked
+STR_NEWS_GRID_LICENCE_REVIEW_OK                                 :{BIG_FONT}{BLACK}Licence review: {COMPANY} renewed{}Average tariff {NUM}% over the last {NUM} years: fair prices, the full price cap applies until the next review
+STR_NEWS_GRID_LICENCE_REVIEW_CUT                                :{BIG_FONT}{BLACK}Licence review: {COMPANY} renewed with a price undertaking{}Average tariff {NUM}% over the last {NUM} years: the price cap is cut by {NUM} points until the next review
 STR_NEWS_GRID_LICENCE_REVOKED_TITLE                             :{BIG_FONT}{BLACK}Supply licence revoked!
 STR_NEWS_GRID_LICENCE_REVOKED_INSOLVENT                         :{BIG_FONT}{BLACK}{RAW_STRING} stayed insolvent: the regulator revokes its supply licence and hands its grid to an administrator
 STR_NEWS_GRID_LICENCE_REVOKED_UNRELIABLE                        :{BIG_FONT}{BLACK}{RAW_STRING} failed its customers for too long: the regulator revokes its supply licence and hands its grid to an administrator
@@ -6498,7 +6518,7 @@ STR_GRID_STATS_PAGE_CARBON                                      :CO2 emissions
 STR_GRID_STATS_SERIES_CO2                                       :CO2
 STR_GRID_STATS_SERIES_CO2_TARGET                                :CO2 at target intensity
 STR_GRID_STATS_Y_TONNES                                         :{COMMA} t
-STR_GRID_STATS_PAGE_REGULATOR                                   :Blackout minutes per customer
+STR_GRID_STATS_PAGE_REGULATOR                                   :Customer minutes lost
 STR_GRID_STATS_SERIES_SAIDI                                     :Blackout minutes
 STR_GRID_STATS_SERIES_SAIDI_TARGET                              :Regulator standard
 STR_GRID_STATS_Y_MINUTES                                        :{COMMA} min

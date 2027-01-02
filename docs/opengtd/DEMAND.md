@@ -167,43 +167,54 @@ non-storage plants. A game started after a deadline skips that target.
 
 ## 4. Reliability regulator
 
-Each month the regulator looks at every company that supplies towns:
+Each month the regulator looks at every company that supplies towns, over the rolling 12 months
+that end with the month (decision 86; a company younger than a year has its months scaled up to
+a year):
 
-- **Blackout minutes per customer** (like SAIDI): the blackout hours of each supplied town
-  (hours with less than 90% of the demand served) weighted by its population, in minutes.
+- **Energy not supplied** (ENS): the energy the company compensates its supplied towns for
+  (substations not yet connected to generation do not count), less the **excused** energy:
+  load shed in an hour whose only disturbance was a unit trip, on an island whose load was
+  fully served after the trip (N-1). Expressed as **customer minutes lost** per customer and
+  year: ENS / demand x 525,600.
 - **Frequency events**: under-frequency load shedding events and island collapses of the
-  company's grid.
+  company's grid, less the excused ones.
 
 Standards:
 
-| From | Blackout minutes per customer and month | Frequency events per month |
-|---:|---:|---:|
-| 1950 | 240 | 3 |
-| 1970 | 120 | 2 |
-| 1990 | 60 | 1 |
-| 2010 | 20 | 0 |
-| 2030 | 10 | 0 |
+| From | Customer minutes lost per customer and year | Frequency events in 12 months | Price cap |
+|---:|---:|---:|---:|
+| 1950 | 1,440 | 12 | 150% |
+| 1970 | 600 | 8 | 145% |
+| 1990 | 240 | 4 | 140% |
+| 2010 | 90 | 2 | 135% |
+| 2030 | 60 | 1 | 130% |
 
-(Minutes are interpolated between the years; events change at the years.) Fines and bonuses
-are a share of the month's revenue at the standard tariff (served MWh times the standard
-price):
+(Minutes are interpolated between the years; events and caps change at the years.) The minutes
+are a yearly **budget** of ENS: budget MWh = the year's demand x minutes / 525,600.
 
-- blackout minutes above the standard: fine of 10% per multiple of the standard by which they
-  exceed it (10% at twice the standard), at most 40%;
-- below the standard: bonus up to 4% (4% without any blackout);
-- each frequency event above the allowed number: fine 3%, for every event;
-- no frequency event at all: bonus 1%;
-- the fines of a month are at most 100% of its revenue (decision 74).
+- ENS within what is left of the budget (the budget less the ENS of the 11 months before) is not
+  fined;
+- ENS beyond it is fined at 2 x the compensation per MWh (about 5 % of the value of lost load),
+  at most 50 % of the month's revenue at the standard tariff;
+- with more frequency events in 12 months than allowed, all ENS of the month is fined;
+- a month without ENS earns a bonus of 3 % of its revenue times the unused share of the budget.
 
-The regulator also caps the average tariff of a month (200% from 1950 down to 140% from 2030;
-revenue above the cap is clawed back with a 20% surcharge) and revokes the supply licence after
-12 months in which less than 80% of the demand was served (a better month clears one; a
-warning at 6), or when the company stays insolvent (decisions 71 and 72).
+From 1990 the regulator also pays a **capacity payment** for firm reserve (decision 87): £60,000
+per MW and year (2020s pounds) for the company's firm capacity (fuel burning plants, hydro and
+batteries that reach a customer) above the year's peak demand of its towns and industries, up to
+the larger of its largest unit and 20 % of the peak.
 
-The net amount is booked in the ledger category "Regulator fines and bonuses". A news item
-tells the local company when the verdict changes (fine or bonus); another announces each
-new standard. The overview window shows the standard and the last verdict; the statistics
-window has a page "Blackout minutes per customer".
+The regulator caps the average tariff of a month (table above; revenue above the cap is clawed
+back with a 20 % surcharge), reviews the licence every year ending in 0 (an average tariff above
+110 % since the last review cuts the company's cap by half the excess, at most 30 points, until
+the next review; decision 88) and revokes the supply licence after 12 months in which less than
+80 % of the demand was served (a better month clears one; a warning at 6), or when the company
+stays insolvent (decisions 71 and 72).
+
+The net amount is booked in the ledger category "Regulator". A news item tells the local
+company when the verdict changes (fine or bonus); another announces each new standard. The
+overview window shows the standard, the verdict over 12 months, the excused energy and the
+capacity payment; the statistics window has a page "Customer minutes lost".
 
 ## 5. Sandbox scores
 

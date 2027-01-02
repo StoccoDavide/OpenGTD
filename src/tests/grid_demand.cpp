@@ -134,32 +134,50 @@ TEST_CASE("GridCarbon - intensity and carbon price", "[grid]")
 
 TEST_CASE("GridRegulator - fines, bonuses and standards", "[grid]")
 {
-	const Fix revenue = FixFromInt(10000);
-	/* Twice the allowed blackout minutes or worse: 10% of the revenue. */
-	CHECK(GridRegulatorAmount(revenue, 240, 120, 1, 2) == FixFromInt(1000));
-	/* Decision 74: the blackout fine keeps growing with the minutes, 10% per multiple of the standard,
-	 * up to 40% at five times the standard (it was capped at 10% at twice the standard). */
-	CHECK(GridRegulatorAmount(revenue, 360, 120, 1, 2) == FixFromInt(2000));
-	CHECK(GridRegulatorAmount(revenue, 1000, 120, 1, 2) == FixFromInt(4000));
-	/* Half over the standard: 5%. */
-	CHECK(GridRegulatorAmount(revenue, 180, 120, 1, 2) == FixFromInt(500));
-	/* No blackouts and no frequency events: 4% + 1% bonus. */
-	CHECK(GridRegulatorAmount(revenue, 0, 120, 0, 2) == -FixFromInt(500));
-	/* Frequency events over the standard: 3% each. */
-	CHECK(GridRegulatorAmount(revenue, 120, 120, 4, 2) == FixFromInt(600));
+	/* DECISIONS 86: the standard is a yearly budget of energy not supplied (customer minutes lost times
+	 * the demand), judged over a rolling 12 months; only the energy beyond the budget is fined, per MWh.
+	 * The rules before (a monthly standard, fines as a share of the revenue per multiple of the standard
+	 * and per event) fined a grid at 99.7 to 100 % reliability in 12 of 15 years (assessment 2). */
+	GridRegulatorInput in;
+	in.revenue = FixFromInt(10000);
+	in.year_demand = FixFromInt(525600); // a budget of 1 MWh per allowed minute
+	in.saidi_target = 60;
+	in.events_allowed = 2;
+	in.fine_price = FixFromInt(100);
+	/* A perfect year: the full bonus of 3 %. */
+	CHECK(GridRegulatorAmount(in) == -FixFromInt(300));
+	/* Half the budget used earlier: half the bonus. */
+	in.ens_before = FixFromInt(30);
+	CHECK(GridRegulatorAmount(in) == -FixFromInt(150));
+	/* Energy not supplied within what is left of the budget: neither fine nor bonus. */
+	in.ens_month = FixFromInt(30);
+	CHECK(GridRegulatorAmount(in) == 0);
+	/* Beyond the budget: only the excess is fined, per MWh. */
+	in.ens_month = FixFromInt(40);
+	CHECK(GridRegulatorAmount(in) == FixFromInt(1000));
+	/* Too many frequency events in 12 months: all energy not supplied this month is fined. */
+	in.events = 3;
+	CHECK(GridRegulatorAmount(in) == FixFromInt(4000));
+	/* ... and there is no bonus for a clean month. */
+	in.ens_month = 0;
+	CHECK(GridRegulatorAmount(in) == 0);
+	/* The fine of a month is at most half the revenue. */
+	in.events = 0;
+	in.ens_month = FixFromInt(100000);
+	CHECK(GridRegulatorAmount(in) == FixFromInt(5000));
 	/* No revenue, nothing to pay. */
-	CHECK(GridRegulatorAmount(0, 1000, 120, 10, 0) == 0);
-	/* Decision 74: every frequency event is fined (no longer at most 5), up to 100% of the revenue in total. */
-	CHECK(GridRegulatorAmount(revenue, 120, 120, 22, 2) > GridRegulatorAmount(revenue, 120, 120, 7, 2));
-	CHECK(GridRegulatorAmount(revenue, 120, 120, 134, 2) == revenue);
-	CHECK(GridRegulatorAmount(revenue, 1000, 120, 134, 0) == revenue);
+	in.revenue = 0;
+	CHECK(GridRegulatorAmount(in) == 0);
 
 	/* Price cap: the excess over the cap is clawed back with a 20% surcharge; nothing at or below it. */
+	const Fix revenue = FixFromInt(10000);
 	CHECK(GridRegulatorPriceCapAmount(revenue, 150, 200) == 0);
 	CHECK(GridRegulatorPriceCapAmount(revenue, 200, 200) == 0);
 	CHECK(GridRegulatorPriceCapAmount(revenue, 300, 200) == FixFromInt(12000));
 	CHECK(GridRegulatorPriceCap(1950) > GridRegulatorPriceCap(2020));
 	CHECK(GridRegulatorPriceCap(2020) > 100);
+	/* DECISIONS 88: the cap is low enough that the highest tariff is not the obvious best one. */
+	CHECK(GridRegulatorPriceCap(1950) <= 150);
 
 	/* Standards tighten over the years. */
 	CHECK(GridRegulatorSaidiTarget(1950, 0) > GridRegulatorSaidiTarget(1980, 0));

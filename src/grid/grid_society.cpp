@@ -12,6 +12,9 @@
  * rating; blackouts do the opposite. Pylons, substations and wind turbines near
  * a town, pollution of thermal plants, blackouts and high tariffs raise public
  * opposition, which makes building near the town expensive and finally refused.
+ * Every cause is remembered and fades slowly when its reason goes away; reliable,
+ * fairly priced supply earns goodwill, and a community fund buys relief for a
+ * while (DECISIONS 85).
  */
 
 #include "../stdafx.h"
@@ -32,15 +35,44 @@
 #include "grid_line_types.h"
 #include "grid_plant_types.h"
 #include "grid_demand.h"
+#include "grid_cmd.h"
+#include "grid_prices.h"
+#include "grid_carbon.h"
 
 #include "../table/strings.h"
 
 #include "../safeguards.h"
 
 static constexpr uint16_t GRID_OPPOSITION_REFUSE = 600; ///< Opposition (permille) above which the town refuses grid construction.
+static constexpr uint GRID_OPPOSITION_PYLONS_MAX = 450; ///< Highest opposition caused by structures (permille), below the refusal line: structures alone never make a town refuse.
+static constexpr uint GRID_OPPOSITION_POLLUTION_MAX = 500; ///< Highest opposition caused by pollution (permille).
+static constexpr uint GRID_OPPOSITION_BLACKOUTS_MAX = 400; ///< Highest opposition caused by blackouts (permille).
+static constexpr uint GRID_OPPOSITION_RISE = 3; ///< A cause of opposition moves a third of the way up towards its level each month.
+static constexpr uint GRID_OPPOSITION_FADE = 8; ///< A cause of opposition fades an eighth of the way down towards its level each month.
+static constexpr uint GRID_GOODWILL_STEP = 10; ///< Goodwill (permille) earned by a month of reliable and fairly priced supply.
+static constexpr uint GRID_GOODWILL_MAX = 200; ///< Highest goodwill (permille).
+static constexpr uint GRID_GOODWILL_LOSS = 40; ///< Goodwill (permille) lost in a month of poor supply.
+static constexpr uint16_t GRID_GOODWILL_RELIABILITY = 995; ///< Reliability (permille) of a month that earns goodwill (and no blackout hour).
+static constexpr uint16_t GRID_GOODWILL_POOR = 950; ///< Reliability (permille) below which a month costs goodwill.
+static constexpr uint GRID_GOODWILL_FAIR_TARIFF = 120; ///< Highest average tariff (percent) of a month that earns goodwill.
+static constexpr uint GRID_FUND_RELIEF = 300; ///< Opposition relief (permille) of a community fund when it is paid.
+static constexpr uint GRID_FUND_FADE = 25; ///< The relief of a community fund fades by this much (permille) each month (a year in all).
+static constexpr uint8_t GRID_FUND_COOLDOWN = 18; ///< Months after a community fund before the town accepts another one.
+static constexpr uint GRID_FUND_MIN_INHABITANTS = 500; ///< A community fund costs at least as much as for a town of this size.
+static constexpr uint GRID_POLLUTION_REFERENCE_CO2 = 950; ///< CO2 (kg per MWh) of the plant whose output counts fully for pollution (a coal plant); cleaner plants count less.
 static constexpr uint GRID_OPPOSITION_PRICE_PER_PERCENT = 4; ///< Price opposition (permille) per percent of average tariff above the standard price.
 static constexpr uint GRID_OPPOSITION_PRICE_MAX = 800; ///< Highest price opposition (permille): very high prices alone make a town refuse construction.
 static constexpr uint GRID_OPPOSITION_PRICE_MEMORY = 4; ///< Price opposition moves a quarter of the way to its target each month.
+
+/**
+ * Level of the price opposition at an average tariff.
+ * @param tariff Average tariff in percent.
+ * @return Opposition (permille) the price opposition moves towards.
+ */
+uint GridPriceOppositionTarget(uint tariff)
+{
+	return tariff > 100 ? std::min(GRID_OPPOSITION_PRICE_MAX, (tariff - 100) * GRID_OPPOSITION_PRICE_PER_PERCENT) : 0;
+}
 static constexpr uint16_t GRID_TOWN_POOR_SUPPLY = 500; ///< Reliability (permille) below which a month counts as very poor supply for the town.
 static constexpr uint8_t GRID_TOWN_DECLINE_MONTHS = 6; ///< Months of very poor supply in a row after which a town starts to lose houses.
 static constexpr uint GRID_TOWN_DECLINE_HOUSES = 50; ///< A declining town loses one house per this many houses each month (at least one).
@@ -91,7 +123,35 @@ uint GridTownConcernRadius(const Town *t)
 }
 
 /**
- * Recompute the public opposition of a town and its causes.
+ * Move a smoothed cause of opposition towards its level: quickly up, slowly down.
+ * @param value Current value (permille).
+ * @param target Level the cause has now (permille).
+ * @param rise Divisor of the step up.
+ * @param fade Divisor of the step down.
+ * @return New value.
+ */
+static uint16_t GridOppositionSmooth(uint16_t value, int target, int rise, int fade)
+{
+	int diff = target - value;
+	int step = diff / (diff > 0 ? rise : fade);
+	if (step == 0) step = (diff > 0) - (diff < 0);
+	return static_cast<uint16_t>(value + step);
+}
+
+/**
+ * Total public opposition of a town: its causes, less the goodwill and the relief of a community fund.
+ * @param ts Grid state of the town.
+ * @return Opposition (permille).
+ */
+static uint16_t GridOppositionTotal(const GridTownState &ts)
+{
+	int total = ts.opp_pylons + ts.opp_pollution + ts.opp_blackouts + ts.opp_price - ts.goodwill - ts.fund;
+	return static_cast<uint16_t>(std::clamp(total, 0, 1000));
+}
+
+/**
+ * Recompute the public opposition of a town and its causes. Every cause is remembered: it rises by a
+ * part of the way to its level each month and fades slowly when the reason goes away (DECISIONS 85).
  * @param t Town.
  * @param ts Grid state of the town.
  */
@@ -107,30 +167,37 @@ static void GridUpdateOpposition(const Town *t, GridTownState &ts)
 			default: pylons += GridPlantStructureOpposition(o->type); break; // power plants, from the plant table
 		}
 	}
-	ts.opp_pylons = static_cast<uint16_t>(std::min(600u, pylons));
+	ts.opp_pylons = GridOppositionSmooth(ts.opp_pylons, std::min(GRID_OPPOSITION_PYLONS_MAX, pylons), GRID_OPPOSITION_RISE, GRID_OPPOSITION_FADE);
 
-	/* Pollution: thermal output weighted by closeness. */
+	/* Pollution: output weighted by closeness and by the CO2 per MWh of the plant (gas pollutes less than coal). */
 	int64_t pollution = 0;
 	for (const GridPlant *p : GridPlant::Iterate()) {
 		if (!GridPlantPollutes(p) || p->output <= 0) continue;
 		uint d = DistanceMax(p->tile, t->xy);
 		if (d > 20) continue;
-		pollution += FixToInt(p->output) * 20 / std::max(2u, d);
+		int64_t co2 = std::min<int64_t>(GRID_POLLUTION_REFERENCE_CO2, FixToInt(GridPlantCO2PerMWh(p) * 1000));
+		pollution += FixToInt(p->output) * 20 / std::max(2u, d) * co2 / GRID_POLLUTION_REFERENCE_CO2;
 	}
-	ts.opp_pollution = static_cast<uint16_t>(std::min<int64_t>(500, pollution));
+	ts.opp_pollution = GridOppositionSmooth(ts.opp_pollution, static_cast<int>(std::min<int64_t>(GRID_OPPOSITION_POLLUTION_MAX, pollution)), GRID_OPPOSITION_RISE, GRID_OPPOSITION_FADE);
 
-	ts.opp_blackouts = static_cast<uint16_t>(std::min(400, ts.last_blackout_hours * 5));
+	ts.opp_blackouts = GridOppositionSmooth(ts.opp_blackouts, static_cast<int>(std::min<uint>(GRID_OPPOSITION_BLACKOUTS_MAX, ts.last_blackout_hours * 5u)), GRID_OPPOSITION_RISE, GRID_OPPOSITION_FADE);
 
 	/* Customers judge the price by last month's average tariff and remember it: the opposition moves a
 	 * part of the way towards the level of that price every month. */
 	uint tariff = Company::IsValidID(ts.supplier) ? GridFindCompanyState(ts.supplier).avg_tariff : 100;
-	int target = tariff > 100 ? static_cast<int>(std::min(GRID_OPPOSITION_PRICE_MAX, (tariff - 100) * GRID_OPPOSITION_PRICE_PER_PERCENT)) : 0;
-	int diff = target - ts.opp_price;
-	int step = diff / static_cast<int>(GRID_OPPOSITION_PRICE_MEMORY);
-	if (step == 0) step = (diff > 0) - (diff < 0);
-	ts.opp_price = static_cast<uint16_t>(ts.opp_price + step);
+	ts.opp_price = GridOppositionSmooth(ts.opp_price, static_cast<int>(GridPriceOppositionTarget(tariff)), GRID_OPPOSITION_PRICE_MEMORY, GRID_OPPOSITION_PRICE_MEMORY);
 
-	ts.opposition = static_cast<uint16_t>(std::min(1000, ts.opp_pylons + ts.opp_pollution + ts.opp_blackouts + ts.opp_price));
+	/* Goodwill: a month of reliable supply at a fair price earns some, a poor month loses more. */
+	if (Company::IsValidID(ts.supplier) && ts.last_reliability >= GRID_GOODWILL_RELIABILITY && ts.last_blackout_hours == 0 && tariff <= GRID_GOODWILL_FAIR_TARIFF) {
+		ts.goodwill = static_cast<uint16_t>(std::min<uint>(GRID_GOODWILL_MAX, ts.goodwill + GRID_GOODWILL_STEP));
+	} else if (!Company::IsValidID(ts.supplier) || ts.last_reliability < GRID_GOODWILL_POOR) {
+		ts.goodwill = static_cast<uint16_t>(ts.goodwill > GRID_GOODWILL_LOSS ? ts.goodwill - GRID_GOODWILL_LOSS : 0);
+	}
+	/* The relief of a community fund fades over a year. */
+	ts.fund = static_cast<uint16_t>(ts.fund > GRID_FUND_FADE ? ts.fund - GRID_FUND_FADE : 0);
+	if (ts.fund_cooldown > 0) ts.fund_cooldown--;
+
+	ts.opposition = GridOppositionTotal(ts);
 }
 
 /**
@@ -199,12 +266,21 @@ uint GridTownGrowthFactor(const Town *t)
 {
 	auto it = _grid_towns.find(t->index);
 	if (it == _grid_towns.end() || !Company::IsValidID(it->second.supplier)) return 1000;
-	const GridTownState &ts = it->second;
-	uint tariff = GridFindCompanyState(ts.supplier).avg_tariff;
+	return GridTownGrowthFactorAt(it->second.last_reliability, GridFindCompanyState(it->second.supplier).avg_tariff);
+}
+
+/**
+ * Growth factor of a town at a reliability and an average tariff.
+ * @param reliability Reliability of the last month (permille).
+ * @param tariff Average tariff in percent.
+ * @return Factor in permille applied to the growth interval (lower = faster growth).
+ */
+uint GridTownGrowthFactorAt(uint reliability, uint tariff)
+{
 	uint factor;
-	if (ts.last_reliability >= 980) {
+	if (reliability >= 980) {
 		factor = 1000;
-	} else if (ts.last_reliability >= 900) {
+	} else if (reliability >= 900) {
 		factor = 1200;
 	} else {
 		factor = 1400;
@@ -269,8 +345,19 @@ CommandCost GridCheckOpposition(TileIndex tile, uint &extra)
 		if (DistanceMax(tile, t->xy) > GridTownConcernRadius(t)) continue;
 		auto it = _grid_towns.find(t->index);
 		if (it == _grid_towns.end()) continue;
-		if (it->second.opposition >= GRID_OPPOSITION_REFUSE) {
-			return CommandCostWithParam(STR_ERROR_GRID_OPPOSITION_REFUSES, t->index);
+		const GridTownState &ts = it->second;
+		if (ts.opposition >= GRID_OPPOSITION_REFUSE) {
+			CommandCost error(STR_ERROR_GRID_OPPOSITION_REFUSES);
+			if (IsLocalCompany()) {
+				/* Name the largest cause, and the ways out (DECISIONS 85). */
+				StringID cause = STR_GRID_OPPOSITION_CAUSE_PYLONS;
+				uint16_t most = ts.opp_pylons;
+				if (ts.opp_pollution > most) { most = ts.opp_pollution; cause = STR_GRID_OPPOSITION_CAUSE_POLLUTION; }
+				if (ts.opp_blackouts > most) { most = ts.opp_blackouts; cause = STR_GRID_OPPOSITION_CAUSE_BLACKOUTS; }
+				if (ts.opp_price > most) { cause = STR_GRID_OPPOSITION_CAUSE_PRICE; }
+				error.SetEncodedMessage(GetEncodedString(STR_ERROR_GRID_OPPOSITION_REFUSES, t->index, ts.opposition / 10, cause));
+			}
+			return error;
 		}
 		extra = std::max<uint>(extra, it->second.opposition);
 	}
@@ -301,7 +388,52 @@ void GridBuildTownLines(const Town *t, std::vector<std::string> &lines)
 		lines.push_back(GetString(STR_TOWN_VIEW_GRID_NO_SUPPLY, FixToInt(FixMul(GridTownPeakDemand(t), GridDemandDailyPeakNow()))));
 	}
 	lines.push_back(GetString(STR_TOWN_VIEW_GRID_OPPOSITION, ts.opposition / 10, ts.opposition >= GRID_OPPOSITION_REFUSE ? STR_TOWN_VIEW_GRID_OPPOSITION_REFUSING : STR_EMPTY));
-	if (ts.opposition > 0) {
+	if (ts.opposition > 0 || ts.goodwill > 0 || ts.fund > 0) {
 		lines.push_back(GetString(STR_TOWN_VIEW_GRID_OPPOSITION_CAUSES, ts.opp_pylons / 10, ts.opp_pollution / 10, ts.opp_blackouts / 10, ts.opp_price / 10));
+		lines.push_back(GetString(STR_TOWN_VIEW_GRID_OPPOSITION_RELIEF, ts.goodwill / 10, ts.fund / 10));
 	}
+	if (ts.fund_cooldown > 0) {
+		lines.push_back(GetString(STR_TOWN_VIEW_GRID_FUND_WAIT, ts.fund_cooldown));
+	} else {
+		lines.push_back(GetString(STR_TOWN_VIEW_GRID_FUND_COST, GridCommunityFundCost(t), GRID_FUND_RELIEF / 10));
+	}
+}
+
+/**
+ * Price of a community fund for a town: a sum per inhabitant (at least for a small town).
+ * @param t Town.
+ * @return Money, with inflation.
+ */
+Money GridCommunityFundCost(const Town *t)
+{
+	return GridCapitalPrice(GridPriceItem::CommunityFund, std::max<uint>(GRID_FUND_MIN_INHABITANTS, t->cache.population));
+}
+
+/**
+ * Pay into a community fund of a town: parks, a local energy scheme, a community hall. The town's
+ * opposition to power infrastructure falls by #GRID_FUND_RELIEF at once; the relief fades over a year,
+ * and the town accepts another fund only #GRID_FUND_COOLDOWN months later (DECISIONS 85).
+ * @param flags Operation to perform.
+ * @param town Town.
+ * @return The cost of this operation or an error.
+ */
+CommandCost CmdGridCommunityFund(DoCommandFlags flags, TownID town)
+{
+	if (!Company::IsValidID(_current_company)) return CMD_ERROR;
+	Town *t = Town::GetIfValid(town);
+	if (t == nullptr) return CMD_ERROR;
+	CommandCost licence = GridCheckLicence(_current_company);
+	if (licence.Failed()) return licence;
+	auto it = _grid_towns.find(town);
+	if (it != _grid_towns.end() && it->second.fund_cooldown > 0) return CommandCostWithParam(STR_ERROR_GRID_FUND_TOO_SOON, it->second.fund_cooldown);
+	CommandCost cost(ExpensesType::Other, GridCommunityFundCost(t));
+	if (flags.Test(DoCommandFlag::Execute)) {
+		GridTownState &ts = _grid_towns[town];
+		ts.fund = GRID_FUND_RELIEF;
+		ts.fund_cooldown = GRID_FUND_COOLDOWN;
+		ts.opposition = GridOppositionTotal(ts);
+		SetWindowDirty(WindowClass::TownView, town);
+		InvalidateWindowClassesData(WindowClass::GridOverview);
+	}
+	return cost;
 }

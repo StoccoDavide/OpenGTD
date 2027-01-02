@@ -32,6 +32,7 @@
 #include "../map_func.h"
 #include "grid.h"
 #include "grid_sim.h"
+#include "grid_carbon.h"
 #include "grid_line_types.h"
 #include "grid_interconnector.h"
 #include "grid_prices.h"
@@ -364,7 +365,10 @@ void GridAccountUnserved(Owner owner, Fix unserved)
 {
 	if (!Company::IsValidID(owner) || unserved <= 0) return;
 	/* Regulated compensation per MWh not delivered (see grid_prices.h). */
-	GridGetCompanyState(owner).pending[to_underlying(GridLedger::Penalties)] += FixMul(unserved, GridRunningPrice(GridPriceItem::Penalty));
+	GridCompanyState &cs = GridGetCompanyState(owner);
+	cs.pending[to_underlying(GridLedger::Penalties)] += FixMul(unserved, GridRunningPrice(GridPriceItem::Penalty));
+	/* The regulator judges the energy not supplied (DECISIONS 86). */
+	cs.cur_stats.unserved += unserved;
 }
 
 /**
@@ -515,6 +519,33 @@ void GridOnFuelDelivered(Industry *ind, [[maybe_unused]] CargoType cargo, uint a
 }
 
 /**
+ * Projection of a tariff from last month's sales: the demand at that price, the monthly sales and the
+ * margin after fuel and carbon, the clawback above the price cap, the growth of the supplied towns and
+ * the level the price opposition moves to. Reads the state only (DECISIONS 88).
+ * @param company Company.
+ * @param tariff Tariff in percent.
+ * @return The projection.
+ */
+GridTariffPreview GridPreviewTariff(CompanyID company, uint tariff)
+{
+	const GridCompanyState &cs = GridFindCompanyState(company);
+	GridTariffPreview pv;
+	pv.demand_permille = GridTariffDemandPermille(tariff);
+	/* Last month's energy was sold at its average tariff; at another tariff the customers buy more or less. */
+	const uint base = std::max(1u, GridTariffDemandPermille(cs.avg_tariff));
+	const Fix energy = cs.last_energy * pv.demand_permille / base;
+	const Fix reference = FixMul(energy, GridReferencePrice());
+	pv.sales = static_cast<Money>(FixToInt(reference * tariff / 100));
+	const uint cap = GridCompanyPriceCap(company, TimerGameCalendar::year.base());
+	pv.clawback = static_cast<Money>(FixToInt(GridRegulatorPriceCapAmount(reference, tariff, cap)));
+	const Money variable = cs.last_money[to_underlying(GridLedger::Fuel)] + cs.last_money[to_underlying(GridLedger::Carbon)];
+	pv.margin = pv.sales - pv.clawback - variable * pv.demand_permille / base;
+	pv.growth_factor = GridTownGrowthFactorAt(1000, tariff);
+	pv.opposition = GridPriceOppositionTarget(tariff);
+	return pv;
+}
+
+/**
  * Overview lines about the company's grid economy.
  * @param company Company.
  * @param lines Output.
@@ -524,6 +555,18 @@ void GridBuildEconomyLines(CompanyID company, std::vector<std::string> &lines)
 	const GridCompanyState &cs = GridFindCompanyState(company);
 	lines.push_back(GetString(STR_GRID_OVERVIEW_TARIFF, cs.tariff, static_cast<Money>(FixToInt(GridGetTariff(company) * 100))));
 	lines.push_back(GetString(STR_GRID_OVERVIEW_TARIFF_DEMAND, GridTariffDemandPermille(cs.tariff) / 10, cs.avg_tariff));
+	/* What the tariff buttons would do, before the player presses them (DECISIONS 88). */
+	if (cs.last_energy > 0) {
+		lines.push_back(GetString(STR_GRID_OVERVIEW_TARIFF_PREVIEW_HEADER));
+		for (int step : { -10, 0, 10 }) {
+			int tariff = static_cast<int>(cs.tariff) + step;
+			if (tariff < 50 || tariff > 300) continue;
+			GridTariffPreview pv = GridPreviewTariff(company, static_cast<uint>(tariff));
+			std::string clawback = pv.clawback > 0 ? GetString(STR_GRID_OVERVIEW_TARIFF_PREVIEW_CLAWBACK, pv.clawback) : std::string{};
+			lines.push_back(GetString(step == 0 ? STR_GRID_OVERVIEW_TARIFF_PREVIEW_NOW : STR_GRID_OVERVIEW_TARIFF_PREVIEW, tariff, pv.demand_permille / 10, pv.sales, clawback, pv.margin,
+				100000 / std::max(1u, pv.growth_factor), pv.opposition / 10));
+		}
+	}
 	lines.push_back(GetString(STR_GRID_OVERVIEW_ENERGY, FixToInt(cs.month_energy), FixToInt(cs.last_energy)));
 	static const StringID names[] = { STR_GRID_LEDGER_SALES, STR_GRID_LEDGER_FUEL, STR_GRID_LEDGER_MAINTENANCE, STR_GRID_LEDGER_PENALTIES, STR_GRID_LEDGER_CARBON, STR_GRID_LEDGER_REGULATOR };
 	static_assert(std::size(names) == to_underlying(GridLedger::End));

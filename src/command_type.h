@@ -388,6 +388,7 @@ enum class Commands : uint8_t {
 	BuildPowerRoute, ///< OpenGTD: plan and build a power line route between two substations
 	UpgradePowerLine, ///< OpenGTD: rebuild a power line span as another line type
 	SetInterconnector, ///< OpenGTD: build, upgrade or remove an interconnector at a substation near the map edge
+	GridCommunityFund, ///< OpenGTD: pay into the community fund of a town to lower its opposition
 
 	End, ///< @important Must ALWAYS be on the end of this list!! (period)
 };

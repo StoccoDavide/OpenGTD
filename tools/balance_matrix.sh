@@ -5,6 +5,9 @@
 # summary table (markdown).
 # Usage: tools/balance_matrix.sh [years, default 10] [output directory, default run/tests/balance]
 # With BALANCE_SUMMARY_ONLY=1 only the summary of an earlier run is printed.
+# With BALANCE_LONG=1 it adds long games (30 to 40 years: the player keeps expanding, reinforcing
+# and winning back towns; a long game must stay solvent and keep its licence).
+# With BALANCE_TARIFFS="100 120 ..." it adds a 1950 and a 1990 game of 20 years at each tariff.
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 Y="${1:-10}"
@@ -39,6 +42,19 @@ job "nuclear_1975" 1975 $S "$Y" nuclear &
 job "coal_2000_15y" 2000 $S 15 coal &
 job "ccgt_2000_15y" 2000 $S 15 ccgt &
 wait
+if [ "${BALANCE_LONG:-0}" = 1 ]; then
+	job "long_1950_40y" 1950 $S 40 auto &
+	job "long_1975_30y" 1975 $S 30 auto &
+	job "long_1990_35y" 1990 $S 35 auto &
+	job "long_2020_30y" 2020 $S 30 auto &
+	job "long_1950_40y_31337" 1950 31337 40 auto &
+	wait
+fi
+for T in ${BALANCE_TARIFFS:-}; do
+	BALANCE_TARIFF=$T job "tariff_1950_20y_$T" 1950 $S 20 auto &
+	BALANCE_TARIFF=$T job "tariff_1990_20y_$T" 1990 $S 20 auto &
+done
+wait
 fi
 for f in "$OUT"/*.txt; do
 	echo "== $(basename "$f" .txt)"
@@ -58,8 +74,11 @@ for f in "$OUT"/*.txt; do
 	awk -v name="$(basename "$f" .txt)" '
 	/GTD_BALANCE_BUILD/ { for (i = 2; i <= NF; i++) { split($i, kv, "="); b[kv[1]] = kv[2] } plant = b["units"] "x" b["tech"] (b["wind"] > 0 ? " +" b["wind"] "w" : "") (b["solar"] > 0 ? " +" b["solar"] "s" : "") (b["battery"] > 0 ? " +" b["battery"] "b" : ""); spent = b["spent"] }
 	/GTD_BALANCE FAIL/ { plant = plant " (FAIL)" }
+	/GTD_LICENCE revoked/ { for (i = 2; i <= NF; i++) { split($i, kv, "="); if (kv[1] == "reason") plant = plant " (REVOKED " kv[2] " in " lastyear ")" } }
 	/GTD_BALANCE_YEAR/ {
 		for (i = 2; i <= NF; i++) { split($i, kv, "="); v[kv[1]] = kv[2] }
+		lastyear = v["year"]
+		cum += v["total"]
 		n++
 		if (n == 1 || v["money"] + 0 < low) low = v["money"] + 0
 		net = v["money"] - v["loan"]
