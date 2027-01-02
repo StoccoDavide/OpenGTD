@@ -38,6 +38,11 @@
 #include "grid_sim.h"
 #include "grid_carbon.h"
 #include "grid_prices.h"
+#include "grid_news.h"
+#include "grid_demand.h"
+#include "grid_plant_types.h"
+#include "../industry.h"
+#include "../settings_type.h"
 
 #include "../table/strings.h"
 
@@ -46,18 +51,23 @@
 /** Node of the reliability standards. */
 struct GridRegulatorNode {
 	int32_t year; ///< Year (January) the standard applies from.
-	uint16_t saidi; ///< Allowed blackout minutes per supplied inhabitant and month (interpolated towards the next node).
-	uint8_t events; ///< Allowed frequency events (load shedding and collapses) per month.
+	uint16_t saidi; ///< Allowed customer minutes lost per customer over 12 months (interpolated towards the next node).
+	uint8_t events; ///< Allowed frequency events (load shedding and collapses not excused) over 12 months.
 	uint16_t price_cap; ///< Highest average tariff (percent of the standard price) the regulator tolerates.
 };
 
-/** Reliability standards and price caps over the years; the cap falls like a RPI-X price control. */
+/**
+ * Reliability standards and price caps over the years. The minutes are a yearly budget, judged over
+ * a rolling 12 months (the British regulator's interruption incentive uses about 60 minutes a year
+ * today). The cap falls like a RPI-X price control and is low enough that the highest tariff is not
+ * the most profitable one once lost demand, town growth and opposition count (DECISIONS 86 and 88).
+ */
 static const GridRegulatorNode _grid_regulator_nodes[] = {
-	{ 1950, 240, 3, 200 },
-	{ 1970, 120, 2, 180 },
-	{ 1990, 60, 1, 160 },
-	{ 2010, 20, 0, 150 },
-	{ 2030, 10, 0, 140 },
+	{ 1950, 1440, 12, 150 },
+	{ 1970, 600, 8, 145 },
+	{ 1990, 240, 4, 140 },
+	{ 2010, 90, 2, 135 },
+	{ 2030, 60, 1, 130 },
 };
 
 /**
@@ -75,10 +85,10 @@ static uint GridRegulatorNodeIndex(int32_t year)
 }
 
 /**
- * Allowed blackout minutes per supplied inhabitant in a month.
+ * Allowed customer minutes lost per customer over 12 months.
  * @param year Calendar year.
  * @param month Month (0 to 11).
- * @return Minutes.
+ * @return Minutes per year.
  */
 uint GridRegulatorSaidiTarget(int32_t year, uint month)
 {
@@ -96,7 +106,7 @@ uint GridRegulatorSaidiTarget(int32_t year, uint month)
 }
 
 /**
- * Allowed frequency events per month.
+ * Allowed frequency events over 12 months (events excused after a covered unit trip do not count).
  * @param year Calendar year.
  * @return Number of load shedding events and collapses allowed.
  */
@@ -115,44 +125,41 @@ uint GridRegulatorPriceCap(int32_t year)
 	return _grid_regulator_nodes[GridRegulatorNodeIndex(year)].price_cap;
 }
 
-static constexpr uint GRID_REGULATOR_SAIDI_FINE = 100; ///< Fine (permille of revenue) per multiple of the standard by which the blackout minutes exceed it (proportional).
-static constexpr uint GRID_REGULATOR_SAIDI_FINE_MAX = 400; ///< Highest blackout minutes fine (permille of revenue), reached at five times the standard.
-static constexpr uint GRID_REGULATOR_SAIDI_BONUS = 40; ///< Bonus (permille of revenue) without blackouts (proportional up to the standard).
-static constexpr uint GRID_REGULATOR_EVENT_FINE = 30; ///< Fine (permille of revenue) per frequency event over the standard.
-static constexpr uint GRID_REGULATOR_EVENT_BONUS = 10; ///< Bonus (permille of revenue) for a month without frequency events.
-static constexpr uint GRID_REGULATOR_FINE_MAX = 1000; ///< Highest reliability fine of a month (permille of revenue).
+static constexpr uint GRID_REGULATOR_ENS_FINE = 2; ///< Fine per MWh not supplied beyond the budget, in multiples of the compensation per MWh (a share of the value of lost load).
+static constexpr uint GRID_REGULATOR_BONUS = 30; ///< Bonus (permille of revenue) for a month without energy not supplied, times the unused share of the yearly budget.
+static constexpr uint GRID_REGULATOR_FINE_MAX = 500; ///< Highest reliability fine of a month (permille of revenue).
 static constexpr uint GRID_REGULATOR_PRICE_CAP_PENALTY = 200; ///< Surcharge (permille) on the revenue clawed back above the price cap.
 static constexpr uint GRID_LICENCE_RELIABILITY = 800; ///< Served share of demand (permille) below which a month counts against the licence.
 static constexpr uint8_t GRID_LICENCE_WARN_STRIKES = 6; ///< Months against the licence at which the regulator warns.
 static constexpr uint8_t GRID_LICENCE_REVOKE_STRIKES = 12; ///< Months against the licence at which the regulator revokes it.
+static constexpr int32_t GRID_LICENCE_REVIEW_YEARS = 10; ///< The licence is reviewed in January of every year divisible by this.
+static constexpr uint GRID_LICENCE_REVIEW_MONTHS = 24; ///< Months of prices a licence review needs (a younger company is not reviewed yet).
+static constexpr uint GRID_LICENCE_FAIR_TARIFF = 110; ///< Average tariff (percent) up to which a licence review does not cut the price cap.
+static constexpr uint GRID_LICENCE_CAP_CUT_MAX = 30; ///< Largest cut of the price cap (percentage points) at a licence review.
+static constexpr int32_t GRID_CAPACITY_PAYMENT_YEAR = 1990; ///< First year of the capacity payment for firm reserve.
+static constexpr uint GRID_CAPACITY_RESERVE_SHARE = 200; ///< Reserve paid for at least up to this share of the peak demand (permille); more when the largest unit is larger.
+static constexpr int64_t GRID_MINUTES_PER_YEAR = 365 * 24 * 60; ///< Minutes of a year.
 
 /**
- * Regulator fine or bonus of a month.
- * @param revenue Revenue of the month at the standard tariff (money, fixed point).
- * @param saidi Blackout minutes per supplied inhabitant.
- * @param saidi_target Allowed blackout minutes.
- * @param events Frequency events (load shedding and collapses).
- * @param events_allowed Allowed frequency events.
+ * Regulator fine or bonus of a month: energy not supplied beyond the yearly budget of the standard is
+ * fined per MWh; a month without any energy not supplied earns a bonus for the budget left unused.
+ * @param in What the regulator measured.
  * @return Net amount (positive = fine, negative = bonus), fixed point money.
  */
-Fix GridRegulatorAmount(Fix revenue, uint saidi, uint saidi_target, uint events, uint events_allowed)
+Fix GridRegulatorAmount(const GridRegulatorInput &in)
 {
-	if (revenue <= 0) return 0;
-	int64_t permille = 0; // positive = fine
-	uint target = std::max(1u, saidi_target);
-	if (saidi > target) {
-		permille += std::min<int64_t>(GRID_REGULATOR_SAIDI_FINE_MAX, static_cast<int64_t>(GRID_REGULATOR_SAIDI_FINE) * (saidi - target) / target);
-	} else {
-		permille -= static_cast<int64_t>(GRID_REGULATOR_SAIDI_BONUS) * (target - saidi) / target;
+	if (in.revenue <= 0) return 0;
+	/* The yearly budget of energy not supplied: the standard's minutes as a share of the year's demand. */
+	const Fix budget = std::max<Fix>(0, in.year_demand) * in.saidi_target / GRID_MINUTES_PER_YEAR;
+	const Fix left = std::max<Fix>(0, budget - in.ens_before);
+	if (in.ens_month > 0) {
+		/* Too many frequency events: all energy not supplied this month is fined; else the part beyond the budget. */
+		const Fix fined = in.events > in.events_allowed ? in.ens_month : std::max<Fix>(0, in.ens_month - left);
+		if (fined <= 0) return 0;
+		return std::min(FixMul(fined, in.fine_price), in.revenue * GRID_REGULATOR_FINE_MAX / 1000);
 	}
-	if (events > events_allowed) {
-		/* Every event counts: a region that collapses daily pays far more than one with a bad week. */
-		permille += static_cast<int64_t>(GRID_REGULATOR_EVENT_FINE) * (events - events_allowed);
-	} else if (events == 0) {
-		permille -= GRID_REGULATOR_EVENT_BONUS;
-	}
-	permille = std::min<int64_t>(permille, GRID_REGULATOR_FINE_MAX);
-	return revenue * permille / 1000;
+	if (in.events > in.events_allowed || budget <= 0) return 0;
+	return -FixMul(in.revenue * GRID_REGULATOR_BONUS / 1000, FixDiv(left, budget));
 }
 
 /**
@@ -245,23 +252,141 @@ static bool GridCheckLicenceMonth(CompanyID cid, GridCompanyState &cs, const Gri
 }
 
 /**
- * Population weighted blackout minutes of the towns a company supplies in the last month.
+ * Population of the towns a company supplies.
  * @param company Company.
- * @param[out] population Population of the supplied towns.
- * @return Blackout minutes per supplied inhabitant.
+ * @return Inhabitants.
  */
-static uint GridCompanySaidi(CompanyID company, uint64_t &population)
+static uint64_t GridCompanyPopulation(CompanyID company)
 {
-	population = 0;
-	uint64_t minutes = 0;
+	uint64_t population = 0;
 	for (const auto &[tid, ts] : _grid_towns) {
 		if (ts.supplier != company) continue;
 		const Town *t = Town::GetIfValid(tid);
-		if (t == nullptr) continue;
-		population += t->cache.population;
-		minutes += static_cast<uint64_t>(ts.last_blackout_hours) * 60 * t->cache.population;
+		if (t != nullptr) population += t->cache.population;
 	}
-	return population > 0 ? static_cast<uint>(std::min<uint64_t>(UINT16_MAX, minutes / population)) : 0;
+	return population;
+}
+
+/**
+ * Energy not supplied in a month that the regulator counts: the energy the company compensated its
+ * towns for, less the energy shed after single unit trips its reserve covered.
+ * @param st Statistics of the month.
+ * @return MWh.
+ */
+static Fix GridRegulatorEns(const GridMonthStats &st)
+{
+	return std::max<Fix>(0, st.unserved - st.excused);
+}
+
+/**
+ * Frequency events of a month that the regulator counts (events after covered unit trips are excused).
+ * @param st Statistics of the month.
+ * @return Events.
+ */
+static uint GridRegulatorEvents(const GridMonthStats &st)
+{
+	uint events = st.ufls + st.collapses;
+	return events > st.excused_events ? events - st.excused_events : 0;
+}
+
+/**
+ * Measure a company over the rolling 12 months that end with a month: demand, energy not supplied and
+ * frequency events (DECISIONS 86).
+ * @param cs Grid state of the company.
+ * @param month Statistics of the last month of the window (the current or the month that just ended);
+ *              the 11 months before it are the newest of the company's past statistics.
+ * @param[out] in Measured values (revenue, targets and price are not set).
+ * @param[out] minutes Customer minutes lost per customer over the window, scaled to a year.
+ */
+void GridRegulatorMeasure(const GridCompanyState &cs, const GridMonthStats &month, GridRegulatorInput &in, uint &minutes)
+{
+	Fix demand = month.demand;
+	in.ens_month = GridRegulatorEns(month);
+	in.ens_before = 0;
+	in.events = GridRegulatorEvents(month);
+	uint months = 1;
+	for (uint i = 0; i < std::min<uint>(11, cs.num_old_stats); i++) {
+		const GridMonthStats &st = cs.old_stats[i];
+		demand += st.demand;
+		in.ens_before += GridRegulatorEns(st);
+		in.events += GridRegulatorEvents(st);
+		months++;
+	}
+	in.year_demand = demand * 12 / months;
+	minutes = in.year_demand > 0 ? static_cast<uint>(std::min<int64_t>(UINT16_MAX, (in.ens_before + in.ens_month) * 12 / months * GRID_MINUTES_PER_YEAR / in.year_demand)) : 0;
+}
+
+/**
+ * Price cap of a company: the regulator's cap, less the cut of its last licence review.
+ * @param company Company.
+ * @param year Calendar year.
+ * @return Highest tolerated average tariff in percent.
+ */
+uint GridCompanyPriceCap(CompanyID company, int32_t year)
+{
+	uint cap = GridRegulatorPriceCap(year);
+	uint cut = GridFindCompanyState(company).cap_cut;
+	return std::max(100u, cap > cut ? cap - cut : 0u);
+}
+
+/**
+ * Firm reserve of a company for the capacity payment: its dispatchable plants and batteries that reach
+ * a customer, above the year's peak demand of the towns and industries it supplies. The payment covers
+ * the reserve up to the larger of its largest unit (N-1) and a fifth of the peak (DECISIONS 87).
+ * @param company Company.
+ * @param[out] peak Year's peak demand (MW).
+ * @param[out] firm Firm capacity (MW).
+ * @param[out] paid Reserve the payment is for (MW).
+ * @return Reserve above the peak (MW, 0 when short).
+ */
+Fix GridCapacityReserve(CompanyID company, Fix &peak, Fix &firm, Fix &paid)
+{
+	const uint climate = std::min<uint>(to_underlying(_settings_game.game_creation.landscape), GRID_DEMAND_CLIMATES - 1);
+	const int32_t year = TimerGameCalendar::year.base();
+	Fix factor = 0;
+	for (uint m = 0; m < 12; m++) factor = std::max(factor, GridDemandDailyPeakAt(year, m, climate));
+	peak = 0;
+	for (const auto &[tid, ts] : _grid_towns) {
+		const Town *t = Town::GetIfValid(tid);
+		if (t != nullptr && ts.supplier == company) peak += FixMul(GridTownPeakDemand(t), factor);
+	}
+	for (const auto &[iid, is] : _grid_industries) {
+		const Industry *ind = Industry::GetIfValid(iid);
+		if (ind != nullptr && is.supplier == company) peak += GridIndustryDemandNow(ind);
+	}
+	firm = 0;
+	Fix largest = 0;
+	std::set<TileIndex> reach = GridSubstationsReachingLoad();
+	for (const GridPlant *p : GridPlant::Iterate()) {
+		if (p->owner != company || (p->kind != GridPlantKind::Thermal && p->kind != GridPlantKind::Battery)) continue;
+		if (GridPlantIsStranded(p, &reach)) continue;
+		firm += p->GetCapacity();
+		if (GridPlantHasOutages(p)) largest = std::max(largest, GridPlantUnitSize(p));
+	}
+	const Fix reserve = std::max<Fix>(0, firm - peak);
+	paid = peak > 0 ? std::min(reserve, std::max(largest, peak * GRID_CAPACITY_RESERVE_SHARE / 1000)) : 0;
+	return reserve;
+}
+
+/**
+ * Licence review in January of every tenth year: a company that kept a high average tariff since the
+ * last review gets its licence renewed with a lower price cap until the next review (DECISIONS 88).
+ * @param cid Company.
+ * @param cs Its grid state.
+ */
+static void GridLicenceReview(CompanyID cid, GridCompanyState &cs)
+{
+	if (cs.licence != GridLicence::Held || cs.tariff_months < GRID_LICENCE_REVIEW_MONTHS) return;
+	const uint avg = cs.tariff_months_sum / cs.tariff_months;
+	const uint cut = avg > GRID_LICENCE_FAIR_TARIFF ? std::min(GRID_LICENCE_CAP_CUT_MAX, (avg - GRID_LICENCE_FAIR_TARIFF) / 2) : 0;
+	cs.cap_cut = static_cast<uint8_t>(cut);
+	Debug(Facility::Grid, Severity::Info, "GTD_LICENCE review company={} months={} avg_tariff={} cap_cut={}", cid.base(), cs.tariff_months, avg, cut);
+	if (cid == _local_company) {
+		EncodedString text = cut > 0 ? GetEncodedString(STR_NEWS_GRID_LICENCE_REVIEW_CUT, cid, avg, cs.tariff_months / 12, cut) : GetEncodedString(STR_NEWS_GRID_LICENCE_REVIEW_OK, cid, avg, cs.tariff_months / 12);
+		AddNewsItem(std::move(text), NewsType::Economy, NewsStyle::Normal, {});
+	}
+	cs.tariff_months = 0;
+	cs.tariff_months_sum = 0;
 }
 
 /** Monthly evaluation of the reliability regulator; runs after the towns closed the month and before the ledger closes. */
@@ -279,17 +404,14 @@ void GridOnMonthRegulator()
 	uint node = GridRegulatorNodeIndex(year) + 1;
 	if (node > _grid_state.regulator_step) {
 		_grid_state.regulator_step = static_cast<uint8_t>(node);
-		AddNewsItem(GetEncodedString(STR_NEWS_GRID_REGULATOR_STANDARD, GridRegulatorSaidiTarget(year, month), GridRegulatorEventsAllowed(year)), NewsType::Economy, NewsStyle::Normal, {});
+		AddNewsItem(GetEncodedString(STR_NEWS_GRID_REGULATOR_STANDARD, GridRegulatorSaidiTarget(year, month), GridRegulatorEventsAllowed(year), GridRegulatorPriceCap(year)), NewsType::Economy, NewsStyle::Normal, {});
 	}
 
-	const uint price_cap = GridRegulatorPriceCap(eval_year);
+	const Fix fine_price = GridRunningPrice(GridPriceItem::Penalty) * GRID_REGULATOR_ENS_FINE;
 	std::vector<CompanyID> revoke;
 	for (auto &[cid, cs] : _grid_companies) {
 		if (!Company::IsValidID(cid)) continue;
-		uint64_t population = 0;
-		uint saidi = GridCompanySaidi(cid, population);
 		GridMonthStats &st = cs.cur_stats;
-		st.saidi = static_cast<uint16_t>(saidi);
 		/* A running tutorial is not assessed: no price control, licence check, fine or bonus (DECISIONS 85). */
 		if (GridTutorialRunning()) {
 			cs.regulator_verdict = 0;
@@ -298,27 +420,49 @@ void GridOnMonthRegulator()
 		Fix revenue = FixMul(st.served, GridReferencePrice());
 
 		/* Price control: revenue above the price cap is clawed back, with a surcharge. */
-		uint avg_tariff = GridCompanyMonthTariff(cs);
+		const uint price_cap = GridCompanyPriceCap(cid, eval_year);
+		const uint avg_tariff = GridCompanyMonthTariff(cs);
+		st.tariff = static_cast<uint16_t>(avg_tariff);
 		Fix clawback = GridRegulatorPriceCapAmount(revenue, avg_tariff, price_cap);
-		if (clawback > 0) {
-			cs.pending[to_underlying(GridLedger::Regulator)] += clawback;
-			if (cid == _local_company) {
-				AddNewsItem(GetEncodedString(STR_NEWS_GRID_REGULATOR_PRICE_CAP, cid, static_cast<Money>(FixToInt(clawback)), avg_tariff, price_cap), NewsType::Economy, NewsStyle::Normal, {});
-			}
+		if (clawback > 0) cs.pending[to_underlying(GridLedger::Regulator)] += clawback;
+		if (cid == _local_company) GridNewsOnPriceCap(static_cast<Money>(FixToInt(clawback)), avg_tariff, price_cap);
+
+		/* Licence review: the prices since the last review. */
+		if (st.served > 0 && cs.tariff_months < UINT16_MAX) {
+			cs.tariff_months++;
+			cs.tariff_months_sum += avg_tariff;
+		}
+		if (month == 0 && year % GRID_LICENCE_REVIEW_YEARS == 0) GridLicenceReview(cid, cs);
+
+		/* Capacity payment for firm reserve above the peak. */
+		if (eval_year >= GRID_CAPACITY_PAYMENT_YEAR) {
+			Fix peak, firm, paid;
+			GridCapacityReserve(cid, peak, firm, paid);
+			st.reserve = paid;
+			Fix payment = FixMul(paid, GridRunningPrice(GridPriceItem::CapacityPayment)) / 12;
+			st.capacity_payment = static_cast<Money>(FixToInt(payment));
+			cs.pending[to_underlying(GridLedger::Regulator)] -= payment;
 		}
 
 		/* Revoking may remove the company and its ledger, so it waits until the loop is done. */
 		if (GridCheckLicenceMonth(cid, cs, st)) revoke.push_back(cid);
-		if (population == 0) {
+		GridRegulatorInput in;
+		uint minutes = 0;
+		GridRegulatorMeasure(cs, st, in, minutes);
+		st.saidi = static_cast<uint16_t>(st.demand > 0 ? std::min<int64_t>(UINT16_MAX, GridRegulatorEns(st) * (GRID_MINUTES_PER_YEAR / 12) / st.demand) : 0);
+		if (GridCompanyPopulation(cid) == 0) {
 			cs.regulator_verdict = 0;
 			continue;
 		}
-		uint events = st.ufls + st.collapses;
-		Fix amount = GridRegulatorAmount(revenue, saidi, saidi_target, events, events_allowed);
+		in.revenue = revenue;
+		in.saidi_target = saidi_target;
+		in.events_allowed = events_allowed;
+		in.fine_price = fine_price;
+		Fix amount = GridRegulatorAmount(in);
 		cs.pending[to_underlying(GridLedger::Regulator)] += amount;
 		int8_t verdict = amount > 0 ? -1 : (amount < 0 ? 1 : 0);
 		if (verdict != cs.regulator_verdict && verdict != 0 && cid == _local_company) {
-			AddNewsItem(GetEncodedString(verdict < 0 ? STR_NEWS_GRID_REGULATOR_FINE : STR_NEWS_GRID_REGULATOR_BONUS, cid, static_cast<Money>(FixToInt(FixAbs(amount))), saidi, saidi_target, events, events_allowed),
+			AddNewsItem(GetEncodedString(verdict < 0 ? STR_NEWS_GRID_REGULATOR_FINE : STR_NEWS_GRID_REGULATOR_BONUS, cid, static_cast<Money>(FixToInt(FixAbs(amount))), minutes, saidi_target, in.events, events_allowed),
 				NewsType::Economy, NewsStyle::Normal, {});
 		}
 		cs.regulator_verdict = verdict;
@@ -337,7 +481,12 @@ void GridBuildRegulatorLines(CompanyID company, std::vector<std::string> &lines)
 	lines.push_back(GetString(STR_GRID_OVERVIEW_REGULATOR_STANDARD, GridRegulatorSaidiTarget(year, TimerGameCalendar::month), GridRegulatorEventsAllowed(year)));
 	if (GridTutorialRunning()) lines.push_back(GetString(STR_GRID_OVERVIEW_REGULATOR_TUTORIAL));
 	const GridCompanyState &cs = GridFindCompanyState(company);
-	lines.push_back(GetString(STR_GRID_OVERVIEW_PRICE_CAP, GridRegulatorPriceCap(year), cs.avg_tariff));
+	const uint cap = GridCompanyPriceCap(company, year);
+	lines.push_back(GetString(STR_GRID_OVERVIEW_PRICE_CAP, cap, cs.avg_tariff));
+	if (cs.cap_cut > 0) lines.push_back(GetString(STR_GRID_OVERVIEW_PRICE_CAP_CUT, cs.cap_cut));
+	if (cs.tariff_months > 0) {
+		lines.push_back(GetString(STR_GRID_OVERVIEW_LICENCE_REVIEW, (year / GRID_LICENCE_REVIEW_YEARS + 1) * GRID_LICENCE_REVIEW_YEARS, cs.tariff_months_sum / cs.tariff_months, GRID_LICENCE_FAIR_TARIFF));
+	}
 	switch (cs.licence) {
 		case GridLicence::Held:
 			if (cs.licence_strikes == 0) {
@@ -351,9 +500,17 @@ void GridBuildRegulatorLines(CompanyID company, std::vector<std::string> &lines)
 	}
 	if (cs.num_old_stats == 0) return;
 	const GridMonthStats &st = cs.old_stats[0];
-	Money amount = cs.last_money[to_underlying(GridLedger::Regulator)];
+	GridRegulatorInput in;
+	uint minutes = 0;
+	/* The window of the last evaluation: last month and the 11 before it. */
+	GridCompanyState shifted = cs;
+	std::move(shifted.old_stats.begin() + 1, shifted.old_stats.end(), shifted.old_stats.begin());
+	shifted.num_old_stats = static_cast<uint8_t>(cs.num_old_stats - 1);
+	GridRegulatorMeasure(shifted, st, in, minutes);
+	Money amount = cs.last_money[to_underlying(GridLedger::Regulator)] + st.capacity_payment;
 	StringID verdict = amount > 0 ? STR_GRID_OVERVIEW_REGULATOR_FINED : (amount < 0 ? STR_GRID_OVERVIEW_REGULATOR_REWARDED : STR_GRID_OVERVIEW_REGULATOR_NEUTRAL);
-	lines.push_back(GetString(STR_GRID_OVERVIEW_REGULATOR_LAST, st.saidi, st.ufls + st.collapses, verdict, amount > 0 ? amount : -amount));
+	lines.push_back(GetString(STR_GRID_OVERVIEW_REGULATOR_LAST, minutes, in.events, FixToInt(st.excused), st.excused_events, verdict, amount > 0 ? amount : -amount));
+	if (st.capacity_payment > 0) lines.push_back(GetString(STR_GRID_OVERVIEW_CAPACITY_PAYMENT, st.capacity_payment, FixToInt(st.reserve)));
 }
 
 /* ---------- Sandbox scores ---------- */

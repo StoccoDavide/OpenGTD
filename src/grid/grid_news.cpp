@@ -15,8 +15,11 @@
  * - Storms are reported only when they cover one of the local company's lines.
  * - A town whose reliability falls below 99, 95, 90, 75 or 50 % gets an alert with the likely
  *   reason; all towns of one month share one news item.
- * - The regulator warns once a month when the blackout minutes or frequency events of the
- *   running month already exceed its standard.
+ * - The regulator warns once a month when the energy not supplied of the running month already
+ *   exceeds what is left of its yearly budget, or the frequency events of the rolling 12 months
+ *   exceed the standard.
+ * - The price cap clawback is announced when it starts and when the cap changes, then at most
+ *   once a quarter while it lasts.
  *
  * The key figures head the grid overview window: reliability, spare capacity, money, CO2 and
  * the regulator's verdict at a glance.
@@ -76,7 +79,12 @@ static struct {
 	uint month_collapses = 0; ///< Collapses this month.
 	std::map<TownID, uint8_t> town_level; ///< Reliability level last reported per town (index into the thresholds + 1; 0 = fine).
 	int32_t regulator_warned_month = -1; ///< Month (year * 12 + month) of the last regulator warning.
+	int32_t price_cap_month = -1; ///< Month (year * 12 + month) of the last price cap news.
+	uint price_cap = 0; ///< Price cap of the last price cap news.
+	bool price_cap_active = false; ///< Whether revenue was clawed back last month.
 } _grid_news;
+
+static constexpr int32_t GRID_NEWS_PRICE_CAP_MONTHS = 3; ///< Months between price cap news while the clawback lasts.
 
 /** Reset the news state for a new game or before loading one. */
 void GridNewsInitialize()
@@ -86,6 +94,9 @@ void GridNewsInitialize()
 	_grid_news.month_collapses = 0;
 	_grid_news.town_level.clear();
 	_grid_news.regulator_warned_month = -1;
+	_grid_news.price_cap_month = -1;
+	_grid_news.price_cap = 0;
+	_grid_news.price_cap_active = false;
 	_grid_news_stats = {};
 }
 
@@ -242,7 +253,8 @@ static void GridNewsOnDay()
 }
 
 /**
- * Warn once a month when the running month already breaks the regulator's standard.
+ * Warn once a month when the running month already breaks the regulator's standard: its energy not
+ * supplied is beyond what is left of the yearly budget, or there were too many frequency events.
  */
 static void GridNewsCheckRegulator()
 {
@@ -254,26 +266,45 @@ static void GridNewsCheckRegulator()
 	const uint month = TimerGameCalendar::month;
 	if (_grid_news.regulator_warned_month == year * 12 + static_cast<int32_t>(month)) return;
 
-	uint64_t population = 0;
-	uint64_t minutes = 0;
-	for (const auto &[tid, ts] : _grid_towns) {
-		if (ts.supplier != _local_company) continue;
-		const Town *t = Town::GetIfValid(tid);
-		if (t == nullptr) continue;
-		population += t->cache.population;
-		minutes += static_cast<uint64_t>(ts.month_blackout_hours) * 60 * t->cache.population;
-	}
-	if (population == 0) return;
-	const uint saidi = static_cast<uint>(std::min<uint64_t>(UINT16_MAX, minutes / population));
-	const GridMonthStats &st = GridFindCompanyState(_local_company).cur_stats;
-	const uint events = st.ufls + st.collapses;
-	const uint saidi_target = GridRegulatorSaidiTarget(year, month);
-	const uint events_allowed = GridRegulatorEventsAllowed(year);
-	if (saidi <= saidi_target && events <= events_allowed) return;
+	bool supplies = false;
+	for (const auto &[tid, ts] : _grid_towns) supplies |= ts.supplier == _local_company && Town::IsValidID(tid);
+	if (!supplies) return;
+	const GridCompanyState &cs = GridFindCompanyState(_local_company);
+	GridRegulatorInput in;
+	uint minutes = 0;
+	GridRegulatorMeasure(cs, cs.cur_stats, in, minutes);
+	in.revenue = FIX_ONE;
+	in.saidi_target = GridRegulatorSaidiTarget(year, month);
+	in.events_allowed = GridRegulatorEventsAllowed(year);
+	in.fine_price = FIX_ONE;
+	if (GridRegulatorAmount(in) <= 0) return;
 
 	_grid_news.regulator_warned_month = year * 12 + static_cast<int32_t>(month);
-	AddNewsItem(GetEncodedString(STR_NEWS_GRID_REGULATOR_WARNING, saidi, saidi_target, events, events_allowed), NewsType::GridAlerts, NewsStyle::Normal, {});
+	AddNewsItem(GetEncodedString(STR_NEWS_GRID_REGULATOR_WARNING, minutes, in.saidi_target, in.events, in.events_allowed), NewsType::GridAlerts, NewsStyle::Normal, {});
 	_grid_news_stats.regulator_items++;
+}
+
+/**
+ * The regulator clawed back revenue of the local company above the price cap (or not). Announced when
+ * the clawback starts or the cap changes, then at most once a quarter while it lasts.
+ * @param clawback Amount clawed back for the month that ended (0 = none).
+ * @param avg_tariff Average tariff of that month in percent.
+ * @param price_cap Price cap of the company in percent.
+ */
+void GridNewsOnPriceCap(Money clawback, uint avg_tariff, uint price_cap)
+{
+	if (clawback <= 0) {
+		_grid_news.price_cap_active = false;
+		return;
+	}
+	const int32_t now = TimerGameCalendar::year.base() * 12 + static_cast<int32_t>(TimerGameCalendar::month);
+	const bool start = !_grid_news.price_cap_active || price_cap != _grid_news.price_cap;
+	_grid_news.price_cap_active = true;
+	if (!start && now - _grid_news.price_cap_month < GRID_NEWS_PRICE_CAP_MONTHS) return;
+	_grid_news.price_cap_month = now;
+	_grid_news.price_cap = price_cap;
+	AddNewsItem(GetEncodedString(STR_NEWS_GRID_REGULATOR_PRICE_CAP, clawback, _local_company, avg_tariff, price_cap), NewsType::Economy, NewsStyle::Normal, {});
+	_grid_news_stats.price_cap_items++;
 }
 
 /**
@@ -442,8 +473,8 @@ static bool ConGridNews(std::span<std::string_view> argv)
 	GridConsoleReport(fmt::format("GTD_NEWS date={} total={} grid_faults={} grid_weather={} grid_alerts={} economy={} general={} subsidies={} subsidy_pool={} subsidy_duration={}",
 		TimerGameEconomy::date.base(), total, GetNewsAddedCount(NewsType::GridFaults), GetNewsAddedCount(NewsType::GridWeather), GetNewsAddedCount(NewsType::GridAlerts),
 		GetNewsAddedCount(NewsType::Economy), GetNewsAddedCount(NewsType::General), GetNewsAddedCount(NewsType::Subsidies), Subsidy::GetNumItems(), _settings_game.difficulty.subsidy_duration)
-		+ fmt::format(" trips={} frequency_events={} fault_items={} summary_items={} storms={} storm_items={} reliability_items={} regulator_items={} contract_items={} event_items={}",
-		s.trips, s.frequency_events, s.fault_items, s.summary_items, s.storms, s.storm_items, s.reliability_items, s.regulator_items, s.contract_items, s.event_items));
+		+ fmt::format(" trips={} frequency_events={} fault_items={} summary_items={} storms={} storm_items={} reliability_items={} regulator_items={} contract_items={} event_items={} price_cap_items={}",
+		s.trips, s.frequency_events, s.fault_items, s.summary_items, s.storms, s.storm_items, s.reliability_items, s.regulator_items, s.contract_items, s.event_items, s.price_cap_items));
 	return true;
 }
 

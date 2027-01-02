@@ -291,8 +291,7 @@ L=$(run carbon_again 12000 4242 tests/headless/carbon -g -t 2010)
 grep GTD_HASH "$L" | sed 's/.*GTD_HASH/GTD_HASH/' > run/tests/carbon2.hashes
 if [ -s run/tests/carbon1.hashes ] && cmp -s run/tests/carbon1.hashes run/tests/carbon2.hashes; then echo "PASS 2010 game with carbon price deterministic"; else echo "FAIL 2010 game with carbon price deterministic"; FAIL=1; fi
 
-# Reliability regulator: a reliable grid earns a bonus, a grid with blackouts is fined.
-check "regulator rewards a reliable company" "GTD_REGULATOR company=0 last_saidi=0 last_events=0 last_money=-[1-9]" "$LG"
+# Reliability regulator: a grid with blackouts is fined (a reliable grid earns a bonus: checked on the balance runs below).
 L=$(run reg_bad 12000 4242 tests/headless/reg_bad -g)
 check "regulator fines a company with blackouts" "GTD_REGULATOR company=0 last_saidi=[1-9][0-9]* last_events=[0-9]* last_money=[1-9]" "$L"
 check "sandbox scores and league tables" "GTD_SCORES company=0 value=[1-9][0-9]* reliability=[0-9]* population=[1-9][0-9]* growth=-*[0-9]* league_tables=3 league_elements=3" "$LG"
@@ -304,6 +303,8 @@ check "licence revocation refuses grid commands and shows the end of game screen
 # Tariff: price elasticity of demand and the price cap make 300% less profitable than 100% (was about 13 times as profitable).
 run rules_tariff 82000 4242 tests/headless/rules_tariff -g > /dev/null &
 run rules_tariff300 82000 4242 tests/headless/rules_tariff300 -g > /dev/null &
+# Licence review (decision 88): a company at 150 % from 1957 has its price cap cut in January 1960.
+run rules_review 84000 4242 tests/headless/rules_review -g -t 1957 > /dev/null &
 # Failure: a company stays insolvent (licence revoked after OpenTTD's 10 months of bankruptcy) or unreliable (12 months below 80% served).
 run rules_insolvent 27000 4242 tests/headless/rules_insolvent -g > /dev/null &
 run rules_unreliable 30000 4242 tests/headless/rules_unreliable -g > /dev/null &
@@ -316,7 +317,16 @@ P100=$(grep "GTD_FINANCE company=0 year=1952" run/tests/rules_tariff.log | tail 
 P300=$(grep "GTD_FINANCE company=0 year=1952" run/tests/rules_tariff300.log | tail -1 | sed -E 's/.*last_year: .* total=(-?[0-9]+).*/\1/')
 if [ -n "$P100" ] && [ -n "$P300" ] && [ "$P100" -gt 0 ] && [ "$P300" -lt "$P100" ]; then echo "PASS tariff 300% earns less than 100% (yearly profit $P300 vs $P100)"; else echo "FAIL tariff 300% earns less than 100% (yearly profit $P300 vs $P100)"; FAIL=1; fi
 check "tariff 300% lowers demand" "GTD_RULES company=0 .* tariff=300 avg_tariff=300 demand_permille=400 " run/tests/rules_tariff300.log
-check "tariff above the price cap is clawed back" "GTD_RULES company=0 .* tariff=300 .*price_cap=200 .*last_regulator=[1-9]" run/tests/rules_tariff300.log
+# The 1950 price cap is 150 % since decision 88 (was 200 %).
+check "tariff above the price cap is clawed back" "GTD_RULES company=0 .* tariff=300 .*price_cap=150 .*last_regulator=[1-9]" run/tests/rules_tariff300.log
+# The clawback news comes when it starts, then at most once a quarter (decision 88): about 36 months of clawback.
+NPC=$(grep "GTD_NEWS " run/tests/rules_tariff300.log | tail -1 | sed -E 's/.* price_cap_items=([0-9]+).*/\1/')
+if [ -n "$NPC" ] && [ "$NPC" -ge 2 ] && [ "$NPC" -le 14 ]; then echo "PASS price cap news throttled ($NPC items in 3 years)"; else echo "FAIL price cap news throttled ($NPC items in 3 years)"; FAIL=1; fi
+# The overview's tariff projection: above the 150 % cap it shows a clawback, at the cap none; demand and growth fall with the price.
+check "tariff projection: no clawback at the cap" "GTD_TARIFF_PREVIEW tariff=150 demand_permille=850 sales=[1-9][0-9]* clawback=0 " run/tests/rules_tariff.log
+check "tariff projection: clawback above the cap" "GTD_TARIFF_PREVIEW tariff=160 demand_permille=[0-9]* sales=[1-9][0-9]* clawback=[1-9]" run/tests/rules_tariff.log
+check "licence review cuts the cap of a high tariff" "GTD_LICENCE review company=0 months=[2-9][0-9] avg_tariff=150 cap_cut=20" run/tests/rules_review.log
+check "cut price cap applies after the review" "GTD_RULES company=0 year=1960 month=2 .* price_cap=130 " run/tests/rules_review.log
 check "price opposition builds up from the average tariff" "GTD_RULES_TOWN .* opp_price=[3-8][0-9][0-9] " run/tests/rules_tariff300.log
 check "insolvency: OpenTTD warning months counted" "GTD_RULES company=0 .* months_bankrupt=[4-9] " run/tests/rules_insolvent.log
 check "insolvency revokes the licence" "GTD_LICENCE revoked company=0 reason=insolvent" run/tests/rules_insolvent.log
@@ -345,6 +355,25 @@ for SCN in scenario/*.sav; do
 	M=$(grep "GTD_RULES company=0 " "$L" | head -1 | sed -E 's/.* money=(-?[0-9]+) .*/\1/')
 	if [ -n "$M" ] && [ "$M" -gt 0 ] && [ "$M" -le 100000000 ]; then echo "PASS $(basename "$SCN") starts with sane money ($M)"; else echo "FAIL $(basename "$SCN") starts with sane money ($M)"; FAIL=1; fi
 done
+
+# Opposition can be won back (decision 85): structure cap, memory, goodwill, refusal message, community fund; save/load.
+L=$(run society 5 4242 tests/headless/society -g); check "opposition: capped structures, memory, goodwill, refusal hint, community fund" "GTD_SOCIETYTEST PASS" "$L"
+HSO=$(grep GTD_HASH "$L" | tail -1 | sed 's/.*GTD_HASH //' | cut -d' ' -f1)
+[ -n "$HSO" ] || HSO=missing
+printf 'gtd_hash\ngtd_rules\n' > "$S/society_rt.scr"
+L=$(run society_rt 1 1 "$S/society_rt.scr" -g "$ROOT/run/tests/society/save/society.sav"); check "opposition state save/load round trip" "GTD_HASH $HSO" "$L"
+check "goodwill and community fund restored" "GTD_RULES_TOWN .* opp_pylons=450 .* goodwill=200 fund=0 " "$L"
+
+# Test money stays sane after the line scene (assessment 2: it set INT64_MAX / 4 and overflowed the status bar).
+printf 'gtd_company\ngtd_linescene\ngtd_rules\n' > "$S/linescene_money.scr"
+L=$(run linescene_money 3 4242 "$S/linescene_money.scr" -g)
+M=$(grep "GTD_RULES company=0 " "$L" | head -1 | sed -E 's/.* money=(-?[0-9]+) .*/\1/')
+if [ -n "$M" ] && [ "$M" -gt 0 ] && [ "$M" -le 100000000 ]; then echo "PASS test money after the line scene is sane ($M)"; else echo "FAIL test money after the line scene is sane ($M)"; FAIL=1; fi
+# The balance player reinforces an overloaded line (decision 89): its spans rebuilt as light lines (test only), the trunk becomes heavy.
+export OPENGTD_EXTRA_CFG='[difficulty]\nindustry_density = 0'
+L=$(run balance_reinforce 7000 4242 tests/headless/balance_reinforce -g -t 2000)
+unset OPENGTD_EXTRA_CFG
+check "balance player reinforces an overloaded line" "GTD_BALANCE_REINFORCE year=2000 .* type=heavy result=OK" "$L"
 
 # Regression tests of fixed grid bugs.
 L=$(run regress_stale_plant 5 4242 tests/headless/regress_stale_plant -g -t 2015); check "demolished plant leaves the topology at once" "GTD_REGRESS stale_plant PASS" "$L"
@@ -431,6 +460,17 @@ for Y in 1950 2020; do
 		printf "%s build=%s years=%d negative_money_months=%d last_operating_profit=%s last_reliability=%s money=%s loan=%s\n", ok ? "OK" : "BAD", build, n - 1, neg, op, v["reliability"], v["money"], v["loan"] }' "run/tests/bal_$Y.log" "run/tests/bal_$Y.txt")
 	case "$R" in OK*) echo "PASS balance: $Y start stays solvent and profitable in year 5 (${R#OK })";; *) echo "FAIL balance: $Y start stays solvent and profitable in year 5 (${R#BAD })"; FAIL=1;; esac
 done
+# Regulator and reserve (decisions 86 and 87): the N-1 2020 grid has its unit trip shedding excused, is not fined in
+# year 5, and gets the capacity payment; there is none in the 1950s.
+LY=$(grep "GTD_BALANCE_YEAR .* month=2 " run/tests/bal_2020.txt | tail -1)
+REG=$(echo "$LY" | sed -E 's/.* regulator=(-?[0-9]+) .*/\1/'); CAP=$(echo "$LY" | sed -E 's/.* capacity_payment_12m=([0-9]+) .*/\1/')
+if [ -n "$REG" ] && [ -n "$CAP" ] && [ "$REG" -le 0 ] && [ "$CAP" -gt 0 ]; then echo "PASS N-1 2020 grid: no regulator fine in year 5, capacity payment $CAP (regulator $REG)"; else echo "FAIL N-1 2020 grid: no regulator fine in year 5, capacity payment (regulator=$REG capacity=$CAP)"; FAIL=1; fi
+if grep "GTD_BALANCE_YEAR" run/tests/bal_2020.log | grep -q " excused_events_12m=[1-9]"; then echo "PASS single unit trips on the N-1 2020 grid are excused"; else echo "FAIL single unit trips on the N-1 2020 grid are excused"; FAIL=1; fi
+# The reliable company is the N-1 2020 balance player (decision 86): growth_grid, which this check used before, is a single
+# map station without reserve at 94 % reliability, whose outages use up the regulator's yearly budget. Its regulator amount
+# of year 5 less the capacity payment is the bonus.
+if [ -n "$REG" ] && [ -n "$CAP" ] && [ $((REG + CAP)) -lt 0 ]; then echo "PASS regulator rewards a reliable company (bonus $((-REG - CAP)) in year 5)"; else echo "FAIL regulator rewards a reliable company (regulator=$REG capacity=$CAP)"; FAIL=1; fi
+if grep "GTD_BALANCE_YEAR" run/tests/bal_1950.txt | grep -q " capacity_payment_12m=[1-9]"; then echo "FAIL no capacity payment before 1990"; FAIL=1; else echo "PASS no capacity payment before 1990"; fi
 # Cross-platform determinism: the monthly grid hash, money and loan of both balance games must equal
 # the reference in tests/fixtures (produced on macOS), so that a build whose simulation differs
 # (compiler, standard library, OS) fails here instead of desyncing multiplayer games.

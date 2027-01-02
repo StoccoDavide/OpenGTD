@@ -69,9 +69,10 @@ void GridCarbonConsoleReport()
 			FixToInt(last.generation[to_underlying(GridPlantKind::Wind)]), FixToInt(last.generation[to_underlying(GridPlantKind::Solar)]),
 			cs.month_money[to_underlying(GridLedger::Carbon)], cs.last_money[to_underlying(GridLedger::Carbon)], FixToInt(GridCarbonPrice() * 100),
 			has_gen ? FixToInt(FixDiv(co2, gen) * 1000) : -1, _grid_state.carbon_step, cs.carbon_goal == 0xFFFF ? -1 : static_cast<int>(cs.carbon_goal)));
-		GridConsoleReport(fmt::format("GTD_REGULATOR company={} last_saidi={} last_events={} last_money={} money={} verdict={} standard_saidi={} standard_events={}",
+		GridConsoleReport(fmt::format("GTD_REGULATOR company={} last_saidi={} last_events={} last_money={} money={} verdict={} standard_saidi={} standard_events={} last_unserved={} last_excused={} last_excused_events={} last_unit_trips={} last_reserve={} last_capacity_payment={} cap={} cap_cut={}",
 			cid.base(), last.saidi, last.ufls + last.collapses, cs.last_money[to_underlying(GridLedger::Regulator)], cs.month_money[to_underlying(GridLedger::Regulator)],
-			cs.regulator_verdict, GridRegulatorSaidiTarget(year, month), GridRegulatorEventsAllowed(year)));
+			cs.regulator_verdict, GridRegulatorSaidiTarget(year, month), GridRegulatorEventsAllowed(year), FixToInt(last.unserved), FixToInt(last.excused), last.excused_events,
+			last.unit_trips, FixToInt(last.reserve), last.capacity_payment, GridCompanyPriceCap(cid, year), cs.cap_cut));
 		GridCompanyScores sc = GridGetCompanyScores(cid);
 		GridConsoleReport(fmt::format("GTD_SCORES company={} value={} reliability={} population={} growth={} league_tables={} league_elements={}",
 			cid.base(), sc.value, sc.reliability, sc.population, sc.growth, LeagueTable::GetNumItems(), LeagueTableElement::GetNumItems()));

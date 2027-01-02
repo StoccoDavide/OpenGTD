@@ -471,6 +471,9 @@ uint64_t GridStateHash()
 		HashMix(h, ts.opposition);
 		HashMix(h, ts.opp_price);
 		HashMix(h, ts.poor_months);
+		HashMix(h, ts.goodwill);
+		HashMix(h, ts.fund);
+		HashMix(h, ts.fund_cooldown);
 	}
 	HashMix(h, _grid_state.last_hour);
 	HashMix(h, _grid_state.wind);
@@ -508,6 +511,9 @@ uint64_t GridStateHash()
 		HashMix(h, cs.num_old_stats);
 		HashMix(h, static_cast<uint64_t>(cs.regulator_verdict));
 		HashMix(h, cs.carbon_goal);
+		HashMix(h, cs.tariff_months);
+		HashMix(h, cs.tariff_months_sum);
+		HashMix(h, cs.cap_cut);
 		for (Money v : cs.last_money) HashMix(h, static_cast<uint64_t>(v));
 		for (uint i = 0; i <= cs.num_old_stats; i++) {
 			const GridMonthStats &st = i == 0 ? cs.cur_stats : cs.old_stats[i - 1];
@@ -525,6 +531,12 @@ uint64_t GridStateHash()
 			HashMix(h, static_cast<uint64_t>(st.losses));
 			HashMix(h, st.unit_trips);
 			HashMix(h, st.collapses);
+			HashMix(h, static_cast<uint64_t>(st.unserved));
+			HashMix(h, static_cast<uint64_t>(st.excused));
+			HashMix(h, st.excused_events);
+			HashMix(h, static_cast<uint64_t>(st.reserve));
+			HashMix(h, static_cast<uint64_t>(st.capacity_payment));
+			HashMix(h, st.tariff);
 		}
 	}
 	for (const Object *o : Object::Iterate()) {

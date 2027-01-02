@@ -26,6 +26,7 @@
 #include "../water_map.h"
 #include "../strings_func.h"
 #include "../timer/timer_game_calendar.h"
+#include "../timer/timer_game_economy.h"
 #include "../viewport_func.h"
 #include "../misc_cmd.h"
 #include "../signs_cmd.h"
@@ -40,6 +41,7 @@
 #include "grid_demand.h"
 #include "grid_carbon.h"
 #include "grid_line_types.h"
+#include "grid_cmd.h"
 
 #include "../table/strings.h"
 
@@ -719,6 +721,82 @@ static uint GridBalanceReconnect()
 }
 
 /**
+ * The reasonable player pays into the community fund of the towns that refuse construction near some
+ * tiles, when it has the money to spare (DECISIONS 85).
+ * @param tiles Tiles the player wants to build at.
+ * @return Number of towns funded.
+ */
+static uint GridBalanceFundTowns(std::initializer_list<TileIndex> tiles)
+{
+	Company *c = Company::Get(_local_company);
+	uint funded = 0;
+	for (const Town *t : Town::Iterate()) {
+		auto it = _grid_towns.find(t->index);
+		if (it == _grid_towns.end() || it->second.opposition < 600 || it->second.fund_cooldown > 0) continue;
+		bool near = false;
+		for (TileIndex tile : tiles) near |= tile != INVALID_TILE && DistanceMax(tile, t->xy) <= GridTownConcernRadius(t);
+		if (!near || c->money - GRID_BALANCE_RESERVE < GridCommunityFundCost(t)) continue;
+		CommandCost ret = Command<Commands::GridCommunityFund>::Do(DoCommandFlag::Execute, t->index);
+		GridConsoleReport(fmt::format("GTD_BALANCE_FUND year={} month={} town={} cost={} opposition={} result={}", TimerGameCalendar::year.base(), TimerGameCalendar::month + 1,
+			t->index.base(), ret.GetCost(), it->second.opposition, ret.Succeeded() ? "OK" : "refused"));
+		if (ret.Succeeded()) funded++;
+	}
+	return funded;
+}
+
+/**
+ * The reasonable player reinforces its most loaded line: a span whose flow at the daily peak (the flow
+ * of this hour scaled by the demand curve) passes 90 % of its rating becomes a heavy line; near a town
+ * that refuses it, the player pays into the community fund, and where that does not help a short span
+ * becomes an underground cable when that carries more.
+ * @return Whether a span was upgraded.
+ */
+static bool GridBalanceReinforce()
+{
+	const Fix now = GridDemandCurve(TimerGameEconomy::date_fract * GRID_HOURS_PER_DAY / Ticks::DAY_TICKS);
+	const Fix peak = GridDemandDailyPeakNow();
+	if (now <= 0) return false;
+	GridSpan *worst = nullptr;
+	Fix worst_load = 0;
+	for (GridSpan *sp : GridSpan::Iterate()) {
+		if (sp->owner != _local_company || sp->line_type == GridLineType::Heavy) continue;
+		Fix rating = FixFromInt(GetGridLineTypeSpec(sp->line_type).rating);
+		/* A tripped span carries nothing now but was loaded: count it as overloaded. */
+		Fix load = sp->IsInService() ? FixDiv(FixMul(FixAbs(sp->flow), FixDiv(peak, now)), rating) : FIX_ONE * 2;
+		if (load > worst_load) {
+			worst = sp;
+			worst_load = load;
+		}
+	}
+	if (worst == nullptr || worst_load * 10 < FIX_ONE * 9) return false;
+	Company *c = Company::Get(_local_company);
+	const TileIndex a = worst->tile_a, b = worst->tile_b;
+	auto upgrade = [&](GridLineType type) {
+		Money cost = GridGetLineBuildCost(worst->GetLength(), type) - GridGetLineBuildCost(worst->GetLength(), worst->line_type);
+		if (c->money + (c->GetMaxLoan() - c->current_loan) - GRID_BALANCE_RESERVE < cost) return std::string("no money");
+		Money need = cost + GRID_BALANCE_RESERVE - c->money;
+		if (need > 0) {
+			need += LOAN_INTERVAL - 1;
+			need -= need % LOAN_INTERVAL;
+			Command<Commands::IncreaseLoan>::Do(DoCommandFlag::Execute, LoanCommand::Amount, std::min<Money>(need, c->GetMaxLoan() - c->current_loan));
+		}
+		CommandCost ret = Command<Commands::UpgradePowerLine>::Do(DoCommandFlag::Execute, a, b, type);
+		return ret.Succeeded() ? std::string{} : std::string("refused");
+	};
+	const uint length = worst->GetLength();
+	std::string result = upgrade(GridLineType::Heavy);
+	GridLineType done = GridLineType::Heavy;
+	if (result == "refused" && GridBalanceFundTowns({a, b}) > 0) result = upgrade(GridLineType::Heavy);
+	if (result == "refused" && worst->line_type != GridLineType::Cable && GetGridLineTypeSpec(GridLineType::Cable).rating > GetGridLineTypeSpec(worst->line_type).rating) {
+		result = upgrade(GridLineType::Cable);
+		done = GridLineType::Cable;
+	}
+	GridConsoleReport(fmt::format("GTD_BALANCE_REINFORCE year={} month={} span={}-{} length={} peak_loading={} type={} result={}", TimerGameCalendar::year.base(), TimerGameCalendar::month + 1,
+		a.base(), b.base(), length, FixToInt(worst_load * 100), done == GridLineType::Heavy ? "heavy" : "cable", result.empty() ? "OK" : result));
+	return result.empty();
+}
+
+/**
  * The reasonable player's monthly investment: when the peak demand of its towns passes 95 % of its
  * dispatchable capacity without its largest unit (N-1), it builds another unit of its first technology (or a cheaper peaking unit) at a substation,
  * borrowing if needed (within the maximum loan).
@@ -774,6 +852,24 @@ static std::string GridBalanceExpand()
 	TileIndex new_sub = INVALID_TILE;
 	if (site == INVALID_TILE) site = GridTestFindSite(type, first->tile, 24, {});
 	if (site == INVALID_TILE) {
+		/* No site near the grid: the towns around refuse, or the land is taken. Win back the supplied
+		 * towns that refuse (community fund), then look near the grid again and farther away. */
+		std::vector<TileIndex> refusing;
+		for (const auto &[tid, ts] : _grid_towns) {
+			if (ts.supplier == _local_company && ts.opposition >= 600 && Town::IsValidID(tid)) refusing.push_back(Town::Get(tid)->xy);
+		}
+		uint funded = 0;
+		for (TileIndex t : refusing) funded += GridBalanceFundTowns({t});
+		if (funded > 0) {
+			for (TileIndex s : subs) {
+				site = GridTestFindSite(type, s, GRID_PLANT_CONNECT_RADIUS, {});
+				if (site != INVALID_TILE) break;
+			}
+			if (site == INVALID_TILE) site = GridTestFindSite(type, first->tile, 24, {});
+		}
+		if (site == INVALID_TILE) site = GridTestFindSite(type, first->tile, 48, {});
+	}
+	if (site == INVALID_TILE) {
 		result = "no site";
 
 	} else {
@@ -797,6 +893,8 @@ static std::string GridBalanceExpand()
 	}
 	GridConsoleReport(fmt::format("GTD_BALANCE_EXPAND year={} month={} tech={} site={} new_sub={} peak={} capacity={} result={}", TimerGameCalendar::year.base(), TimerGameCalendar::month + 1,
 		info.console_name, site.base(), new_sub.base(), FixToInt(peak), FixToInt(capacity), result.empty() ? "OK" : result));
+	/* Refused near a town: win it back for the next attempt. */
+	if (!result.empty() && site != INVALID_TILE) GridBalanceFundTowns({site, subs[0]});
 	return result.empty() ? std::string(info.console_name) : std::string{};
 }
 
@@ -804,7 +902,7 @@ static std::string GridBalanceExpand()
 static bool ConGridBalanceReport(std::span<std::string_view> argv)
 {
 	if (argv.empty() || argv.size() > 2) {
-		IConsolePrint(CC_HELP, "Balance test report, run monthly: money, loan, the finances of last year and the grid of the local company; with 'play', the player also adds a unit when the peak passes 95 % of its capacity without its largest unit (N-1), reconnects stranded plants and, in January, repays the loan down to a cash reserve. Usage: 'gtd_balance_report [play]'.");
+		IConsolePrint(CC_HELP, "Balance test report, run monthly: money, loan, the finances of last year and the grid of the local company; with 'play', the player also adds a unit when the peak passes 95 % of its capacity without its largest unit (N-1), reinforces a line loaded above 90 % at the peak (heavy line, else cable; a community fund for a refusing town), reconnects stranded plants and, in January, repays the loan down to a cash reserve. Usage: 'gtd_balance_report [play]'.");
 		return true;
 	}
 	if (!Company::IsValidID(_local_company)) return false;
@@ -814,6 +912,7 @@ static bool ConGridBalanceReport(std::span<std::string_view> argv)
 		Backup<CompanyID> cur_company(_current_company, _local_company);
 		if (TimerGameCalendar::month == 0) GridBalanceReconnect();
 		expanded = GridBalanceExpand();
+		if (GridBalanceReinforce()) expanded += expanded.empty() ? "reinforce" : "+reinforce";
 		if (TimerGameCalendar::month == 0) {
 			/* Once a year: repay the loan down to a cash reserve. */
 			Money spare = std::min<Money>(c->money - GRID_BALANCE_CASH_KEPT, c->current_loan);
@@ -847,10 +946,21 @@ static bool ConGridBalanceReport(std::span<std::string_view> argv)
 	for (const auto &[tid, ts] : _grid_towns) {
 		if (ts.supplier == _local_company) opposition = std::max<uint>(opposition, ts.opposition);
 	}
+	Money capacity_payment = 0;
+	Fix unserved = 0, excused = 0;
+	uint excused_events = 0;
+	for (uint i = 0; i < std::min<uint>(12, cs.num_old_stats); i++) {
+		capacity_payment += cs.old_stats[i].capacity_payment;
+		unserved += cs.old_stats[i].unserved;
+		excused += cs.old_stats[i].excused;
+		excused_events += cs.old_stats[i].excused_events;
+	}
 	GridConsoleReport(fmt::format("GTD_BALANCE_YEAR year={} month={} money={} loan={} value={} last_year: sales={} fuel={} maint={} penalties={} carbon={} regulator={} construction={} interest={} total={} grid: reliability={} saidi_12m={} events_12m={} trips_total={} population={} growth={} expanded={} opposition={} peak_mw={} firm_mw={} gen_mwh={} wind_mwh={} solar_mwh={} co2_t={} stranded_mw={}",
 		TimerGameCalendar::year.base(), TimerGameCalendar::month + 1, c->money, c->current_loan, sc.value,
 		-e[ExpensesType::TrainRevenue], e[ExpensesType::TrainRun], e[ExpensesType::Property], e[ExpensesType::RoadVehRun], e[ExpensesType::AircraftRun], e[ExpensesType::ShipRun],
-		e[ExpensesType::Construction], e[ExpensesType::LoanInterest], -total, sc.reliability, saidi, events, _grid_stats.trips, sc.population, sc.growth, expanded.empty() ? "-" : expanded, opposition, FixToInt(peak), FixToInt(capacity), FixToInt(gen), FixToInt(wind), FixToInt(solar), FixToInt(co2), FixToInt(stranded)));
+		e[ExpensesType::Construction], e[ExpensesType::LoanInterest], -total, sc.reliability, saidi, events, _grid_stats.trips, sc.population, sc.growth, expanded.empty() ? "-" : expanded, opposition, FixToInt(peak), FixToInt(capacity), FixToInt(gen), FixToInt(wind), FixToInt(solar), FixToInt(co2), FixToInt(stranded))
+		+ fmt::format(" capacity_payment_12m={} unserved_12m={} excused_12m={} excused_events_12m={} tariff={} cap={}",
+		capacity_payment, FixToInt(unserved), FixToInt(excused), excused_events, cs.tariff, GridCompanyPriceCap(_local_company, TimerGameCalendar::year.base())));
 	return true;
 }
 

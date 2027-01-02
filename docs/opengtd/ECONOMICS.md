@@ -50,6 +50,9 @@ line tile costs £2,343 and the standard tariff is £2.81/MWh at Low. The balanc
 | Tariff (`Tariff`) | 150 per MWh: a blended retail price without VAT and levies for a utility that generates, transmits and sells (wholesale 50–100, domestic retail 250+); in 1950 it is the real post-war price of about 1d per kWh (decision 69) | per MWh | £3.75 at 100 % (adjustable 50–300 %) | — | — |
 | Blackout penalty (`Penalty`) | 400 per MWh not delivered to a supplied town: regulated customer compensation, about 2.7× the tariff | per MWh | £10 | — | — |
 | Interconnector (`InterconnectorMW`) | AC tie to the neighbouring grid (transformers, bays, reinforcement), 128k per MW of transfer capacity; subsea HVDC links cost about 1M per MW | per MW | £3,200 (100 MW: £320,000; 250 MW: £800,000; 500 MW: £1,600,000) | 2 % | £5.33 per MW |
+| Capacity payment (`CapacityPayment`) | firm reserve above the peak demand, 60k per MW and year (British capacity market auctions about 20k–75k); paid from 1990, see MANUAL section 12 and DECISIONS 87 | per MW and year | £1,500 (paid monthly) | — | £125 per MW |
+| Community fund (`CommunityFund`) | local benefit fund of a town, 100 per inhabitant (at least as for 500), like the community benefits of new transmission lines; DECISIONS 85 | per inhabitant | £2.50 (a town of 1,000: £2,500) | — | — |
+| Regulator fine (no row) | energy not supplied beyond the regulator's yearly budget: 2 × the blackout penalty, 800 per MWh, about 5 % of the value of lost load; DECISIONS 86 | per MWh | £20 | — | — |
 | Value of lost load (reference only) | about 17,000 per MWh (UK regulator estimates) | — | — | — | — |
 
 - **Demolition** costs 10 % of the build cost.
@@ -170,7 +173,7 @@ renamed for the grid, because the player builds no transport.
 | Market fuel | Train running costs | Operating expenses: **Fuel** |
 | Blackout penalties | Road vehicle running costs | Operating expenses: **Blackout Penalties** |
 | Carbon price (from 2005) | Aircraft running costs | Operating expenses: **Carbon Price** |
-| Regulator fines and bonuses | Ship running costs | Operating expenses: **Regulator** (a bonus is negative) |
+| Regulator fines, bonuses, price cap clawback and capacity payments | Ship running costs | Operating expenses: **Regulator** (a bonus or payment is negative) |
 | Maintenance (structures, lines, plant O&M) | Property maintenance | Operating expenses: **Infrastructure** |
 | Building structures and lines | Construction | Capital expenses: **Construction** |
 

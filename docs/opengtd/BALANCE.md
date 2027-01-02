@@ -10,6 +10,7 @@ inflation.
 
     tools/balance.sh <name> <start year> <seed> <years> <gtd_balance arguments>   # one game
     tools/balance_matrix.sh [years] [output directory]                            # all runs below
+    BALANCE_LONG=1 BALANCE_TARIFFS="100 120 140 150 200" tools/balance_matrix.sh      # plus long games and the tariff sweep
 
 The console command `gtd_balance <auto|coal|oil|ocgt|ccgt|hydro|nuclear> [demand permille]
 [wind] [solar] [battery]` (tests only, not in multiplayer) plays the player of a new company
@@ -35,8 +36,13 @@ and keeping £100,000 after the investment. A unit away from its substations get
 and line first, and none is built when the line fails (the plant would be stranded, decision
 71); only capacity whose substation reaches a customer counts as firm, and every January the
 player retries the line to any stranded substation. Every January it repays the loan down to
-£200,000. It never changes the tariff (100 %) and
-never builds or upgrades lines after the start. Money is checked every month (the regression
+£200,000. It keeps its tariff (100 %, or `BALANCE_TARIFF` set by `balance.sh`). Since
+decision 89 it also **reinforces** its most loaded span when the flow at the daily peak (the
+flow of the hour scaled by the demand curve) passes 90 % of the rating: a heavy line, or, where a
+town refuses, a community fund for that town and then the heavy line or an underground cable;
+and when no plant site is left near its grid, it pays the community fund of every supplied town
+that refuses and searches again, then up to 48 tiles from its first plant (with a new
+substation and line). Money is checked every month (the regression
 check and the monthly minimum below); the tables show the February lines. `BALANCE_PLAY=0` runs a passive player that
 never invests again.
 
@@ -72,6 +78,98 @@ check the fuel cost per MWh of every fuel in every year 1950-2050 and the stabil
 default governor of every plant size (decision 70).
 
 ## Results
+
+### Round 3: the shipped economy after assessment 2 (decisions 85-89)
+
+Rerun of the whole matrix on `main` with the merged determinism fix and this round's rules
+(opposition memory, goodwill and community fund; regulator by energy not supplied over 12
+months with N-1 unit trips excused; capacity payment from 1990; price caps 150-130 %; licence
+review; the player reinforces lines and funds towns), plus the long games and a tariff sweep:
+
+    BALANCE_LONG=1 BALANCE_TARIFFS="100 120 140 150 200" tools/balance_matrix.sh 10
+
+| Run | Plant at start | Spent | Net cash (money - loan) at end | Lowest money | Payback year | Operating profit last year | Sales last year | Fuel | Carbon | Penalties | Regulator | Reliability last year | Population | Peak / firm MW |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| auto_1950_31337 | 1xcoal | 1345406 | -31779 | 217411 | never | 1093931 | 1636964 | 449952 | 0 | 2973 | -17720 | 99.9% | 6935 | 91 / 155 |
+| auto_1950_4242 | 1xcoal | 1244250 | -135315 | 124685 | 1957 | 1262762 | 1884166 | 514951 | 0 | 4630 | -17113 | 99.9% | 8120 | 111 / 175 |
+| auto_1975_31337 | 1xcoal | 1170000 | 572942 | 181650 | 1981 | 708655 | 1070481 | 296527 | 0 | 567 | -13395 | 100.0% | 3145 | 71 / 110 |
+| auto_1975_4242 | 1xcoal | 1170000 | 847077 | 184332 | 1983 | 1504514 | 2238671 | 640288 | 0 | 1535 | -29459 | 100.0% | 6084 | 138 / 195 |
+| auto_2000_31337 | 2xccgt | 1545000 | 7211699 | 277238 | 2002 | 1627477 | 2412590 | 664830 | 54464 | 164 | -57860 | 100.0% | 6059 | 139 / 210 |
+| auto_2000_4242 | 2xccgt | 1690593 | 8564648 | 286074 | 2002 | 2180502 | 3150020 | 880210 | 72136 | 0 | -139500 | 100.0% | 7992 | 187 / 250 |
+| auto_2020_31337 | 1xccgt +2w +2s | 1254374 | -1173498 | 96502 | never | 253879 | 785543 | 283736 | 211733 | 4449 | -41296 | 99.8% | 1813 | 46 / 130 |
+| auto_2020_4242 | 1xccgt +2w +2s | 1326280 | -1068580 | 43119 | never | 296877 | 1069213 | 429991 | 320590 | 1636 | -68404 | 99.9% | 2802 | 71 / 155 |
+| battery_2020 | 1xccgt +2w +2s +1b (REVOKED insolvent in 2021) | 1794374 | -2377207 | -377207 | never | -501421 | 1034047 | 124610 | 149866 | 652794 | 509474 | 80.9% | 3150 | 76 / 60 |
+| ccgt_2000_15y | 2xccgt | 1690593 | 21619056 | 286074 | 2002 | 4641426 | 6555913 | 1391262 | 321342 | 9683 | -110960 | 99.9% | 15512 | 375 / 450 |
+| ccgt_2005 | 2xccgt | 1690593 | 8925869 | 126022 | 2008 | 2212895 | 3148632 | 678582 | 156920 | 5171 | -61582 | 99.9% | 7966 | 186 / 250 |
+| ccgt_2020 | 2xccgt (REVOKED insolvent in 2026) | 1690593 | -2002469 | -344411 | never | -2864 | 2360468 | 1110798 | 699289 | 139510 | 278373 | 97.8% | 5783 | 141 / 130 |
+| coal_2000_15y | 1xcoal | 1253625 | 9728563 | 157214 | 2007 | 4242497 | 6631785 | 1235226 | 811122 | 4724 | -50441 | 100.0% | 15797 | 377 / 465 |
+| coal_2005 | 1xcoal | 1253625 | -419913 | 164574 | never | 2219154 | 3563403 | 731424 | 421340 | 4489 | -42686 | 100.0% | 9085 | 221 / 280 |
+| coal_2020 | 1xcoal (REVOKED insolvent in 2022) | 1253625 | -1948137 | -148137 | never | -252633 | 946405 | 475274 | 419963 | 74274 | 147846 | 97.1% | 2404 | 60 / 55 |
+| long_1950_40y | 1xcoal | 1244250 | 135665704 | 124685 | 1957 | 13946340 | 19466949 | 4469982 | 0 | 19511 | -57458 | 100.0% | 49352 | 1175 / 1255 |
+| long_1950_40y_31337 | 1xcoal | 1345406 | 142844509 | 217411 | 1960 | 14570685 | 20556086 | 4721484 | 0 | 28753 | 54711 | 99.9% | 50619 | 1186 / 1295 |
+| long_1975_30y | 1xcoal | 1170000 | 61947015 | 184332 | 1983 | 5496897 | 7445881 | 1734778 | 0 | 885 | -195530 | 100.0% | 18587 | 449 / 495 |
+| long_1990_35y | 2xccgt | 1545000 | 100364152 | 280610 | 1992 | 409363 | 11431926 | 8276117 | 2622804 | 0 | -429851 | 100.0% | 27127 | 694 / 810 |
+| long_2020_30y | 1xccgt +2w +2s | 1326280 | 4688623 | 43119 | 2032 | 622829 | 5334834 | 2095323 | 2481945 | 272 | -126498 | 100.0% | 10977 | 333 / 395 |
+| neglect_1950 | 1xcoal (REVOKED insolvent in 1952) | 1466435 | -1921386 | -241386 | never | -167135 | 671703 | 210894 | 0 | 223954 | 330585 | 88.9% | 4001 | 41 / 30 |
+| neglect_2000 | 2xccgt (REVOKED insolvent in 2004) | 1663687 | -2405234 | -535234 | never | -733715 | 1709543 | 324310 | 0 | 1156662 | 854771 | 79.8% | 5325 | 136 / 80 |
+| nuclear_1975 |  (FAIL) | 0 | -83267 | 156733 | never | -5100 | 0 | 0 | 0 | 0 | 0 | 100.0% | 0 | 0 / 0 |
+| passive_1950 | 1xcoal (REVOKED insolvent in 1959) | 1244250 | -2050130 | -600130 | never | -384547 | 654587 | 180718 | 0 | 461752 | 327293 | 79.1% | 3507 | 45 / 30 |
+| passive_2000 | 2xccgt | 1690593 | 1938249 | 288692 | 2002 | -63994 | 1630173 | 452042 | 37024 | 429308 | 671349 | 91.0% | 4317 | 103 / 80 |
+| tariff_1950_20y_100 | 1xcoal | 1244250 | 9695737 | 124685 | 1957 | 4276522 | 5757466 | 1278319 | 0 | 339 | -125989 | 100.0% | 19523 | 371 / 445 |
+| tariff_1950_20y_120 | 1xcoal | 1244250 | 14178930 | 194209 | 1957 | 3980941 | 5120235 | 946329 | 0 | 2227 | -54971 | 100.0% | 14709 | 264 / 310 |
+| tariff_1950_20y_140 | 1xcoal | 1244250 | 11345012 | 224995 | 1956 | 2078797 | 2709972 | 430230 | 0 | 122 | 73232 | 100.0% | 7106 | 114 / 160 |
+| tariff_1950_20y_150 | 1xcoal | 1244250 | 9530155 | 218671 | 1955 | 1601379 | 2441574 | 361672 | 0 | 226 | 356890 | 100.0% | 5820 | 94 / 160 |
+| tariff_1950_20y_200 | 1xcoal | 1244250 | 3780549 | 213958 | 1959 | 754653 | 2000837 | 222091 | 0 | 330 | 941190 | 100.0% | 4649 | 59 / 110 |
+| tariff_1990_20y_100 | 2xccgt | 1545000 | 38726126 | 280610 | 1992 | 4277223 | 6386960 | 1841059 | 124803 | 1623 | -150748 | 100.0% | 15901 | 368 / 450 |
+| tariff_1990_20y_120 | 2xccgt | 1545000 | 36116566 | 295529 | 1991 | 3952938 | 5370973 | 1289331 | 87301 | 153 | -176497 | 100.0% | 11245 | 254 / 345 |
+| tariff_1990_20y_140 | 2xccgt | 1545000 | 21507116 | 310240 | 1991 | 1571013 | 2482494 | 511033 | 34630 | 1266 | 260856 | 100.0% | 5263 | 106 / 185 |
+| tariff_1990_20y_150 | 2xccgt | 1545000 | 19509739 | 287139 | 1991 | 1651392 | 2981854 | 572657 | 38808 | 0 | 611008 | 100.0% | 6018 | 120 / 185 |
+| tariff_1990_20y_200 | 2xccgt | 1545000 | 9330192 | 197262 | 1992 | 411157 | 1333355 | 192024 | 13031 | 182 | 665395 | 100.0% | 2343 | 38 / 105 |
+| wind_1990 | 1xccgt +2w | 1425000 | 2242368 | 197155 | 1995 | 869958 | 984269 | 103445 | 0 | 195 | -62653 | 100.0% | 2548 | 66 / 130 |
+
+What the numbers say:
+
+- **Long games no longer die.** Assessment 2 measured `long50` (1950, 40 years) revoked in
+  1967 and `long90` (1990, 35 years) insolvent in 2020 with opposition at 100 % from 2004 and
+  201 refused expansions. Now all five long games keep their licence and stay at 97.6-100 %
+  reliability every year: `long_1950_40y` ends in 1990 with £136M net cash, 1,175 MW peak on
+  1,255 MW firm (44 expansions, 3 reinforcements, 8 community funds; highest opposition 76.5 %,
+  then won back); `long_1950_40y_31337` £143M; `long_1975_30y` £62M; `long_1990_35y` £100M
+  (its last year is the 2022 gas price spike); `long_2020_30y` £4.7M, paid back in 2032.
+- **The regulator no longer fines a good grid.** Every `auto` run has a negative regulator line
+  in its last year (bonus, and capacity payment from 1990). The 1950 starts are still fined in
+  their first years (`auto_1950_4242`: £26k, £8k, £45k, £15k and £13k in 1950-1954): the
+  player is money-limited and not N-1 until 1952 (50 MW firm, a 30 MW largest unit, a 24-32 MW
+  peak), and in 1953-1954 it is at the edge (40 MW without its largest unit for a 35-37 MW
+  peak), so planned maintenance and a second outage overlap. This is the intended reserve
+  signal; from 1955, with more units, it earns the bonus every year. In `auto_2020_4242` the regulator pays £7k-£68k a
+  year (it was fined in 12 of 15 years, £1.12M in all, in assessment 2) and all 3-4 single unit
+  trip events a year are excused.
+- **2020 start.** `auto_2020_4242` operates at £280-300k a year from 2024 but is still at
+  -£1.07M net cash after 10 years (it expands again in 2029); the 2022 gas price spike costs it
+  about £0.55M in 2021-2023. It pays back in 2032 (`long_2020_30y`), about 12 years, with the
+  capacity payment (£45k a year) and the regulator bonus. Without the 2022 spike the payback
+  would be about 10 years. With seed 31337 (20 years, `BALANCE_TARIFF` unset) it pays back in
+  2033, 13 years. The assessment's aim of about 10 years is not met for a 2020 start.
+- **Neglect still loses.** `passive_1950`, `neglect_1950`, `neglect_2000` and the 2020 starts
+  without reserve (`coal_2020`, `ccgt_2020`, `battery_2020`) lose their licence; `passive_2000`
+  pays £671k to the regulator in its last year at 91 % reliability.
+- **The best tariff is now 110-120 %, not the cap.** 20 years of the `auto` player at a fixed
+  tariff (net cash at the end):
+
+| Tariff | 1950, 20 years | 1990, 20 years | Population at the end (1950 / 1990) |
+|---:|---:|---:|---:|
+| 100 % | £9.7M | £38.7M | 19,523 / 15,901 |
+| 110 % | £13.4M | **£40.3M** | (extra runs, `BALANCE_TARIFF=110`) |
+| 120 % | **£14.2M** | £36.1M | 14,709 / 11,245 |
+| 140 % | £11.3M | £21.5M | 7,106 / 5,263 |
+| 150 % (1950 cap) | £9.5M | £19.5M | 5,820 / 6,018 |
+| 200 % | £3.8M | £9.3M | 4,649 / 2,343 |
+
+  A higher tariff earns more per MWh at first, but the towns grow much more slowly (a third of
+  the population at 140 %), price opposition builds up and, from the first licence review, the
+  cap falls. In assessment 2 the 200 % cap made 3.1 times the profit of 100 % in 1951.
+
 
 Ten game years per run, seed 4242 unless the name says 31337. "Spent" is the first grid; net
 cash is money minus loan at the end (a new company starts at 0: £100,000 money, £100,000 loan);

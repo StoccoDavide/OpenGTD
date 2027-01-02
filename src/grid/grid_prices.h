@@ -42,6 +42,8 @@ enum class GridPriceItem : uint8_t {
 	Tariff, ///< Standard (100 %) electricity tariff, per MWh sold.
 	Penalty, ///< Compensation per MWh a supplied town does not get.
 	InterconnectorMW, ///< Interconnector to a neighbouring grid, per MW of transfer capacity.
+	CapacityPayment, ///< Capacity payment for firm reserve above the peak demand, per MW and year.
+	CommunityFund, ///< Community fund of a town, per inhabitant.
 	End, ///< End marker.
 };
 
@@ -63,6 +65,10 @@ struct GridPriceSpec {
  * - PhaseShifter: 66 kV phase-shifting transformer with its bay.
  * - InterconnectorMW: AC tie to a neighbouring grid (transformers, bays and reinforcement of the
  *   border circuit), 128k per MW; far below subsea HVDC links (about 1M per MW).
+ * - CapacityPayment: 60k per MW of firm reserve and year, in the range of the British capacity market
+ *   auctions (about 20k to 75k per MW and year); paid from 1990 (DECISIONS 87).
+ * - CommunityFund: 100 per inhabitant, a local benefit fund like the community benefits of new
+ *   transmission lines (DECISIONS 85).
  */
 static constexpr GridPriceSpec _grid_price_table[] = {
 	{ GridPriceItem::LineTile,          250'000 * GRID_TILE_LENGTH_M / 1000, 15 },
@@ -77,6 +83,8 @@ static constexpr GridPriceSpec _grid_price_table[] = {
 	{ GridPriceItem::Tariff,                150,                              0 },
 	{ GridPriceItem::Penalty,               400,                              0 },
 	{ GridPriceItem::InterconnectorMW,  128'000,                             20 },
+	{ GridPriceItem::CapacityPayment,    60'000,                              0 },
+	{ GridPriceItem::CommunityFund,         100,                              0 },
 };
 static_assert(std::size(_grid_price_table) == static_cast<size_t>(GridPriceItem::End));
 

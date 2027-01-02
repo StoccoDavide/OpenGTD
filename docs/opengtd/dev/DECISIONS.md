@@ -1129,3 +1129,127 @@ module `src/grid/grid_events.{h,cpp}` and the *Contracts and Events* window
 - **Save**: `SaveLoadVersion::GridEvents`, chunks `GEVS` (global state), `GEVC` (pacing per
   company) and `GEVT` (the events); all of it is in `GridStateHash`. Older saves start with no
   events; the first offer follows the normal pacing.
+## 89. Opposition that can be won back (assessment 2, item 1)
+Opposition was a one-way ratchet: pylons, pollution and blackouts were recomputed every month
+without memory and nothing lowered them, so a growing grid locked its towns at 100 % and, with
+the failure state of decision 71, long games died (`long90`: 201 refused expansions, insolvent
+in 2020).
+- **Memory for every cause**: each cause moves a third of the way up to its level every month
+  and an eighth of the way down (`GridOppositionSmooth`); the price keeps its quarter both ways.
+  One month with 80 blackout hours adds 13.3 % (was 40 % at once), 11.7 % a month later, and
+  fades out in about 32 months.
+- **Structures are capped at 45 %** (was 60 %, exactly the refusal line): pylons, substations
+  and plants alone never make a town refuse.
+- **Pollution** is weighted by the plant's CO2 per MWh against coal (950 kg): gas counts about
+  40 %. Town size weighting was not added (the concern radius already grows with the town).
+- **Goodwill**: a month at 99.5 % or more without a blackout hour at an average tariff up to
+  120 % earns 1 %, up to 20 %; a month below 95 % (or no supplier) loses 4 %. It is subtracted.
+- **Community fund** (`CmdGridCommunityFund`, a command; button in the town window): £100 per
+  inhabitant in 2020s pounds (at least as for 500; `GridPriceItem::CommunityFund`, with
+  inflation), booked as *Other*. It lowers the opposition by 30 % at once; the relief fades by
+  2.5 % a month and the town accepts the next fund 18 months after the last. A town of 2,300
+  costs £4,310 in 1950 at Low construction cost: cheap against a line or a plant (about three
+  pylons), so in practice the 18-month cooldown is the limit, and the fund buys time rather than
+  a permanent pass (30 % relief, fading over a year, against causes that stay).
+- **The refusal names the main cause and the ways out**: "... public opposition in Wranville is
+  too high (100 %, mostly the electricity price). Underground cable is accepted, the route
+  planner's "accepted" profile keeps lines away from towns, and a community fund (town window)
+  wins the town back".
+- Saved (`GridSociety2`): `goodwill`, `fund`, `fund_cooldown` per town; all in the state hash.
+- Test `society` (`gtd_societytest`): 60 pylons cap at 450, 24 reliable months give 200
+  goodwill, opposition 250 and no refusal; 80 blackout hours give 133 then 117; a 300 % tariff
+  makes the town refuse with the message above; the fund costs its price and lowers the
+  opposition; two fair years later the town builds again; save/load keeps the hash.
+
+## 90. Regulator targets a good grid can meet (assessment 2, item 3)
+The monthly standards (0 events from 2010, 10-20 minutes a month) met random outages
+(decision 82): `a2020` was fined in 12 of 15 years, £1.12M at 99.7-100 % reliability.
+- **Rolling 12 months, energy not supplied**: the standard is a yearly budget of customer minutes
+  lost per customer: 1,440 (1950), 600 (1970), 240 (1990), 90 (2010), 60 (2030), interpolated.
+  The regulator measures the energy not supplied that the company compensates (`unserved`, the
+  penalty's energy, so substations not yet connected do not count) against the demand. Budget
+  MWh = year's demand x minutes / 525,600; a younger company's months are scaled to a year.
+- **Fines by MWh**: only the energy beyond what is left of the budget (the budget less the 11
+  months before) is fined, at 2 x the compensation per MWh (about 5 % of the value of lost
+  load), at most 50 % of the month's revenue. With more frequency events in 12 months than
+  allowed (12, 8, 4, 2, 1), all energy not supplied in the month is fined. One bad month is not
+  fined again for a year (no double counting).
+- **Bonus** for a month without energy not supplied: up to 3 % of revenue times the unused share
+  of the budget (was 4 % + 1 % for any month within the monthly standard).
+- **N-1 excused**: a load shedding event in an hour whose only disturbance is a unit trip (no
+  line fault), on an island whose load was fully served after the trip (the hour's first
+  solve), is excused with its shed energy (`excused`, `excused_events`; the hook is a few lines
+  in `GridRunDynamics`). In `auto_2020_4242` every one of the 3-4 events a year is excused.
+- The statistics page and `saidi` of the month are now customer minutes lost from the energy
+  not supplied (less the excused energy); the regulator warning in the news fires when the
+  running month already goes beyond the budget.
+- Unit test `GridRegulator`: rewritten for the new rule (the old expectations tested the
+  monthly share-of-revenue fines this decision removes).
+- A 1950 start is still fined in its first years (`auto_1950_4242` £8k-£45k a year in
+  1950-1954) while the money-limited player is not, or only just, N-1; from 1955 it earns the
+  bonus every year (BALANCE.md round 3).
+- Headless check "regulator rewards a reliable company" moved from `growth_grid` (a single map
+  station without reserve at 94 % reliability, whose outages now use up the yearly budget, so it
+  is not the reliable company the check means) to the N-1 2020 balance game: its regulator
+  amount of year 5 less the capacity payment is a bonus (£5,084). New checks: the 2020 game is
+  not fined in year 5 and gets the capacity payment (£45,000), its unit trip shedding is excused,
+  and there is no capacity payment before 1990.
+- Measured (15 years from 2020, seed 4242, before the merge of the storm fix): regulator
+  -£7k to -£87k every year (bonus plus capacity payment; was fined in 12 of 15 years, £1.12M in
+  all, in assessment 2), all 3-4 unit trip events a year excused, net cash +£283k after 15
+  years (was -£1.375M).
+
+## 91. Capacity payment for firm reserve (assessment 2, item 7)
+- From 1990 (the Pool's capacity payments, later the capacity market) the regulator pays every
+  month for firm reserve: firm capacity (fuel burning plants, hydro and batteries that reach a
+  customer; not wind, solar or interconnectors) above the year's peak demand of the supplied
+  towns and industries (the highest monthly daily peak factor of the year), up to the larger of
+  the largest unit and 20 % of the peak. Price: £60,000 per MW and year in 2020s pounds
+  (`GridPriceItem::CapacityPayment`; British auctions cleared at about £20k-75k).
+- Interconnectors are not counted: imports already have their own price (decision 79), and
+  counting them would reopen the import money machine.
+- Booked as a negative amount in the *Regulator* ledger (no new ledger category: the extension
+  arrays of the ledger have a fixed length in the save); `capacity_payment` and `reserve` are
+  in the monthly statistics and the overview.
+- Calibration: at £40,000 the N-1 2020 balance game (`auto_2020_4242`) received £30k a year; at
+  £60,000 (chosen, inside the auction range) £45k a year. It pays back in 2032, about 12 years (seed 31337: 2033);
+  the 2022 gas price spike alone costs it about £0.55M in 2021-2023. A price that would force a
+  10-year payback through the spike (about £150,000 per MW) is far above any real auction, so
+  the gap is left to the fuel history.
+
+## 92. Tariff as a real decision (assessment 2, item 4)
+- **Lower caps**: 150 % (1950), 145 % (1970), 140 % (1990), 135 % (2010), 130 % (2030); was
+  200-140 %. At 200 % the 1950 grid made 3.1 times the profit of 100 % for a grid that never
+  expands.
+- **Licence review** every year ending in 0 (January), with at least 24 months of prices: an
+  average tariff above 110 % since the last review cuts the company's price cap by half the
+  excess (at most 30 points) until the next review (`cap_cut`, saved).
+- **Projection in the overview**: for the tariff now and one step down and up, from last
+  month's sales: demand share, sales, clawback above the cap, margin after fuel and carbon,
+  growth speed of a reliably supplied town, level of the price opposition
+  (`GridPreviewTariff`, also `gtd_tariff_preview`).
+- **Price cap news** is throttled in the news module: when the clawback starts or the cap
+  changes, then at most once a quarter (counter `price_cap_items` in `gtd_news`). The news
+  parameters were also in the wrong order (the company was printed as the amount).
+- The headless check "tariff above the price cap is clawed back" now expects `price_cap=150`.
+- Measured (20 years of the balance player at a fixed tariff, net cash at the end; BALANCE.md
+  round 3): 1950 start 100 % £9.7M, 110 % £13.4M, 120 % £14.2M, 140 % £11.3M, 150 % £9.5M,
+  200 % £3.8M; 1990 start 100 % £38.7M, 110 % £40.3M, 120 % £36.1M, 140 % £21.5M, 150 %
+  £19.5M, 200 % £9.3M. The best sustained tariff is 110-120 %; the towns at 140 % end with
+  about a third of the population.
+
+## 93. Balance tooling: the player reinforces, wins towns back, and plays long games (assessment 2, item 8)
+- `gtd_balance_report play` reinforces its most loaded span each month when the flow at the
+  daily peak (the flow of the hour times the daily peak over the demand curve of the hour)
+  passes 90 % of the rating: heavy line; where a town refuses, a community fund and then the
+  heavy line, else an underground cable when that carries more. A refused expansion funds the
+  towns near the site; with no site near its grid the player funds every supplied town that
+  refuses, searches again, then up to 48 tiles from its first plant (new substation and line).
+  It logs `GTD_BALANCE_REINFORCE` and `GTD_BALANCE_FUND`, and the yearly line adds the capacity
+  payment, energy not supplied, excused energy and events, tariff and price cap.
+- `tools/balance_matrix.sh`: `BALANCE_LONG=1` adds 30-40 year games (1950 with both seeds,
+  1975, 1990, 2020); `BALANCE_TARIFFS="..."` adds 20-year games at fixed tariffs
+  (`BALANCE_TARIFF` in `balance.sh`); a revoked licence shows in the table with its year.
+- Result (BALANCE.md round 3): all five long games keep their licence, at 97.6-100 %
+  reliability every year, £4.7M to £143M net cash at the end; before, `long50` was revoked in
+  1967 and `long90` insolvent in 2020.

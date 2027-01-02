@@ -921,9 +921,15 @@ static void GridRunDynamics(uint hour, const std::vector<GridFlowBranch> &pre_br
 
 		/* Consequences on the served load of this hour. */
 		bool ufls = res.nadir < GRID_UFLS_HZ;
+		/* Shedding after a unit trip that the rest of the island covered (its load was served after the trip, N-1)
+		 * is excused by the regulator (DECISIONS 86). */
+		bool covered = ufls && !res.unstable && !fault && lost > 0;
+		Fix shed = 0;
 		if (res.unstable || ufls) {
 			for (uint32_t b : island) {
 				GridBusHour &bh = _grid_bus_hour[b];
+				covered &= pre_hour[b].served >= pre_hour[b].load;
+				shed += res.unstable ? bh.served : bh.served - bh.served * 8 / 10;
 				bh.served = res.unstable ? 0 : bh.served * 8 / 10;
 			}
 			if (res.unstable) _grid_stats.collapses++; else _grid_stats.ufls++;
@@ -948,6 +954,10 @@ static void GridRunDynamics(uint hour, const std::vector<GridFlowBranch> &pre_br
 				ms.collapses++;
 			} else if (ufls) {
 				ms.ufls++;
+			}
+			if (covered) {
+				ms.excused_events++;
+				ms.excused += shed;
 			}
 		}
 		_grid_last_event = { t.bus_tiles[island.front()], res.nadir, res.zenith, res.damping_ratio_estimate, res.unstable, ufls, res.coi_freq_dev };

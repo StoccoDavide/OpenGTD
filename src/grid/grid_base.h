@@ -104,6 +104,9 @@ struct GridTownState {
 	uint16_t opp_blackouts = 0; ///< Opposition caused by blackouts, permille.
 	uint16_t opp_price = 0; ///< Opposition caused by the electricity price, permille (smoothed over the months).
 	uint8_t poor_months = 0; ///< Months in a row with very poor supply (the town declines after #GRID_TOWN_DECLINE_MONTHS).
+	uint16_t goodwill = 0; ///< Goodwill earned by reliable and fairly priced supply, subtracted from the opposition (permille).
+	uint16_t fund = 0; ///< Relief of a community fund still in effect, subtracted from the opposition (permille, fades monthly).
+	uint8_t fund_cooldown = 0; ///< Months before the town accepts another community fund.
 };
 
 /** Scenario running in this game. */
@@ -172,6 +175,12 @@ struct GridMonthStats {
 	uint16_t collapses = 0; ///< Island collapses.
 	Fix losses = 0; ///< Energy lost in the lines of the company's grid (MWh); bought as generation, so its cost is in the fuel.
 	uint16_t unit_trips = 0; ///< Forced outages of the company's generating units.
+	Fix unserved = 0; ///< Energy not supplied to connected towns (MWh, the energy the company compensates).
+	Fix excused = 0; ///< Energy shed after single unit trips the grid covered (N-1), which the regulator excuses (MWh).
+	uint16_t excused_events = 0; ///< Load shedding events after single unit trips the grid covered (N-1), excused by the regulator.
+	Fix reserve = 0; ///< Firm capacity above the peak demand the capacity payment was paid for (MW).
+	Money capacity_payment = 0; ///< Capacity payment for the reserve (booked as a regulator bonus).
+	uint16_t tariff = 0; ///< Average tariff of the month in percent (0 = not recorded).
 };
 
 /** State of the supply licence of a company. */
@@ -198,6 +207,9 @@ struct GridCompanyState {
 	uint8_t num_old_stats = 0; ///< Number of valid entries in #old_stats.
 	int8_t regulator_verdict = 0; ///< Last verdict of the regulator: -1 fined, 0 neutral or not evaluated, 1 rewarded.
 	uint16_t carbon_goal = 0xFFFF; ///< Goal of the current CO2 target (0xFFFF = none).
+	uint16_t tariff_months = 0; ///< Months summed in #tariff_months_sum since the last licence review.
+	uint32_t tariff_months_sum = 0; ///< Sum of the monthly average tariffs since the last licence review (percent times months).
+	uint8_t cap_cut = 0; ///< Cut of the price cap (percentage points) imposed at the last licence review for high prices.
 };
 
 /** Per-industry power supply statistics. */

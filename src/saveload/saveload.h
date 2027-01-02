@@ -439,6 +439,7 @@ enum class SaveLoadVersion : uint16_t {
 	GridRules, ///< Saveload version: 380, OpenGTD\n Game rules: monthly average tariff, smoothed price opposition, licence revocation, poor supply months of towns.
 	GridRealism, ///< Saveload version: 381, OpenGTD\n Plant outages and maintenance, line losses.
 	GridEvents, ///< Saveload version: 382, OpenGTD\n Requests, contracts and events; Contracts ledger line.
+	GridSociety2, ///< Saveload version: 383, OpenGTD\n Opposition goodwill and community fund, regulator energy not supplied, capacity payment, licence review.
 
 	MaxVersion, ///< Highest possible saveload version.
 };

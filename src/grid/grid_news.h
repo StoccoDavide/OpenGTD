@@ -14,6 +14,7 @@
 #include "../economy_type.h"
 #include "../strings_type.h"
 #include "../tile_type.h"
+#include "../economy_type.h"
 
 /** Counters of the grid news module (client side, not saved; for tests and the console). */
 struct GridNewsStats {
@@ -27,6 +28,7 @@ struct GridNewsStats {
 	uint32_t regulator_items = 0; ///< Regulator warnings.
 	uint32_t contract_items = 0; ///< Offers and contract results of requests and events shown.
 	uint32_t event_items = 0; ///< World events announced (weather, fuel shocks, emission standards).
+	uint32_t price_cap_items = 0; ///< Price cap clawback news items.
 };
 
 extern GridNewsStats _grid_news_stats;
@@ -40,6 +42,7 @@ void GridNewsOnContractOffer(CompanyID company, const std::string &title, int32_
 void GridNewsOnContractResult(CompanyID company, const std::string &title, Money amount, bool met, TileIndex tile);
 void GridNewsOnEmissionFine(CompanyID company, Money amount);
 void GridNewsOnGridEvent(EncodedString &&text);
+void GridNewsOnPriceCap(Money clawback, uint avg_tariff, uint price_cap);
 void GridNewsRegisterConsoleCommands();
 void GridBuildKpiLines(CompanyID company, std::vector<std::string> &lines);
 
