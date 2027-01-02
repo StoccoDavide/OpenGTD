@@ -25,12 +25,17 @@ over and no industry loads):
 3. It supplies the largest town whose peak demand fits, then its neighbours within 40 tiles
    (closest first) up to 85 % of the firm capacity (thermal plants and batteries; `demand
    permille` changes the 85 %), with one substation per town connected by standard lines.
-4. It repays the loan it did not use, keeping £100,000.
+4. It repays the loan it did not use, keeping £200,000 (£100,000 before the outages of decision 72).
 
 Every month `gtd_balance_report play` adds a unit of its first technology (or, when the money
 does not reach, a cheaper peaking unit: an open cycle gas turbine, before 1955 an oil plant)
-when the peak of its towns passes 90 % of its firm capacity, borrowing within the maximum loan;
-every January it repays the loan down to £100,000. It never changes the tariff (100 %) and
+when the peak of its towns passes 95 % of its connected firm capacity **without its largest
+unit** (N-1, decision 72; before: 90 % of all its capacity), borrowing within the maximum loan
+and keeping £100,000 after the investment. A unit away from its substations gets its substation
+and line first, and none is built when the line fails (the plant would be stranded, decision
+71); only capacity whose substation reaches a customer counts as firm, and every January the
+player retries the line to any stranded substation. Every January it repays the loan down to
+£200,000. It never changes the tariff (100 %) and
 never builds or upgrades lines after the start. Money is checked every month (the regression
 check and the monthly minimum below); the tables show the February lines. `BALANCE_PLAY=0` runs a passive player that
 never invests again.
@@ -66,6 +71,64 @@ cash is money minus loan at the end (a new company starts at 0: £100,000 money,
 the payback year is the first year that ends with net cash of 0 or more; operating profit is
 the last year before construction; "peak / firm MW" is the last year.
 
+### Round 2: outages, line losses, voltage classes (assessment 1, decisions 71-73)
+
+`tools/balance_matrix.sh 10` after forced outages, planned maintenance, line losses, the new
+light and heavy lines and the stranded-plant fix, with the N-1 player described above:
+
+| Run | Plant at start | Spent | Net cash (money - loan) at end | Lowest money | Payback year | Operating profit last year | Sales last year | Fuel | Carbon | Penalties | Regulator | Reliability last year | Population | Peak / firm MW |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| auto_1950_31337 | 1xcoal | 1345406 | 276904 | 217411 | 1958 | 1136662 | 1687907 | 463996 | 0 | 9464 | -30579 | 99.8% | 7170 | 98 / 155 |
+| auto_1950_4242 | 1xcoal | 1244250 | -19007 | 218826 | 1958 | 1134792 | 1672167 | 454803 | 0 | 4562 | -42062 | 99.9% | 7445 | 99 / 150 |
+| auto_1975_31337 | 1xcoal | 1170000 | -408057 | 122593 | 1982 | 1109795 | 1658396 | 456876 | 0 | 1891 | -25461 | 100.0% | 4296 | 111 / 170 |
+| auto_1975_4242 | 1xcoal | 1170000 | -933831 | 93128 | never | 1342725 | 1975575 | 542405 | 0 | 1720 | -63517 | 100.0% | 5744 | 138 / 200 |
+| auto_2000_31337 | 2xccgt | 1545000 | 5792872 | 272060 | 2003 | 1457034 | 2265798 | 635311 | 52005 | 5293 | 10570 | 99.9% | 5631 | 129 / 170 |
+| auto_2000_4242 | 2xccgt | 1690593 | 8046481 | 277665 | 2002 | 2297106 | 3344792 | 936279 | 76730 | 1336 | -129641 | 100.0% | 8738 | 211 / 290 |
+| auto_2020_31337 | 1xccgt +2w +2s | 1254374 | -1411074 | 148620 | never | 202312 | 745456 | 272658 | 203382 | 171 | -12466 | 100.0% | 1962 | 49 / 130 |
+| auto_2020_4242 | 1xccgt +2w +2s | 1326280 | -1107237 | 118450 | never | 253715 | 871007 | 311240 | 232420 | 65 | -31336 | 100.0% | 2034 | 62 / 130 |
+| battery_2020 | 1xccgt +2w +2s +1b | 1794374 | -10149071 | -8149071 | never | -1130657 | 1046112 | 378187 | 282435 | 1172087 | 94150 | 70.4% | 2995 | 81 / 60 |
+| ccgt_2000_15y | 2xccgt | 1690593 | -3669204 | -3669204 | 2002 | -5161734 | 2995554 | 649436 | 149865 | 6823531 | 298680 | 53.9% | 13369 | 319 / 410 |
+| ccgt_2005 | 2xccgt | 1690593 | 8939043 | 262488 | 2009 | 2743047 | 3808224 | 823896 | 190092 | 2716 | -136546 | 100.0% | 9029 | 222 / 290 |
+| ccgt_2020 | 2xccgt | 1690593 | -4761132 | -3021132 | never | -1633445 | 2835284 | 1436188 | 1065631 | 1273722 | 512296 | 85.6% | 7627 | 200 / 130 |
+| coal_2000_15y | 1xcoal | 1253625 | 12521195 | 191761 | 2003 | 2179539 | 5623430 | 1235188 | 650480 | 795535 | 506109 | 95.0% | 14378 | 330 / 285 |
+| coal_2005 | 1xcoal | 1253625 | 1497414 | 111996 | 2011 | 1855244 | 3103297 | 765753 | 339959 | 3598 | -26936 | 100.0% | 8018 | 192 / 215 |
+| coal_2020 | 1xcoal | 1253625 | -7160083 | -5380083 | never | -770725 | 1052211 | 453142 | 688214 | 346365 | 154371 | 89.0% | 3001 | 79 / 55 |
+| neglect_1950 | 1xcoal | 1466435 | -2254229 | -574229 | never | -699107 | 694675 | 188530 | 0 | 1067851 | 62521 | 63.4% | 4626 | 61 / 30 |
+| neglect_2000 | 2xccgt | 1663687 | -1894341 | -24341 | 2001 | -1399954 | 1821373 | 501930 | 41090 | 2385030 | 186213 | 67.1% | 6717 | 159 / 80 |
+| nuclear_1975 |  (FAIL) | 0 | -83267 | 156733 | never | -5100 | 0 | 0 | 0 | 0 | 0 | 100.0% | 0 | 0 / 0 |
+| passive_1950 | 1xcoal | 1244250 | -772523 | 218826 | never | -280197 | 674695 | 183115 | 0 | 649136 | 60723 | 73.5% | 3807 | 50 / 30 |
+| passive_2000 | 2xccgt | 1690593 | 4059313 | 288692 | 2001 | 296153 | 1656995 | 459508 | 37643 | 590134 | 168571 | 88.2% | 5001 | 121 / 80 |
+| wind_1990 | 1xccgt +2w | 1425000 | 2270273 | 95751 | 1995 | 637394 | 744808 | 80104 | 0 | 87 | -26250 | 100.0% | 1629 | 44 / 90 |
+
+What changed against the table of round 1 below:
+- **Every `auto` run stays solvent** (lowest money £93k-£278k) and keeps 99.8-100 % reliability
+  although units fail: the N-1 player adds a unit (usually an open cycle gas turbine) as soon as the
+  peak no longer fits without its largest unit. Without N-1 (the old 90 % rule on the new
+  simulation, `auto_2020_4242`, measured before the false-collapse fix, which changes little in
+  2020) the same grid fell to 97 % reliability with negative money in
+  2023-2025 from penalties and regulator fines: reserve now has a value.
+- **Reserve costs money.** A one-town grid needs about twice its peak in capacity (a 40 MW CCGT
+  and 25 MW peakers for 35-60 MW). Net cash after 10 years is lower in every era (1950: £0.3M and
+  -£0.02M against £1.0M and £2.0M; 2000: £5.8M and £8.0M against £6.3M and £10.2M). **Payback
+  within 10 years is no longer met in 2020** (both seeds, net cash -£1.1M to -£1.4M, operating
+  profit £0.2-0.25M a year) nor in `auto_1975_4242` (it ends just after buying a unit in its last
+  year). For the economy work: a capacity payment, a higher tariff in the gas-and-carbon era, or
+  interconnectors counted as reserve would restore it; the grid itself is reliable.
+- **Line losses** on standard lines are small at these distances (`regress_losses`: 50 MW over
+  40 tiles of standard line loses 0.23 MW, 0.5 %; 3 kW as a heavy line); they matter on long
+  light lines (3 % for 40 MW over 10 tiles) and on long, loaded trunks.
+- `coal_2005` now pays back (2011): before, its firm capacity (165 MW) and reliability (83 %)
+  were worse because false collapses of the swing simulation (decision 72) shed its load.
+- `neglect` and `passive` are as before or worse: neglect stays clearly the worst strategy.
+- `ccgt_2000_15y`/`ccgt_2020` still outgrow their 200 MW standard lines (the scripted player never
+  reinforces lines; see the limitation below).
+
+A long game (`tools/balance.sh long90 1990 4242 25 auto`) shows the stranded-plant fix: before it,
+8 units (1,125 MW of capacity by 2008) were stranded beside a substation whose line had failed and
+money fell to -£5.6M by 2015; after it, no unit is stranded and money is £12.6M in 2014. Both runs
+stay at 210 MW connected from 1998 because from 2002 the towns oppose the company at 100 % and
+refuse every new line (decision 71).
+
 ### Before (tables of 3b981c0, same player)
 
 | Run | Plant at start | Spent | Net cash (money - loan) at end | Lowest money | Payback year | Operating profit last year | Sales last year | Fuel | Carbon | Penalties | Regulator | Reliability last year | Population | Peak / firm MW |
@@ -92,7 +155,7 @@ the last year before construction; "peak / firm MW" is the last year.
 | passive_2000 | 1xccgt | 1690593 | -712381 | 176845 | 2001 | -970131 | 1522239 | 523919 | 42914 | 1680870 | 137002 | 75.1% | 6358 | 152 / 80 |
 | wind_1990 | 1xccgt +2w | 1860000 | -1749938 | -1749938 | 1995 | -680719 | 1567105 | 210888 | 0 | 1751605 | 141039 | 74.9% | 6174 | 157 / 185 |
 
-### After (this branch)
+### Round 1 (after the balance work; before outages and losses)
 
 Rerun with `tools/balance_matrix.sh 10` after the interconnector price change and the merge of
 main (dbb78ff): identical to the table below.
