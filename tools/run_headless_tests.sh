@@ -24,6 +24,10 @@ printf 'gtd_company\ngtd_selftest\ngtd_hash\nsave rt\n' > "$S/selftest.scr"
 L=$(run selftest 30 4242 "$S/selftest.scr" -g); check "build/demolish selftest" "GTD_SELFTEST PASS" "$L"
 H1=$(grep GTD_HASH "$L" | sed 's/.*GTD_HASH //' | cut -d' ' -f1)
 [ -n "$H1" ] || { echo "FAIL no hash from selftest"; FAIL=1; H1=missing; }
+# Every run ends with its exit code, so a crash or a missing binary is visible instead of a silent empty log.
+check "run reports its exit code" "^GTD_EXIT rc=0$" "$L"
+OPENGTD_BIN="$ROOT/run/tests/no_such_binary" tools/headless_run.sh no_binary 1 1 "$S/selftest.scr" > run/tests/no_binary.log 2>&1
+check "missing binary reported" "^GTD_EXIT rc=127 " run/tests/no_binary.log
 printf 'gtd_hash\n' > "$S/hash.scr"
 L=$(run roundtrip 1 4242 "$S/hash.scr" -g "$ROOT/run/tests/selftest/save/rt.sav"); check "save/load round trip" "GTD_HASH $H1" "$L"
 
