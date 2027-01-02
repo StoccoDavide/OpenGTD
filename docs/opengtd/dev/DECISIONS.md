@@ -979,6 +979,11 @@ module `src/grid/grid_events.{h,cpp}` and the *Contracts and Events* window
   balance test (gas plants, loan at its maximum in year 2) was made insolvent by the 2022 gas shock
   (fuel bill x4) before the player could react. The shocks are also milder than history (oil +100 %
   and +60 %, coal +40 %, gas +150 %): they should cost a season's profit, not the company.
+- **Mild weather spikes**: a first version with +15-25 % cold snaps made the regulator fine the
+  2020 balance game for every spike (about £80k a year) and pushed its money below zero; spikes are
+  now +5-12 % in winter and +3-10 % in summer, about what a real cold snap adds to a winter peak,
+  and less frequent (1 in 4 winter months, 1 in 5 summer months). Events stay on in the balance
+  games (they are the default game); their determinism references were regenerated.
 - **None in tutorials and scenarios** (`_grid_state.scenario != None`), none in the title game,
   and a game setting `economy.grid_events` (default on, *Environment > Authorities*, saved from
   `GridEvents`) turns new offers off.

@@ -356,7 +356,7 @@ L=$(run regress_losses 5 4242 tests/headless/regress_losses -g -t 2015); check "
 L=$(run events_play 7000 4242 tests/headless/events_play -g); check "events: reward, penalty, decline, lapse, spike and hedge rules" "GTD_EVENTS_SELFTEST PASS" "$L"
 R=$(awk '/GTD_EVENT_RESPOND .* ok/ { n++ } /GTD_EVENT_BUILD PASS/ { built = 1 }
 	/GTD_EVENT id=/ { delete e; for (i = 2; i <= NF; i++) { split($i, kv, "="); e[kv[1]] = kv[2] } st[e["id"]] = e["status"]; rew[e["id"]] = e["reward"]; pen[e["id"]] = e["penalty"]; kind[e["id"]] = e["kind"]; cost[e["id"]] = e["cost"] }
-	/GTD_EVENTS date=/ { for (i = 2; i <= NF; i++) { split($i, kv, "="); v[kv[1]] = kv[2] } last += v["contracts_last"]; if (v["demand_permille"] >= 1150) spike++ }
+	/GTD_EVENTS date=/ { for (i = 2; i <= NF; i++) { split($i, kv, "="); v[kv[1]] = kv[2] } last += v["contracts_last"]; if (v["demand_permille"] >= 1050) spike++ }
 	END { met = 0; missed = 0; declined = 0; want = 0; option = 0
 		for (id in st) {
 			if (kind[id] >= 5) { if (st[id] == 2 && cost[id] > 0) { option++; want += cost[id] } continue }

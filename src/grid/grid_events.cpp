@@ -756,14 +756,14 @@ static void GridEventsWeather(GridEventKind force = GridEventKind::End)
 	GridEventKind kind;
 	uint16_t permille;
 	if (force == GridEventKind::ColdSnap || (force == GridEventKind::End && (month == 11 || month <= 1))) {
-		if (force == GridEventKind::End && GridEventRandom(3) != 0) return;
-		kind = GridEventKind::ColdSnap;
-		permille = static_cast<uint16_t>(1150 + GridEventRandom(101));
-	} else if (force == GridEventKind::HeatWave || (force == GridEventKind::End && month >= 5 && month <= 7 && year >= 1960)) {
 		if (force == GridEventKind::End && GridEventRandom(4) != 0) return;
+		kind = GridEventKind::ColdSnap;
+		permille = static_cast<uint16_t>(1050 + GridEventRandom(71));
+	} else if (force == GridEventKind::HeatWave || (force == GridEventKind::End && month >= 5 && month <= 7 && year >= 1960)) {
+		if (force == GridEventKind::End && GridEventRandom(5) != 0) return;
 		kind = GridEventKind::HeatWave;
 		/* Air conditioning makes summer peaks steeper in later eras. */
-		permille = static_cast<uint16_t>((year < 1980 ? 1050 : 1100) + GridEventRandom(year < 1980 ? 51 : 101));
+		permille = static_cast<uint16_t>((year < 1980 ? 1030 : 1050) + GridEventRandom(year < 1980 ? 31 : 51));
 	} else {
 		return;
 	}
