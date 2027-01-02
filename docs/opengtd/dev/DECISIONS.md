@@ -974,6 +974,11 @@ module `src/grid/grid_events.{h,cpp}` and the *Contracts and Events* window
   map generation seed), not from the grid generator of `grid_weather.cpp`. Drawing from the grid
   generator would shift every storm and outage of every game, so every existing deterministic
   test and balance run would change just because events exist.
+- **Fuel shocks spare young companies**: a grid less than 3 years old buys on long-term fuel
+  contracts, so a shock neither reaches it nor is offered to it. Without this the 2020 start of the
+  balance test (gas plants, loan at its maximum in year 2) was made insolvent by the 2022 gas shock
+  (fuel bill x4) before the player could react. The shocks are also milder than history (oil +100 %
+  and +60 %, coal +40 %, gas +150 %): they should cost a season's profit, not the company.
 - **None in tutorials and scenarios** (`_grid_state.scenario != None`), none in the title game,
   and a game setting `economy.grid_events` (default on, *Environment > Authorities*, saved from
   `GridEvents`) turns new offers off.

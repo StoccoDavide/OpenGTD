@@ -64,7 +64,8 @@ std::map<CompanyID, GridEventsCompany> _grid_events_companies;
 static constexpr int32_t GRID_EVENTS_RESPOND_DAYS = 60; ///< Days to answer an offer.
 static constexpr int32_t GRID_EVENTS_FIRST_OFFER_DAYS = 120; ///< Earliest first offer after a company's grid first supplies a town (plus up to 60 days).
 static constexpr int32_t GRID_EVENTS_INTERVAL_DAYS = 90; ///< Shortest interval between regular offers (plus up to 90 days, less for large grids).
-static constexpr int32_t GRID_EVENTS_WORLD_GRACE_DAYS = 365; ///< World events (weather, fuel shocks, standards) wait until a grid is this old.
+static constexpr int32_t GRID_EVENTS_WORLD_GRACE_DAYS = 365; ///< World events (weather, standards) wait until a grid is this old.
+static constexpr int32_t GRID_EVENTS_FUEL_CONTRACT_DAYS = 3 * 365; ///< A new company buys its fuel on long-term contracts: fuel shocks do not reach it before its grid is this old.
 static constexpr uint GRID_EVENTS_MAX_OPEN = 4; ///< Open offers and contracts of a company at most; further regular offers wait.
 static constexpr uint GRID_EVENTS_HISTORY = 12; ///< Finished events kept per company for the window.
 static constexpr uint16_t GRID_EVENTS_SERVED = 900; ///< Served share (permille) that counts as "supplied" for the connection contracts.
@@ -725,7 +726,7 @@ static void GridEventsCheckEmissionFine(GridEvent &e)
  * Companies that may get world event offers: qualifying grids at least a year old.
  * @return The companies.
  */
-static std::vector<CompanyID> GridEventsWorldCompanies(bool forced = false)
+static std::vector<CompanyID> GridEventsWorldCompanies(bool forced = false, int32_t grace = GRID_EVENTS_WORLD_GRACE_DAYS)
 {
 	std::vector<CompanyID> list;
 	const int32_t today = GridEventsToday();
@@ -737,7 +738,7 @@ static std::vector<CompanyID> GridEventsWorldCompanies(bool forced = false)
 		return list;
 	}
 	for (const auto &[cid, ec] : _grid_events_companies) {
-		if (ec.grid_since != 0 && today - ec.grid_since >= GRID_EVENTS_WORLD_GRACE_DAYS && GridEventsQualifies(cid)) list.push_back(cid);
+		if (ec.grid_since != 0 && today - ec.grid_since >= grace && GridEventsQualifies(cid)) list.push_back(cid);
 	}
 	return list;
 }
@@ -799,10 +800,10 @@ struct GridFuelShock {
 
 /** The historic fuel shocks: the 1973 and 1979 oil crises, the 1984 coal miners' strike, the 2022 gas crisis. */
 static const GridFuelShock _grid_fuel_shocks[] = {
-	{ 1973, 9, GridFuel::Oil, 2500, 6 },
-	{ 1979, 5, GridFuel::Oil, 1800, 8 },
-	{ 1984, 2, GridFuel::Coal, 1500, 12 },
-	{ 2022, 1, GridFuel::Gas, 3000, 9 },
+	{ 1973, 9, GridFuel::Oil, 2000, 6 },
+	{ 1979, 5, GridFuel::Oil, 1600, 8 },
+	{ 1984, 2, GridFuel::Coal, 1400, 12 },
+	{ 2022, 1, GridFuel::Gas, 2500, 9 },
 };
 
 /** Monthly check of the historic fuel shocks: announce, offer hedges, and end the shock. */
@@ -820,7 +821,7 @@ static void GridEventsFuelShocks()
 		g.fuel_step++;
 		/* A game started later skips the shocks that are over; without any old enough grid the shock passes unnoticed. */
 		if (month >= at + 1 + s.months || g.shock_fuel != 0) continue;
-		std::vector<CompanyID> companies = GridEventsWorldCompanies();
+		std::vector<CompanyID> companies = GridEventsWorldCompanies(false, GRID_EVENTS_FUEL_CONTRACT_DAYS);
 		if (companies.empty()) continue;
 		g.shock_fuel = to_underlying(s.fuel);
 		g.shock_start = today + 30;
@@ -1057,6 +1058,9 @@ Fix GridEventsAdjustFuelCost(const GridPlant *p, Fix cost)
 	const int32_t today = GridEventsToday();
 	if (today < g.shock_start || today >= g.shock_end || to_underlying(GridEventsPlantFuel(p)) != g.shock_fuel) return cost;
 	if (GridEventsActiveOption(p->owner, GridEventKind::FuelShock) != nullptr) return cost;
+	/* Young companies still buy on their long-term fuel contracts. */
+	auto it = _grid_events_companies.find(p->owner);
+	if (it == _grid_events_companies.end() || it->second.grid_since == 0 || today - it->second.grid_since < GRID_EVENTS_FUEL_CONTRACT_DAYS) return cost;
 	return cost * g.shock_permille / 1000;
 }
 
@@ -1520,8 +1524,17 @@ static bool ConGridEventsSelftest(std::span<std::string_view> argv)
 	if (GridEventsAdjustDemand(FixFromInt(1000)) != FixFromInt(1200)) err = "demand spike";
 	_grid_events_state.weather_start = today + 1;
 	if (GridEventsAdjustDemand(FixFromInt(1000)) != FixFromInt(1000)) err = "demand before the spike";
+	const GridEventsCompany saved_company = _grid_events_companies[c];
+	_grid_events_companies[c].grid_since = today - GRID_EVENTS_FUEL_CONTRACT_DAYS - 1;
 	for (const GridPlant *p : GridPlant::Iterate()) {
 		if (p->owner != c || GridEventsPlantFuel(p) == GridFuel::None) continue;
+		_grid_events_companies[c].grid_since = today - 1;
+		_grid_events_state.shock_fuel = to_underlying(GridEventsPlantFuel(p));
+		_grid_events_state.shock_start = today;
+		_grid_events_state.shock_end = today + 1;
+		_grid_events_state.shock_permille = 2000;
+		if (GridEventsAdjustFuelCost(p, FixFromInt(10)) != FixFromInt(10)) err = "fuel shock on a young company";
+		_grid_events_companies[c].grid_since = today - GRID_EVENTS_FUEL_CONTRACT_DAYS - 1;
 		_grid_events_state.shock_fuel = to_underlying(GridEventsPlantFuel(p));
 		_grid_events_state.shock_start = today;
 		_grid_events_state.shock_end = today + 1;
@@ -1535,6 +1548,7 @@ static bool ConGridEventsSelftest(std::span<std::string_view> argv)
 		break;
 	}
 	_grid_events_state = saved;
+	_grid_events_companies[c] = saved_company;
 
 	/* Remove the synthetic events and their bookings again. */
 	std::erase_if(_grid_events, [&](const GridEvent &e) { return e.id >= did; });
