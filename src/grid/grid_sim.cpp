@@ -120,9 +120,9 @@ bool GridIsPowerStation(const Industry *ind)
 
 /** One electrical branch: a chain of spans between two buses. */
 struct GridTopoBranch {
-	uint32_t bus_a; ///< First bus.
-	uint32_t bus_b; ///< Second bus.
-	uint32_t length; ///< Total length in tiles.
+	uint32_t bus_a = 0; ///< First bus.
+	uint32_t bus_b = 0; ///< Second bus.
+	uint32_t length = 0; ///< Total length in tiles.
 	uint64_t reactance = 0; ///< Sum of length times the reactance per tile (permille of a standard line) of the spans.
 	Fix rating = 0; ///< Lowest thermal limit of the spans in MW.
 	std::vector<std::pair<GridSpanID, bool>> spans; ///< Spans and whether they point from bus_a to bus_b.
@@ -1121,7 +1121,7 @@ void GridBuildStructureLines(TileIndex tile, std::vector<std::string> &lines)
 	if (type == INVALID_OBJECT_TYPE) return;
 
 	if (type == OBJECT_SUBSTATION || type == OBJECT_PYLON) {
-		Fix load, served, gen;
+		Fix load = 0, served = 0, gen = 0;
 		if (GridGetBusHour(tile, load, served, gen)) {
 			lines.push_back(GetString(STR_GRID_STRUCTURE_BUS, FixToInt(load), FixToInt(served), FixToInt(gen)));
 		} else if (type == OBJECT_SUBSTATION) {

@@ -171,7 +171,7 @@ void GridOnMonthRegulator()
 
 	for (auto &[cid, cs] : _grid_companies) {
 		if (!Company::IsValidID(cid)) continue;
-		uint64_t population;
+		uint64_t population = 0;
 		uint saidi = GridCompanySaidi(cid, population);
 		GridMonthStats &st = cs.cur_stats;
 		st.saidi = static_cast<uint16_t>(saidi);

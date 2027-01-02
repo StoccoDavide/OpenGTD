@@ -7,7 +7,11 @@ FAIL=0
 S="$ROOT/run/tests/scripts"
 mkdir -p "$S"
 check() { # name, pattern, log
-	if grep -q "$2" "$3"; then echo "PASS $1"; else echo "FAIL $1"; FAIL=1; grep "GTD_" "$3" | sed 's/.*GTD_/  GTD_/' | tail -5; fi
+	if grep -q "$2" "$3"; then echo "PASS $1"; else echo "FAIL $1"; FAIL=1; grep "GTD_" "$3" | sed 's/.*GTD_/  GTD_/' | tail -5; diag "$3"; fi
+}
+diag() { # log: on a failure, the last lines of the run that are not grid test output (errors, crash, exit code)
+	grep -v "GTD_[A-Z_]* " "$1" | tail -4 | sed 's/^/  | /'
+	grep "GTD_EXIT" "$1" | sed 's/^/  | /'
 }
 run() { # name ticks seed script-or-dir [args]
 	N="$1"; shift
@@ -20,6 +24,10 @@ printf 'gtd_company\ngtd_selftest\ngtd_hash\nsave rt\n' > "$S/selftest.scr"
 L=$(run selftest 30 4242 "$S/selftest.scr" -g); check "build/demolish selftest" "GTD_SELFTEST PASS" "$L"
 H1=$(grep GTD_HASH "$L" | sed 's/.*GTD_HASH //' | cut -d' ' -f1)
 [ -n "$H1" ] || { echo "FAIL no hash from selftest"; FAIL=1; H1=missing; }
+# Every run ends with its exit code, so a crash or a missing binary is visible instead of a silent empty log.
+check "run reports its exit code" "^GTD_EXIT rc=0$" "$L"
+OPENGTD_BIN="$ROOT/run/tests/no_such_binary" tools/headless_run.sh no_binary 1 1 "$S/selftest.scr" > run/tests/no_binary.log 2>&1
+check "missing binary reported" "^GTD_EXIT rc=127 " run/tests/no_binary.log
 printf 'gtd_hash\n' > "$S/hash.scr"
 L=$(run roundtrip 1 4242 "$S/hash.scr" -g "$ROOT/run/tests/selftest/save/rt.sav"); check "save/load round trip" "GTD_HASH $H1" "$L"
 
@@ -167,7 +175,7 @@ L=$(run linetest 30 4242 tests/headless/linetest -g); check "line types build, s
 check "every line type built" "GTD_LINETYPES light=[1-9][0-9]* standard=[1-9][0-9]* heavy=[1-9][0-9]* cable=[1-9][0-9]*" "$L"
 HL=$(grep GTD_HASH "$L" | tail -1 | sed 's/.*GTD_HASH //' | cut -d' ' -f1)
 TL=$(grep GTD_LINETYPES "$L" | tail -1 | sed 's/.*GTD_LINETYPES //')
-[ -n "$HL" ] || { echo "FAIL no hash from line type test"; FAIL=1; HL=missing; }
+[ -n "$HL" ] || { echo "FAIL no hash from line type test"; FAIL=1; HL=missing; diag "$L"; }
 printf 'gtd_hash\ngtd_linetypes\n' > "$S/linetypes.scr"
 L=$(run linetest_rt 1 4242 "$S/linetypes.scr" -g "$ROOT/run/tests/linetest/save/linetest.sav"); check "line types save/load round trip" "GTD_HASH $HL" "$L"
 check "line types restored" "GTD_LINETYPES $TL" "$L"

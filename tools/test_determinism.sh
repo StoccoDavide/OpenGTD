@@ -8,15 +8,18 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 SEED="${1:-4242}"; TICKS="${2:-12000}"
 cd "$ROOT"
 rm -rf run/tests/det1 run/tests/det2 run/tests/det3
-tools/headless_run.sh det1 "$TICKS" "$SEED" tests/headless/sim -g 2>&1 | grep "GTD_HASH" | sed 's/.*GTD_HASH/GTD_HASH/' > run/tests/det1.hashes
-tools/headless_run.sh det2 "$TICKS" "$SEED" tests/headless/sim -g 2>&1 | grep "GTD_HASH" | sed 's/.*GTD_HASH/GTD_HASH/' > run/tests/det2.hashes
+tools/headless_run.sh det1 "$TICKS" "$SEED" tests/headless/sim -g > run/tests/det1.log 2>&1 || true
+grep "GTD_HASH" run/tests/det1.log | sed 's/.*GTD_HASH/GTD_HASH/' > run/tests/det1.hashes
+tools/headless_run.sh det2 "$TICKS" "$SEED" tests/headless/sim -g > run/tests/det2.log 2>&1 || true
+grep "GTD_HASH" run/tests/det2.log | sed 's/.*GTD_HASH/GTD_HASH/' > run/tests/det2.hashes
 if ! cmp -s run/tests/det1.hashes run/tests/det2.hashes; then echo "FAIL: same seed gives different hashes"; diff run/tests/det1.hashes run/tests/det2.hashes | head; exit 1; fi
 N=$(wc -l < run/tests/det1.hashes)
-[ "$N" -ge 4 ] || { echo "FAIL: too few monthly hashes ($N)"; exit 1; }
+[ "$N" -ge 4 ] || { echo "FAIL: too few monthly hashes ($N)"; tail -5 run/tests/det1.log; exit 1; }
 # Pick the second dated save and resume from it.
 SAVE="$ROOT/$(ls run/tests/det1/save/gtd_*.sav | sort | sed -n 2p)"
 DATE=$(basename "$SAVE" .sav | sed 's/gtd_//')
-tools/headless_run.sh det3 "$TICKS" "$SEED" tests/headless/resume -g "$SAVE" 2>&1 | grep "GTD_HASH" | sed 's/.*GTD_HASH/GTD_HASH/' > run/tests/det3.hashes
+tools/headless_run.sh det3 "$TICKS" "$SEED" tests/headless/resume -g "$SAVE" > run/tests/det3.log 2>&1 || true
+grep "GTD_HASH" run/tests/det3.log | sed 's/.*GTD_HASH/GTD_HASH/' > run/tests/det3.hashes
 # Every hash line of run 3 must appear in run 1 (same date, same hash) until run 1 ends.
 FAIL=0
 MATCHED=0

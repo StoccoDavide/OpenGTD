@@ -303,7 +303,7 @@ Fix GridDemandDailyPeakNow()
 void GridBuildDemandLines(std::vector<std::string> &lines)
 {
 	const int32_t year = TimerGameCalendar::year.base();
-	uint peak_hour;
+	uint peak_hour = 0;
 	Fix peak = GridDemandDailyPeakAt(year, TimerGameCalendar::month, GridClimate(), &peak_hour);
 	Fix sum = 0;
 	for (uint h = 0; h < GRID_HOURS_PER_DAY; h++) sum += GridDemandCurveNow(h);
