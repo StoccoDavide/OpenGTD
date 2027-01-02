@@ -101,7 +101,7 @@ the overview.
 | **Line type** (dropdown) | Selects the line type built by the line tool, the planner and *Rebuild*. Each entry shows capacity, price per tile and longest span: **Light line**, **Standard line**, **Heavy double circuit**, **Underground cable** (section 6). |
 | **Rebuild** (9) | Rebuilds a span as the selected line type: click both ends. An upgrade costs the difference of the build prices; a change to a cheaper type costs a tenth of the old line's price. |
 | **Wind** (5), **Solar** (6), **Battery** (7) | Build a wind turbine (6 MW), a solar farm (5 MW) or a battery (20 MW, 80 MWh). In free play they are available from 1980, 2000 and 2010. They connect to your closest substation within 6 tiles. |
-| **Plant** (P) | Opens the list of power station technologies (section 7): capacity, build price, fuel and CO2 per MWh of those available this year; the others are greyed with their first year. Pick one, then click the site. |
+| **Plant** (P) | Opens the *Power Stations* window (section 7): every technology with a picture, capacity, build cost, running cost per MWh, yearly O&M, levelised cost, CO2 and outage rate; the ones not yet invented are greyed with their first year. Click one, then click the site: the tile under the cursor turns red where the siting rules refuse the plant, and the window says why. |
 | **Planner** (8) | Click two of your substations: the planner proposes three routes (section 17). |
 | **Interconnector** (0) | Click one of your substations within 6 tiles of the map edge to build an interconnector to the neighbouring grid or raise its capacity (100, 250, 500 MW); Ctrl+click lowers it by one level, and lowering level 1 removes it (section 8). |
 | **Probe** (I) | Click a substation, pylon, power plant or line to open a live window with phase angles, line flows, heating and frequency there (section 4). While the probe is active, hovering a line shows its flow and angle difference. |
@@ -142,8 +142,11 @@ substations at its ends are still subject to the opposition rules).
   structure, **Shift - / Shift +** change its phase shift by 20 mrad (section 16). The
   location button scrolls the map to the structure.
 
-The structure window of a plant you built shows its output and capacity, fuel, efficiency
-and fuel cost per MWh, minimum output, ramp rate, CO2 per MWh, governor and yearly
+The structure window of a plant you built starts with a card: its picture, the figures of its
+technology from the *Power Stations* window (build cost, running cost per MWh, yearly O&M,
+levelised cost, CO2, outage rate) and its status now (output, stored energy, or a failed unit
+or planned maintenance with the days left). Below it: output and capacity, fuel, efficiency and
+fuel cost per MWh, minimum output, ramp rate, CO2 per MWh, governor and yearly
 maintenance.
 
 ![Structure window of a nuclear plant built by the player](img/plant_nuclear.png)
@@ -152,19 +155,23 @@ maintenance.
 
 ![The grid overview](img/overview.png)
 
-The first three lines are the key figures, coloured green (fine), orange (watch it) or red
-(act now):
+At the top, four sections show the key figures, coloured green (fine), orange (watch it) or
+red (act now), each with a small line of its last 12 months. Click a section to open its page
+of the statistics graph.
 
-- **Reliability** over the last 12 months (green from 99%, orange from 90%); the
-  **generation** of the last hour, your **firm capacity** (all plants except wind and solar)
-  and the **spare** firm capacity (green with 15% of the generation or more, orange from 5%).
-- **Money**, and the **grid result** (electricity sales minus fuel, maintenance, penalties,
-  carbon price and regulator) of this month and last month.
-- **CO2** per MWh generated last month, the **regulator**'s last verdict, and the supplied
-  town with the **highest opposition** (green below 30%, red from 60%, when it refuses
-  construction).
+- **Supply**: **reliability** over the last 12 months (green from 99%, orange from 90%), the
+  **spare** firm capacity (firm: all plants except wind and solar; green with 15% of the
+  generation or more, orange from 5%) and the units out of service now (red for a failure,
+  orange for planned maintenance). Line: the served share of the demand.
+- **Money**: the **grid result** (electricity sales minus fuel, maintenance, penalties, carbon
+  price and regulator) of last month and this month, and your cash. Line: the monthly result.
+- **Environment**: **CO2** per MWh generated last month and over 12 months (green within the
+  current target, red above it) and the target. Line: the monthly CO2 intensity.
+- **Regulator**: the **regulator**'s last verdict, your **licence strikes** (out of 12, when
+  the licence is revoked) and the supplied town with the **highest opposition** (green below
+  30%, red from 60%, when it refuses construction). Line: the blackout minutes per customer.
 
-Below them:
+Below them, the details in the same four groups:
 
 - Substations, pylons, spans (total length, tripped), wind/solar/battery counts and your
   power stations (count and MW).
@@ -442,13 +449,29 @@ mine or oil well within 24 tiles pays 60% of the market price for that fuel.
 
 ### Building your own (*Plant*, hotkey P)
 
-A game needs no map power station: you can build and own your generation. Pick a
-technology in the *Plant* list, then click the site. The list shows capacity, build price,
-fuel and CO2; technologies not yet invented are greyed with their first year.
+A game needs no map power station: you can build and own your generation. *Plant* opens the
+*Power Stations* window: click a technology, then the site (closing the window ends the tool).
+Each row shows the plant as it looks on the map, its capacity, build cost, running cost per MWh
+(fuel, carbon price and variable maintenance at today's market prices), fixed maintenance per
+year, **levelised cost** per MWh, CO2 per MWh and forced outage rate; technologies not yet
+invented are greyed with their first year. The panel on the right explains the selected one:
+the running cost split into fuel, carbon and maintenance, the cheaper local fuel near a mine or
+well, outages and planned maintenance, the siting rules and the assumptions of the levelised
+cost. While you place a plant, the tile under the cursor turns red where its siting rules
+refuse it (water, river, height, nearby towns), and the bottom line of the window says why.
+
+The **levelised cost** is the average cost of one MWh over the plant's life: the build cost
+repaid at your loan interest over 25 years, plus the fixed maintenance, spread over the energy
+of a typical year, plus the running cost. The typical year assumes a load factor: coal 70%,
+combined cycle 60%, oil 30%, open cycle gas 10% (peaks), hydro 50% (its daily water), nuclear
+88% (its availability), wind 20.5% and solar 16%. Compare it with the tariff per MWh: a plant
+that runs less than assumed costs more per MWh. Storage shows its cost per MWh released at one
+cycle a day instead (the charging energy comes on top). Costs per MWh are shown with pence,
+because a game that starts in 1950 counts in 1950 pounds (section 10).
 
 ![Player-built plants on a 2020 map: coal, oil, gas, hydro, nuclear, pumped hydro, wind, solar and a battery between a river and a lake](img/plants.png)
 
-![The Plant list of the toolbar in 2020: every technology with capacity, build price, fuel and CO2](img/plant_picker.png)
+![The Power Stations window in 2020: every technology with its picture and costs, the details of the combined cycle gas plant on the right](img/plant_picker.png)
 
 | Technology | MW | From | Fuel, efficiency | CO2 kg/MWh | Ramp per hour | Minimum output | Site | Build price (1950 £) |
 |---|---|---|---|---|---|---|---|---|
@@ -469,7 +492,7 @@ fuel and CO2; technologies not yet invented are greyed with their first year.
   (learning curve, free play only): wind 4 times in 1980, 2 times in 1990, 1.5 times in 2000,
   1.2 times in 2010; solar 8 times until 2000, 4 times in 2010, 1.6 times in 2015, 1.1 times
   in 2020; batteries 4 times until 2010, 2 times in 2015, 1.2 times in 2020 (interpolated by
-  year). The Plant list shows the price of the current year.
+  year). The *Power Stations* window shows the price of the current year.
 - Prices are at the start of a 1950 game with medium construction costs, before inflation
   (full table with maintenance: [ECONOMICS.md](ECONOMICS.md)). Water is sea, lake, river or
   canal.

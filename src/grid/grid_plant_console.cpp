@@ -30,6 +30,7 @@
 #include "../misc_cmd.h"
 #include "../signs_cmd.h"
 #include "../window_gui.h"
+#include "../window_func.h"
 #include "../widgets/grid_widget.h"
 #include "grid_gui.h"
 #include "grid.h"
@@ -911,13 +912,16 @@ static bool ConGridPlants(std::span<std::string_view> argv)
 static bool ConGridPlantWindows(std::span<std::string_view> argv)
 {
 	if (argv.size() < 2) {
-		IConsolePrint(CC_HELP, "Open plant windows (for screenshots). Usage: 'gtd_plantwindow picker' or 'gtd_plantwindow <coal|oil|ocgt|ccgt|hydro|nuclear|pumped|wind|solar|battery>' (structure window of the first such plant).");
+		IConsolePrint(CC_HELP, "Open plant windows (for screenshots). Usage: 'gtd_plantwindow picker [<technology>]' (the power station picker, with a technology selected), 'gtd_plantwindow pickerlist' (open the picker and report its rows) or 'gtd_plantwindow <coal|oil|ocgt|ccgt|hydro|nuclear|pumped|wind|solar|battery>' (structure window of the first such plant).");
 		return true;
 	}
-	if (argv[1] == "picker") {
-		Window *w = ShowGridToolbar();
+	if (argv[1] == "picker" || argv[1] == "pickerlist") {
+		ShowGridToolbar();
+		Window *w = FindWindowById(WindowClass::GridToolbar, 0);
 		if (w == nullptr) return false;
-		w->OnClick({}, WID_GRT_PLANT, 1);
+		if (FindWindowById(WindowClass::GridPlantPicker, 0) == nullptr) w->OnClick({}, WID_GRT_PLANT, 1);
+		if (argv[1] == "pickerlist") return GridReportPlantPicker();
+		if (argv.size() > 2) return GridSelectPickerPlant(GridPlantTypeFromName(argv[2]));
 		return true;
 	}
 	GridPlantType type = GridPlantTypeFromName(argv[1]);

@@ -328,10 +328,16 @@ int GridGetSpanLoadingPercent(const GridSpan *s)
  * Build the text lines of the grid overview for a company.
  * @param company Company to describe.
  * @param lines Output lines.
+ * @param[out] sections When given, the section of each line (same length as \a lines).
  */
-void GridBuildOverviewLines(CompanyID company, std::vector<std::string> &lines)
+void GridBuildOverviewLines(CompanyID company, std::vector<std::string> &lines, std::vector<GridOverviewSection> *sections)
 {
+	/* Lines added since the last call belong to the given section. */
+	auto section = [&](GridOverviewSection s) {
+		if (sections != nullptr) sections->resize(lines.size(), s);
+	};
 	GridBuildKpiLines(company, lines);
+	section(GridOverviewSection::Summary);
 	uint counts[OBJECT_GRID_LAST - OBJECT_GRID_FIRST + 1] = {};
 	for (const Object *o : Object::Iterate()) {
 		if (!IsGridObjectType(o->type) || GetTileOwner(o->location.tile) != company) continue;
@@ -367,17 +373,23 @@ void GridBuildOverviewLines(CompanyID company, std::vector<std::string> &lines)
 	for (const auto &[tile, ic] : _grid_interconnectors) {
 		if (ic.owner == company) has_interconnector = true;
 	}
+	section(GridOverviewSection::Supply);
 	if (has_interconnector) {
 		uint hour = _grid_state.last_hour < GRID_HOURS_PER_DAY ? _grid_state.last_hour : 0;
 		lines.push_back(GetString(STR_GRID_OVERVIEW_MARKET, GridFormatSmallMoney(GridMarketPrice(hour)), GridFormatSmallMoney(GridThermalMarginalCost())));
 	}
+	section(GridOverviewSection::Money);
 	GridBuildDemandLines(lines);
+	section(GridOverviewSection::Supply);
 	if (Company::IsValidID(company)) {
 		GridBuildEconomyLines(company, lines);
+		section(GridOverviewSection::Money);
 		GridBuildCarbonLines(company, lines);
+		section(GridOverviewSection::Environment);
 		GridBuildRegulatorLines(company, lines);
 		GridBuildScoreLines(company, lines);
 	}
+	section(GridOverviewSection::Regulator);
 }
 
 static bool _grid_topology_dirty = true; ///< The electrical topology must be rebuilt (not saved; derived data).

@@ -161,6 +161,7 @@ Fix GridMonthlyOM(GridPriceItem item, int64_t units = 1);
 Fix GridFuelCostPerMWh(GridFuel fuel, int32_t year, uint efficiency_permille = 0);
 uint GridSteamEfficiency(int32_t year);
 uint GridPlantEfficiency(const GridPlant *p);
+uint GridPlantTypeEfficiency(GridPlantType type, int32_t year);
 Fix GridPlantFuelCost(const GridPlant *p);
 
 #endif /* GRID_PRICES_H */

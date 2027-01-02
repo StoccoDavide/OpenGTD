@@ -20,6 +20,7 @@
 #include "../terraform_gui.h"
 #include "../object_map.h"
 #include "../object_base.h"
+#include "../town.h"
 #include "../landscape.h"
 #include "../zoom_func.h"
 #include "../gfx_func.h"
@@ -48,6 +49,9 @@
 #include "grid_line_types.h"
 #include "grid_interconnector.h"
 #include "grid_plant_types.h"
+#include "grid_carbon.h"
+#include "grid_console.h"
+#include "../timer/timer_game_calendar.h"
 
 #include "../table/strings.h"
 #include "../table/sprites.h"
@@ -130,6 +134,7 @@ static bool GridIsVisible(Point a, Point b, const DrawPixelInfo *dpi, int margin
 struct GridStructurePainter {
 	Coord3D<int32_t> origin; ///< World coordinates of the north corner of the tile at its highest height.
 	ZoomLevel zoom; ///< Zoom level.
+	Point offset{}; ///< Added to every drawing position (window drawing; 0 in the viewport).
 
 	/**
 	 * Drawing position of a point of the tile.
@@ -138,7 +143,11 @@ struct GridStructurePainter {
 	 * @param z Height above the tile (world pixels).
 	 * @return Drawing position.
 	 */
-	Point P(int x, int y, int z) const { return ViewportProceduralPoint(this->origin.x + x, this->origin.y + y, this->origin.z + z, this->zoom); }
+	Point P(int x, int y, int z) const
+	{
+		Point pt = ViewportProceduralPoint(this->origin.x + x, this->origin.y + y, this->origin.z + z, this->zoom);
+		return { pt.x + this->offset.x, pt.y + this->offset.y };
+	}
 
 	/**
 	 * Length in world pixels as drawing pixels, at least one.
@@ -374,6 +383,60 @@ static void DrawGridStructurePiece(const ViewportProceduralSprite &ps, ZoomLevel
 	}
 }
 
+static constexpr int GRID_ICON_HEIGHT = 60; ///< Height above the ground that a plant picture shows, in world pixels (the blades of a wind turbine).
+
+/**
+ * Size of the picture of a plant on one tile.
+ * @param zoom Zoom level of the picture.
+ * @return Width and height in pixels.
+ */
+static Dimension GridPlantIconSize(ZoomLevel zoom)
+{
+	return { static_cast<uint>(UnScaleByZoom(RemapCoords(0, TILE_SIZE, 0).x * 2, zoom)), static_cast<uint>(UnScaleByZoom(RemapCoords(TILE_SIZE, TILE_SIZE, -GRID_ICON_HEIGHT).y, zoom)) };
+}
+
+/**
+ * Zoom level of small plant pictures (lists): one step out from the interface zoom.
+ * @return Zoom level.
+ */
+static ZoomLevel GridSmallIconZoom()
+{
+	return static_cast<ZoomLevel>(std::min<int>(to_underlying(_gui_zoom) + 1, to_underlying(ZoomLevel::Max)));
+}
+
+/**
+ * Draw the picture of a player-built plant in a window: its ground and base set building, and its
+ * procedurally drawn parts, as on the map, in the local company's colour.
+ * @param object Object type of the plant.
+ * @param r Rectangle of the picture, as large as #GridPlantIconSize.
+ * @param zoom Zoom level of the picture.
+ */
+static void DrawGridPlantIcon(ObjectType object, const Rect &r, ZoomLevel zoom)
+{
+	extern const DrawTileSpriteSpan _objects[];
+	/* North corner of the tile: centred, with the structure's height above it. */
+	const int x = (r.left + r.right + 1) / 2;
+	const int y = r.top + UnScaleByZoom(RemapCoords(0, 0, -GRID_ICON_HEIGHT).y, zoom);
+	const bool company = Company::IsValidID(_local_company);
+	const PaletteID palette = company ? GetCompanyPalette(_local_company) : PAL_NONE;
+	const Colours colour = company ? Company::Get(_local_company)->colour : Colours::Grey;
+
+	const DrawTileSprites &dts = _objects[object];
+	DrawSprite(dts.ground.sprite, PAL_NONE, x, y, nullptr, zoom);
+	for (const DrawTileSeqStruct &dtss : dts.GetSequence()) {
+		Point pt = RemapCoords(dtss.origin.x, dtss.origin.y, dtss.origin.z);
+		DrawSprite(dtss.image.sprite, palette, x + UnScaleByZoom(pt.x, zoom), y + UnScaleByZoom(pt.y, zoom), nullptr, zoom);
+	}
+
+	GridStructurePainter p{ { 0, 0, 0 }, zoom, { x, y } };
+	switch (object) {
+		case OBJECT_WIND_TURBINE: DrawGridWindTurbine(p, colour, 1); break;
+		case OBJECT_SOLAR_FARM: DrawGridSolarFarm(p, colour); break;
+		case OBJECT_BATTERY: DrawGridBattery(p, colour); break;
+		default: DrawGridPowerPlant(p, object, colour); break;
+	}
+}
+
 /**
  * Add the procedurally drawn structure of a wind turbine, solar farm or battery tile (no base set sprite exists),
  * depth sorted like a sprite. Called from the tile drawing of objects.
@@ -507,11 +570,15 @@ void CcGridBuildLine(Commands, const CommandCost &result, TileIndex, TileIndex t
 	_grid_line_start = tile_b;
 }
 
+/** Result of the siting check of the tile under the cursor while placing a plant (client side only; empty when none). */
+static std::string _grid_plant_site_status;
+
 /** Power grid construction toolbar. */
 struct GridToolbarWindow : Window {
 	WidgetID last_user_action = INVALID_WIDGET; ///< Last started user action.
 	ObjectType plant_object = INVALID_OBJECT_TYPE; ///< Object type of the power plant chosen in the Plant picker.
 	TileIndex last_cursor_tile = INVALID_TILE; ///< Tile under the cursor at the last mouse loop, for the rubber band.
+	TileIndex site_tile = INVALID_TILE; ///< Tile of the last siting check of the Plant tool.
 
 	GridToolbarWindow(WindowDesc &desc, WindowNumber window_number) : Window(desc)
 	{
@@ -599,7 +666,17 @@ struct GridToolbarWindow : Window {
 				break;
 
 			case WID_GRT_PLANT:
-				ShowDropDownList(this, this->BuildPlantList(), this->plant_object, WID_GRT_PLANT);
+				/* As the object tool: the button builds the plant chosen in the picker, and opens the picker. */
+				if (this->IsWidgetLowered(WID_GRT_PLANT)) {
+					ResetObjectToPlace();
+					break;
+				}
+				if (!IsGridObjectType(this->plant_object) || !GridIsPlantTypeAvailable(GridPlantTypeForObject(this->plant_object))) this->plant_object = GridFirstAvailablePlantObject();
+				if (HandlePlacePushButton(this, WID_GRT_PLANT, SPR_CURSOR_TRANSMITTER, HT_RECT)) {
+					this->last_user_action = WID_GRT_PLANT;
+					this->site_tile = INVALID_TILE;
+				}
+				ShowGridPlantPicker();
 				break;
 
 			default: break;
@@ -607,23 +684,62 @@ struct GridToolbarWindow : Window {
 	}
 
 	/**
-	 * List of all plant technologies for the Plant picker: capacity, cost, fuel and CO2 of the
-	 * available ones; the others are greyed out with their unlock year.
-	 * @return The list; item values are object types.
+	 * Object type of the first technology that can be built this year.
+	 * @return The object type, or #INVALID_OBJECT_TYPE.
 	 */
-	DropDownList BuildPlantList() const
+	static ObjectType GridFirstAvailablePlantObject()
 	{
-		DropDownList list;
 		for (uint i = 0; i < to_underlying(GridPlantType::End); i++) {
 			const GridPlantTypeInfo &info = GetGridPlantTypeInfo(static_cast<GridPlantType>(i));
-			if (info.object == INVALID_OBJECT_TYPE) continue;
-			if (GridIsPlantTypeAvailable(info.type)) {
-				list.push_back(MakeDropDownListStringItem(GetString(STR_GRID_PLANT_PICKER_ITEM, info.name, info.capacity, GridGetStructureBuildCost(info.object), GridFuelName(info.fuel), info.co2), info.object));
-			} else {
-				list.push_back(MakeDropDownListStringItem(GetString(STR_GRID_PLANT_PICKER_ITEM_LOCKED, info.name, info.first_year), info.object, true));
-			}
+			if (info.object != INVALID_OBJECT_TYPE && GridIsPlantTypeAvailable(info.type)) return info.object;
 		}
-		return list;
+		return INVALID_OBJECT_TYPE;
+	}
+
+	/**
+	 * Build a plant of this technology with the next click on the map (from the plant picker).
+	 * @param object Object type of the plant.
+	 */
+	void SelectPlant(ObjectType object)
+	{
+		this->plant_object = object;
+		this->site_tile = INVALID_TILE;
+		if (this->last_user_action == WID_GRT_PLANT && this->IsWidgetLowered(WID_GRT_PLANT)) return; // Already placing: only the technology changes.
+		if (HandlePlacePushButton(this, WID_GRT_PLANT, SPR_CURSOR_TRANSMITTER, HT_RECT)) this->last_user_action = WID_GRT_PLANT;
+	}
+
+	/**
+	 * Whether the Plant tool is placing a plant.
+	 * @return True while the plant follows the cursor.
+	 */
+	bool IsPlacingPlant() const
+	{
+		return this->last_user_action == WID_GRT_PLANT && this->IsWidgetLowered(WID_GRT_PLANT);
+	}
+
+	/** Check the siting rules at the tile under the cursor: the selection turns red where the plant is not allowed. Reads the game state only. */
+	void UpdatePlantSiteCheck()
+	{
+		TileIndex tile = (_thd.pos.x >= 0 && _thd.pos.y >= 0) ? TileVirtXY(_thd.pos.x, _thd.pos.y) : INVALID_TILE;
+		if (tile != INVALID_TILE && !IsValidTile(tile)) tile = INVALID_TILE;
+		if (tile == this->site_tile) return;
+		this->site_tile = tile;
+		GridPlantType type = GridPlantTypeForObject(this->plant_object);
+		if (tile == INVALID_TILE || type == GridPlantType::End) {
+			_grid_plant_site_status.clear();
+			SetSelectionRed(false);
+		} else {
+			uint extra = 0;
+			CommandCost res = GridCheckPlantBuild(tile, this->plant_object, extra);
+			if (res.Succeeded()) {
+				_grid_plant_site_status = GetString(STR_GRID_PLANT_PICKER_SITE_OK, TileX(tile), TileY(tile), GetGridPlantTypeInfo(type).name);
+			} else {
+				EncodedString &msg = res.GetEncodedMessage();
+				_grid_plant_site_status = GetString(STR_GRID_PLANT_PICKER_SITE_BAD, TileX(tile), TileY(tile), GetGridPlantTypeInfo(type).name, msg.empty() ? GetString(res.GetErrorMessage()) : msg.GetDecodedString());
+			}
+			SetSelectionRed(res.Failed());
+		}
+		SetWindowWidgetDirty(WindowClass::GridPlantPicker, 0, WID_GPP_STATUS);
 	}
 
 	void UpdateWidgetSize(WidgetID widget, Dimension &size, const Dimension &padding, [[maybe_unused]] Dimension &fill, [[maybe_unused]] Dimension &resize) override
@@ -662,11 +778,6 @@ struct GridToolbarWindow : Window {
 
 	void OnDropdownSelect(WidgetID widget, int index, int) override
 	{
-		if (widget == WID_GRT_PLANT) {
-			this->plant_object = static_cast<ObjectType>(index);
-			if (HandlePlacePushButton(this, WID_GRT_PLANT, SPR_CURSOR_TRANSMITTER, HT_RECT)) this->last_user_action = WID_GRT_PLANT;
-			return;
-		}
 		if (widget != WID_GRT_LINE_TYPE) return;
 		GridLineType type = static_cast<GridLineType>(index);
 		if (!IsValidGridLineType(type)) return;
@@ -789,6 +900,9 @@ struct GridToolbarWindow : Window {
 	{
 		_grid_line_tool_active = false;
 		_grid_line_start = INVALID_TILE;
+		this->site_tile = INVALID_TILE;
+		_grid_plant_site_status.clear();
+		SetWindowWidgetDirty(WindowClass::GridPlantPicker, 0, WID_GPP_STATUS);
 		this->RaiseButtons();
 		MarkWholeScreenDirty();
 	}
@@ -796,6 +910,7 @@ struct GridToolbarWindow : Window {
 	void OnMouseLoop() override
 	{
 		if (this->last_user_action == WID_GRT_PROBE && this->IsWidgetLowered(WID_GRT_PROBE)) GridProbeHover(this);
+		if (this->IsPlacingPlant()) this->UpdatePlantSiteCheck();
 		if (!_grid_line_tool_active || _grid_line_start == INVALID_TILE) return;
 		TileIndex cursor = (_thd.pos.x >= 0 && _thd.pos.y >= 0) ? TileVirtXY(_thd.pos.x, _thd.pos.y) : INVALID_TILE;
 		if (cursor != this->last_cursor_tile) {
@@ -888,6 +1003,370 @@ Window *ShowGridToolbar()
 	return AllocateWindowDescFront<GridToolbarWindow>(_grid_toolbar_desc, 0);
 }
 
+/**
+ * The three lines of a technology in the plant picker, also shown on the card of a built plant:
+ * name and size; build, running and O&M cost; levelised cost, CO2 and outage rate (or why it cannot
+ * be built yet).
+ * @param type Technology.
+ * @param f Its figures this year.
+ * @return The lines.
+ */
+static std::array<std::string, 3> GridPlantRowLines(GridPlantType type, const GridPlantTypeFigures &f)
+{
+	const GridPlantTypeInfo &info = GetGridPlantTypeInfo(type);
+	const bool storage = GridPlantIsStorage(info.kind);
+	std::array<std::string, 3> text;
+	text[0] = storage ? GetString(STR_GRID_PLANT_PICKER_ROW_NAME_STORAGE, info.name, info.capacity, info.capacity * info.energy_hours) : GetString(STR_GRID_PLANT_PICKER_ROW_NAME, info.name, info.capacity);
+	text[1] = GetString(STR_GRID_PLANT_PICKER_ROW_COST, f.build_cost, GridFormatMoneyPerMWh(f.Running()), f.fixed_om);
+	if (!f.available) {
+		text[2] = GetString(STR_GRID_PLANT_PICKER_ROW_LOCKED, info.first_year);
+	} else if (storage) {
+		text[2] = GetString(STR_GRID_PLANT_PICKER_ROW_STORAGE, GridFormatMoneyPerMWh(f.lcoe), info.efficiency / 10);
+	} else {
+		const GridOutageData &d = GridPlantTypeOutageData(type);
+		text[2] = GetString(STR_GRID_PLANT_PICKER_ROW_LCOE, GridFormatMoneyPerMWh(f.lcoe), f.load_factor / 10, info.co2, d.forced_permille / 10, d.forced_permille % 10);
+	}
+	return text;
+}
+
+/**
+ * All figures of a technology for the details panel of the plant picker.
+ * @param type Technology.
+ * @param f Its figures this year.
+ * @param lines Output lines.
+ */
+static void GridBuildPlantTypeInfoLines(GridPlantType type, const GridPlantTypeFigures &f, std::vector<std::string> &lines)
+{
+	const GridPlantTypeInfo &info = GetGridPlantTypeInfo(type);
+	const bool storage = GridPlantIsStorage(info.kind);
+	if (f.available) {
+		lines.push_back(GetString(STR_GRID_PLANT_INFO_AVAILABLE));
+	} else if (TimerGameCalendar::year.base() > info.last_year) {
+		lines.push_back(GetString(STR_GRID_PLANT_INFO_RETIRED, info.last_year));
+	} else {
+		lines.push_back(GetString(STR_GRID_PLANT_INFO_LOCKED, info.first_year));
+	}
+	lines.push_back(storage ? GetString(STR_GRID_PLANT_INFO_CAPACITY_STORAGE, info.capacity, info.capacity * info.energy_hours, info.efficiency / 10) : GetString(STR_GRID_PLANT_INFO_CAPACITY, info.capacity));
+	lines.push_back(GetString(STR_GRID_PLANT_INFO_BUILD, f.build_cost));
+	lines.push_back(GetString(STR_GRID_PLANT_INFO_FIXED_OM, f.fixed_om));
+	if (info.fuel != GridFuel::None) {
+		lines.push_back(GetString(STR_GRID_PLANT_INFO_FUEL, GridFuelName(info.fuel), f.efficiency / 10));
+	} else if (!storage) {
+		lines.push_back(GetString(STR_GRID_PLANT_INFO_NO_FUEL));
+	}
+	lines.push_back(GetString(STR_GRID_PLANT_INFO_RUNNING, GridFormatMoneyPerMWh(f.Running()), GridFormatMoneyPerMWh(f.fuel), GridFormatMoneyPerMWh(f.carbon), GridFormatMoneyPerMWh(f.variable_om)));
+	if (info.fuel == GridFuel::Coal || info.fuel == GridFuel::Oil) {
+		lines.push_back(GetString(STR_GRID_PLANT_INFO_LOCAL_FUEL, GRID_LOCAL_FUEL_PERCENT, GridFuelName(info.fuel), GRID_LOCAL_FUEL_RADIUS));
+	}
+	if (storage) {
+		lines.push_back(GetString(STR_GRID_PLANT_INFO_STORAGE_COST, GridFormatMoneyPerMWh(f.lcoe)));
+	} else {
+		lines.push_back(GetString(STR_GRID_PLANT_INFO_LCOE, GridFormatMoneyPerMWh(f.lcoe), f.load_factor / 10, GRID_LCOE_LIFE_YEARS, f.interest));
+	}
+	lines.push_back(GetString(STR_GRID_PLANT_DETAIL_OPERATION, info.min_stable, info.ramp == 0 ? 100 : info.ramp, info.co2));
+	const GridOutageData &d = GridPlantTypeOutageData(type);
+	if (d.forced_permille > 0) {
+		lines.push_back(GetString(STR_GRID_PLANT_INFO_OUTAGES, d.forced_permille / 10, d.forced_permille % 10, (d.repair_hours + GRID_HOURS_PER_DAY - 1) / GRID_HOURS_PER_DAY, d.maintenance_days));
+	} else {
+		lines.push_back(GetString(STR_GRID_PLANT_INFO_NO_OUTAGES));
+	}
+	lines.push_back(GetString(STR_GRID_PLANT_INFO_SITE, GridPlantTypeSitingSummary(type)));
+}
+
+/** The technology last chosen in the plant picker (client side only). */
+static GridPlantType _grid_picker_selected = GridPlantType::End;
+
+/** Power station picker: every technology with its picture and decision figures this year; a click chooses it for the Plant tool. */
+struct GridPlantPickerWindow : Window {
+	/** One technology of the list. */
+	struct Row {
+		GridPlantType type; ///< Technology.
+		GridPlantTypeFigures figures; ///< Its figures this year.
+		std::array<std::string, 3> text; ///< Its lines in the list.
+	};
+	std::vector<Row> rows; ///< The technologies, in the order of the plant table.
+	Scrollbar *vscroll = nullptr; ///< Scrollbar of the list.
+	uint refresh_ticks = 0; ///< Ticks since the last refresh.
+
+	GridPlantPickerWindow(WindowDesc &desc, WindowNumber number) : Window(desc)
+	{
+		this->BuildRows();
+		if (_grid_picker_selected == GridPlantType::End || GetGridPlantTypeInfo(_grid_picker_selected).object == INVALID_OBJECT_TYPE) {
+			for (const Row &row : this->rows) {
+				if (!row.figures.available) continue;
+				_grid_picker_selected = row.type;
+				break;
+			}
+		}
+		this->CreateNestedTree();
+		this->vscroll = this->GetScrollbar(WID_GPP_SCROLLBAR);
+		this->vscroll->SetCount(this->rows.size());
+		this->FinishInitNested(number);
+	}
+
+	Point OnInitialPosition(int16_t sm_width, int16_t sm_height, int window_number) override
+	{
+		/* Below the toolbar, which it belongs to, when there is room. */
+		const Window *toolbar = FindWindowById(WindowClass::GridToolbar, 0);
+		if (toolbar == nullptr) return this->Window::OnInitialPosition(sm_width, sm_height, window_number);
+		return { Clamp(toolbar->left, 0, std::max(0, _screen.width - sm_width)), Clamp(toolbar->top + toolbar->height, 0, std::max(0, _screen.height - sm_height)) };
+	}
+
+	void Close(int data = 0) override
+	{
+		/* Closing the picker ends the Plant tool, as closing the object picker ends the object tool. */
+		GridToolbarWindow *toolbar = dynamic_cast<GridToolbarWindow *>(FindWindowById(WindowClass::GridToolbar, 0));
+		if (toolbar != nullptr && toolbar->IsPlacingPlant()) ResetObjectToPlace();
+		this->Window::Close(data);
+	}
+
+	/** Rebuild the rows with the figures of today. */
+	void BuildRows()
+	{
+		this->rows.clear();
+		for (uint i = 0; i < to_underlying(GridPlantType::End); i++) {
+			GridPlantType type = static_cast<GridPlantType>(i);
+			if (GetGridPlantTypeInfo(type).object == INVALID_OBJECT_TYPE) continue;
+			GridPlantTypeFigures f = GridGetPlantTypeFigures(type);
+			this->rows.push_back({ type, f, GridPlantRowLines(type, f) });
+		}
+	}
+
+	/**
+	 * Height of one row of the list.
+	 * @return Pixels.
+	 */
+	uint RowHeight() const
+	{
+		uint height = std::max<uint>(3 * GetCharacterHeight(FontSize::Normal), GridPlantIconSize(GridSmallIconZoom()).height) + WidgetDimensions::scaled.matrix.Vertical();
+		return Align(height, 2); // Even, so the greying checker pattern is the same in every row.
+	}
+
+	/**
+	 * Width of the details panel.
+	 * @return Pixels.
+	 */
+	static uint InfoWidth()
+	{
+		return ScaleGUITrad(280);
+	}
+
+	void UpdateWidgetSize(WidgetID widget, Dimension &size, [[maybe_unused]] const Dimension &padding, [[maybe_unused]] Dimension &fill, Dimension &resize) override
+	{
+		switch (widget) {
+			case WID_GPP_LIST: {
+				uint width = 0;
+				for (const Row &row : this->rows) {
+					for (const std::string &line : row.text) width = std::max(width, GetStringBoundingBox(line).width);
+				}
+				resize.height = this->RowHeight();
+				size.width = std::max<uint>(size.width, GridPlantIconSize(GridSmallIconZoom()).width + WidgetDimensions::scaled.hsep_wide + width + WidgetDimensions::scaled.matrix.Horizontal());
+				size.height = resize.height * std::min<uint>(6, static_cast<uint>(this->rows.size()));
+				break;
+			}
+
+			case WID_GPP_INFO: {
+				/* As high as the longest details (the texts wrap at the panel width). */
+				const uint width = InfoWidth() - WidgetDimensions::scaled.framerect.Horizontal();
+				uint height = 0;
+				for (const Row &row : this->rows) {
+					std::vector<std::string> lines;
+					GridBuildPlantTypeInfoLines(row.type, row.figures, lines);
+					uint h = GetCharacterHeight(FontSize::Normal) + WidgetDimensions::scaled.vsep_normal;
+					for (const std::string &line : lines) h += GetStringHeight(line, width);
+					height = std::max(height, h);
+				}
+				size.width = std::max(size.width, InfoWidth());
+				size.height = std::max<uint>(size.height, GridPlantIconSize(_gui_zoom).height + height + WidgetDimensions::scaled.framerect.Vertical());
+				break;
+			}
+
+			case WID_GPP_STATUS:
+				size.height = std::max<uint>(size.height, GetCharacterHeight(FontSize::Normal) + WidgetDimensions::scaled.framerect.Vertical());
+				break;
+
+			default: break;
+		}
+	}
+
+	void DrawWidget(const Rect &r, WidgetID widget) const override
+	{
+		switch (widget) {
+			case WID_GPP_LIST: this->DrawList(r); break;
+			case WID_GPP_INFO: this->DrawInfo(r); break;
+			case WID_GPP_STATUS:
+				DrawString(r.Shrink(WidgetDimensions::scaled.framerect), _grid_plant_site_status.empty() ? GetString(STR_GRID_PLANT_PICKER_HINT) : _grid_plant_site_status);
+				break;
+			default: break;
+		}
+	}
+
+	/**
+	 * Draw the list of technologies.
+	 * @param r Rectangle of the list.
+	 */
+	void DrawList(const Rect &r) const
+	{
+		const uint row_height = this->RowHeight();
+		const ZoomLevel zoom = GridSmallIconZoom();
+		const Dimension icon = GridPlantIconSize(zoom);
+		const bool rtl = _current_text_dir == TD_RTL;
+		const int line_height = GetCharacterHeight(FontSize::Normal);
+		Rect row = r.WithHeight(row_height);
+		auto [first, last] = this->vscroll->GetVisibleRangeIterators(this->rows);
+		for (auto it = first; it != last; ++it) {
+			if (it->type == _grid_picker_selected) GfxFillRect(row.Shrink(WidgetDimensions::scaled.bevel), PC_DARK_GREY);
+			Rect ir = row.Shrink(WidgetDimensions::scaled.matrix);
+			Rect icon_rect = ir.WithWidth(icon.width, rtl);
+			icon_rect.top = ir.top + (ir.Height() - static_cast<int>(icon.height)) / 2;
+			icon_rect.bottom = icon_rect.top + icon.height - 1;
+			/* Clip the picture to its row (the blades of a wind turbine reach above it). */
+			const Rect clip = ir.WithWidth(icon.width, rtl);
+			DrawPixelInfo tmp_dpi;
+			if (FillDrawPixelInfo(&tmp_dpi, clip)) {
+				AutoRestoreBackup dpi_backup(_cur_dpi, &tmp_dpi);
+				DrawGridPlantIcon(GetGridPlantTypeInfo(it->type).object, icon_rect.Translate(-clip.left, -clip.top), zoom);
+			}
+			Rect tr = ir.Indent(icon.width + WidgetDimensions::scaled.hsep_wide, rtl);
+			tr.top += (tr.Height() - 3 * line_height) / 2;
+			for (const std::string &line : it->text) {
+				DrawString(tr, line);
+				tr.top += line_height;
+			}
+			/* Technologies not available this year are greyed out, as in the other pickers. */
+			if (!it->figures.available) GfxFillRect(row.Shrink(WidgetDimensions::scaled.bevel), GetColourGradient(Colours::Grey, Shade::Darker), FillRectMode::Checker);
+			row = row.Translate(0, row_height);
+		}
+	}
+
+	/**
+	 * Draw the details of the selected technology.
+	 * @param r Rectangle of the panel.
+	 */
+	void DrawInfo(const Rect &r) const
+	{
+		auto it = std::ranges::find(this->rows, _grid_picker_selected, &Row::type);
+		if (it == this->rows.end()) return;
+		const GridPlantTypeInfo &info = GetGridPlantTypeInfo(it->type);
+		Rect ir = r.Shrink(WidgetDimensions::scaled.framerect);
+		const Dimension icon = GridPlantIconSize(_gui_zoom);
+		Rect icon_rect{ (ir.left + ir.right - static_cast<int>(icon.width)) / 2, ir.top, 0, ir.top + static_cast<int>(icon.height) - 1 };
+		icon_rect.right = icon_rect.left + icon.width - 1;
+		DrawGridPlantIcon(info.object, icon_rect, _gui_zoom);
+		ir.top += icon.height;
+		DrawString(ir, GetString(STR_GRID_OVERVIEW_TILE_HEADING, info.name), TextColour::FromString, AlignmentH::Centre);
+		ir.top += GetCharacterHeight(FontSize::Normal) + WidgetDimensions::scaled.vsep_normal;
+		std::vector<std::string> lines;
+		GridBuildPlantTypeInfoLines(it->type, it->figures, lines);
+		for (const std::string &line : lines) ir.top = DrawStringMultiLine(ir, line, TextColour::Black);
+	}
+
+	void OnClick([[maybe_unused]] Point pt, WidgetID widget, [[maybe_unused]] int click_count) override
+	{
+		if (widget != WID_GPP_LIST) return;
+		auto it = this->vscroll->GetScrolledItemFromWidget(this->rows, pt.y, this, WID_GPP_LIST);
+		if (it != this->rows.end()) this->Select(*it);
+	}
+
+	/**
+	 * Select a technology: show its details and, when it can be built, build it with the next click on the map.
+	 * @param row Its row.
+	 */
+	void Select(const Row &row)
+	{
+		_grid_picker_selected = row.type;
+		this->SetDirty();
+		if (!row.figures.available) return; // Only the details.
+		ShowGridToolbar();
+		GridToolbarWindow *toolbar = dynamic_cast<GridToolbarWindow *>(FindWindowById(WindowClass::GridToolbar, 0));
+		if (toolbar != nullptr) toolbar->SelectPlant(GetGridPlantTypeInfo(row.type).object);
+	}
+
+	void OnResize() override
+	{
+		this->vscroll->SetCapacityFromWidget(this, WID_GPP_LIST);
+	}
+
+	void OnGameTick() override
+	{
+		/* Prices change with the year, inflation and the carbon price. */
+		if (++this->refresh_ticks < Ticks::DAY_TICKS) return;
+		this->refresh_ticks = 0;
+		this->BuildRows();
+		this->SetDirty();
+	}
+};
+
+static constexpr std::initializer_list<NWidgetPart> _nested_grid_plant_picker_widgets = {
+	NWidget(NWID_HORIZONTAL),
+		NWidget(WWT_CLOSEBOX, Colours::DarkGreen),
+		NWidget(WWT_CAPTION, Colours::DarkGreen, WID_GPP_CAPTION), SetStringTip(STR_GRID_PLANT_PICKER_CAPTION, STR_TOOLTIP_WINDOW_TITLE_DRAG_THIS),
+		NWidget(WWT_SHADEBOX, Colours::DarkGreen),
+		NWidget(WWT_DEFSIZEBOX, Colours::DarkGreen),
+		NWidget(WWT_STICKYBOX, Colours::DarkGreen),
+	EndContainer(),
+	NWidget(NWID_HORIZONTAL),
+		NWidget(WWT_MATRIX, Colours::DarkGreen, WID_GPP_LIST), SetResize(1, 1), SetFill(1, 0), SetMatrixDataTip(1, 0, STR_GRID_PLANT_PICKER_LIST_TOOLTIP), SetScrollbar(WID_GPP_SCROLLBAR),
+		NWidget(NWID_VSCROLLBAR, Colours::DarkGreen, WID_GPP_SCROLLBAR),
+		NWidget(WWT_PANEL, Colours::DarkGreen, WID_GPP_INFO), SetFill(0, 1), SetToolTip(STR_GRID_PLANT_PICKER_INFO_TOOLTIP), EndContainer(),
+	EndContainer(),
+	NWidget(NWID_HORIZONTAL),
+		NWidget(WWT_PANEL, Colours::DarkGreen, WID_GPP_STATUS), SetFill(1, 0), SetResize(1, 0), EndContainer(),
+		NWidget(WWT_RESIZEBOX, Colours::DarkGreen),
+	EndContainer(),
+};
+
+/** Window definition of the power station picker. */
+static WindowDesc _grid_plant_picker_desc(
+	WindowPosition::Automatic, "grid_plant_picker", 0, 0,
+	WindowClass::GridPlantPicker, WindowClass::GridToolbar,
+	WindowDefaultFlag::Construction,
+	_nested_grid_plant_picker_widgets
+);
+
+/** Open the power station picker. */
+void ShowGridPlantPicker()
+{
+	AllocateWindowDescFront<GridPlantPickerWindow>(_grid_plant_picker_desc, 0);
+}
+
+/**
+ * Select a technology in the open power station picker, as a click on its row (screenshots).
+ * @param type Technology.
+ * @return False when the picker is not open or the technology is not in it.
+ */
+bool GridSelectPickerPlant(GridPlantType type)
+{
+	GridPlantPickerWindow *w = dynamic_cast<GridPlantPickerWindow *>(FindWindowById(WindowClass::GridPlantPicker, 0));
+	if (w == nullptr) return false;
+	auto it = std::ranges::find(w->rows, type, &GridPlantPickerWindow::Row::type);
+	if (it == w->rows.end()) return false;
+	w->Select(*it);
+	return true;
+}
+
+/**
+ * Report the rows of the open power station picker on the console (headless tests).
+ * @return False when the picker is not open.
+ */
+bool GridReportPlantPicker()
+{
+	const GridPlantPickerWindow *w = dynamic_cast<const GridPlantPickerWindow *>(FindWindowById(WindowClass::GridPlantPicker, 0));
+	if (w == nullptr) {
+		GridConsoleReport("GTD_PICKER open=0");
+		return false;
+	}
+	uint available = 0;
+	for (const GridPlantPickerWindow::Row &row : w->rows) {
+		if (row.figures.available) available++;
+		GridConsoleReport(fmt::format("GTD_PICKER_ROW tech={} available={} build={} om={} running_x100={} lcoe_x100={} load={} lines={}", GetGridPlantTypeInfo(row.type).console_name,
+			row.figures.available ? 1 : 0, row.figures.build_cost, row.figures.fixed_om, FixToInt(row.figures.Running() * 100), FixToInt(row.figures.lcoe * 100), row.figures.load_factor,
+			std::ranges::count_if(row.text, [](const std::string &t) { return !t.empty(); })));
+	}
+	GridConsoleReport(fmt::format("GTD_PICKER open=1 year={} rows={} available={}", TimerGameCalendar::year.base(), w->rows.size(), available));
+	return true;
+}
+
 /** Base class for simple scrollable text windows of the grid. */
 struct GridTextWindow : Window {
 	Scrollbar *vscroll = nullptr; ///< Scrollbar of the panel.
@@ -902,6 +1381,15 @@ struct GridTextWindow : Window {
 
 	/** Rebuild the text lines. */
 	virtual void BuildLines() = 0;
+
+	/**
+	 * Whether another part of the window no longer fits its contents.
+	 * @return True to resize the window.
+	 */
+	virtual bool NeedsResize() const
+	{
+		return false;
+	}
 
 	/**
 	 * Build the lines and finish the window, so its first size fits the text.
@@ -944,7 +1432,7 @@ struct GridTextWindow : Window {
 		if (this->vscroll != nullptr) this->vscroll->SetCount(this->lines.size());
 		const NWidgetBase *nwid = this->GetWidget<NWidgetBase>(this->panel);
 		uint rows_shown = (nwid->current_y - WidgetDimensions::scaled.framerect.Vertical()) / GetCharacterHeight(FontSize::Normal);
-		if (this->GetTextWidth() + WidgetDimensions::scaled.framerect.Horizontal() > nwid->current_x || (this->vscroll == nullptr && this->lines.size() > rows_shown)) {
+		if (this->GetTextWidth() + WidgetDimensions::scaled.framerect.Horizontal() > nwid->current_x || (this->vscroll == nullptr && this->lines.size() > rows_shown) || this->NeedsResize()) {
 			this->ReInit();
 			return;
 		}
@@ -984,7 +1472,156 @@ struct GridTextWindow : Window {
 	}
 };
 
-/** Overview of the local company's power grid. */
+/** One section of the overview dashboard: key figures with their status colour, and the last 12 months. */
+struct GridOverviewTile {
+	StringID heading = STR_NULL; ///< Name of the section.
+	std::array<std::string, 3> lines; ///< Key figures.
+	std::vector<int64_t> months; ///< One value per month, oldest first (sparkline).
+	Colours colour = Colours::Grey; ///< Colour of the sparkline.
+	uint8_t page = 0; ///< Page of the grid statistics graph with this section.
+};
+
+/**
+ * A figure in the status colour of the overview's key figures.
+ * @param status 0 fine (green), 1 watch it (orange), 2 act now (red).
+ * @param text The figure.
+ * @return Coloured text.
+ */
+static std::string GridStatusText(uint status, const std::string &text)
+{
+	static const StringID colours[] = { STR_GRID_OVERVIEW_KPI_GOOD, STR_GRID_OVERVIEW_KPI_FAIR, STR_GRID_OVERVIEW_KPI_BAD };
+	return GetString(colours[std::min(status, 2u)], text);
+}
+
+/**
+ * The four sections of the overview dashboard of a company, with the thresholds of its key figure
+ * lines (#GridBuildKpiLines). Reads the game state only.
+ * @param company Company.
+ * @return Supply, money, environment and regulator.
+ */
+static std::array<GridOverviewTile, 4> GridBuildOverviewTiles(CompanyID company)
+{
+	std::array<GridOverviewTile, 4> tiles{};
+	const Company *c = Company::GetIfValid(company);
+	if (c == nullptr) return tiles;
+	const GridCompanyState &cs = GridFindCompanyState(company);
+	const uint months = std::min<uint>(12, cs.num_old_stats);
+	auto series = [&](auto value) {
+		std::vector<int64_t> v;
+		for (uint i = months; i-- > 0;) v.push_back(value(cs.old_stats[i]));
+		return v;
+	};
+
+	/* Supply: reliability, spare firm capacity and units out of service. */
+	GridOverviewTile &supply = tiles[0];
+	supply.heading = STR_GRID_OVERVIEW_SECTION_SUPPLY;
+	supply.colour = Colours::DarkBlue;
+	supply.page = 1;
+	const uint reliability = GridGetCompanyScores(company).reliability;
+	Fix firm = 0, firm_output = 0, output = 0, failed = 0, planned = 0;
+	for (const GridPlant *p : GridPlant::Iterate()) {
+		if (p->owner != company) continue;
+		output += std::max<Fix>(p->output, 0);
+		if (p->outage_hours > 0) (p->outage_planned ? planned : failed) += GridPlantUnitSize(p);
+		if (p->kind == GridPlantKind::Wind || p->kind == GridPlantKind::Solar) continue;
+		firm += p->GetCapacity();
+		firm_output += std::max<Fix>(p->output, 0);
+	}
+	const int spare_pct = output > 0 ? static_cast<int>(FixToInt(FixDiv(firm - firm_output, output) * 100)) : 0;
+	supply.lines[0] = GetString(STR_GRID_OVERVIEW_TILE_RELIABILITY, GridStatusText(reliability >= 990 ? 0 : (reliability >= 900 ? 1 : 2), GetString(STR_GRID_OVERVIEW_KPI_PERCENT, reliability, 1)));
+	supply.lines[1] = GetString(STR_GRID_OVERVIEW_TILE_SPARE, GridStatusText(output == 0 || spare_pct >= 15 ? 0 : (spare_pct >= 5 ? 1 : 2), GetString(STR_GRID_OVERVIEW_KPI_MW, FixToInt(firm - firm_output))), FixToInt(firm));
+	supply.lines[2] = GetString(STR_GRID_OVERVIEW_TILE_UNITS_OUT, GridStatusText(failed > 0 ? 2 : (planned > 0 ? 1 : 0), GetString(STR_GRID_OVERVIEW_KPI_MW, FixToInt(failed + planned))));
+	supply.months = series([](const GridMonthStats &st) { return st.demand > 0 ? std::min<int64_t>(1000, FixToInt(FixDiv(st.served, st.demand) * 1000)) : int64_t{1000}; });
+
+	/* Money: the grid result of last month and this month, and the cash. */
+	GridOverviewTile &money = tiles[1];
+	money.heading = STR_GRID_OVERVIEW_SECTION_MONEY;
+	money.colour = Colours::DarkGreen;
+	money.page = 3;
+	Money month = 0, last = 0;
+	for (uint i = 0; i < to_underlying(GridLedger::End); i++) {
+		month -= cs.month_money[i];
+		last -= cs.last_money[i];
+	}
+	money.lines[0] = GetString(STR_GRID_OVERVIEW_TILE_RESULT_LAST, GridStatusText(last >= 0 ? 0 : 2, GetString(STR_GRID_OVERVIEW_KPI_MONEY_VALUE, last)));
+	money.lines[1] = GetString(STR_GRID_OVERVIEW_TILE_RESULT_NOW, GridStatusText(month >= 0 ? 0 : 2, GetString(STR_GRID_OVERVIEW_KPI_MONEY_VALUE, month)));
+	money.lines[2] = GetString(STR_GRID_OVERVIEW_TILE_CASH, c->money);
+	money.months = series([](const GridMonthStats &st) { return static_cast<int64_t>(st.income - st.costs); });
+
+	/* Environment: CO2 intensity last month and over 12 months against the current target. */
+	GridOverviewTile &env = tiles[2];
+	env.heading = STR_GRID_OVERVIEW_SECTION_ENVIRONMENT;
+	env.colour = Colours::Brown;
+	env.page = 5;
+	const GridCarbonTarget *target = GridCurrentCarbonTarget();
+	auto intensity_text = [&](Fix co2, Fix gen) {
+		if (gen <= 0) return GetString(STR_GRID_OVERVIEW_KPI_NONE);
+		const uint kg = static_cast<uint>(FixToInt(FixDiv(co2, gen) * 1000));
+		std::string text = GetString(STR_GRID_OVERVIEW_KPI_CO2_VALUE, kg);
+		return target == nullptr ? text : GridStatusText(kg <= target->intensity ? 0 : 2, text);
+	};
+	auto generation = [](const GridMonthStats &st) {
+		Fix gen = 0;
+		for (Fix g : st.generation) gen += g;
+		return gen;
+	};
+	env.lines[0] = GetString(STR_GRID_OVERVIEW_TILE_CO2, cs.num_old_stats > 0 ? intensity_text(cs.old_stats[0].co2, generation(cs.old_stats[0])) : GetString(STR_GRID_OVERVIEW_KPI_NONE));
+	Fix co2 = 0, gen = 0;
+	GridCompanyCarbonIntensity(cs, 12, co2, gen);
+	env.lines[1] = GetString(STR_GRID_OVERVIEW_TILE_CO2_YEAR, intensity_text(co2, gen));
+	env.lines[2] = target != nullptr ? GetString(STR_GRID_OVERVIEW_TILE_TARGET, target->intensity, target->deadline) : GetString(STR_GRID_OVERVIEW_TILE_NO_TARGET);
+	env.months = series([&](const GridMonthStats &st) { Fix g = generation(st); return g > 0 ? FixToInt(FixDiv(st.co2, g) * 1000) : int64_t{0}; });
+
+	/* Regulator: last verdict, licence strikes and the most opposed supplied town. */
+	GridOverviewTile &reg = tiles[3];
+	reg.heading = STR_GRID_OVERVIEW_SECTION_REGULATOR;
+	reg.colour = Colours::Red;
+	reg.page = 6;
+	const StringID verdict = cs.regulator_verdict < 0 ? STR_GRID_OVERVIEW_KPI_REGULATOR_FINED : (cs.regulator_verdict > 0 ? STR_GRID_OVERVIEW_KPI_REGULATOR_REWARDED : STR_GRID_OVERVIEW_KPI_REGULATOR_NEUTRAL);
+	reg.lines[0] = GetString(STR_GRID_OVERVIEW_TILE_VERDICT, verdict);
+	const uint strikes = cs.licence_strikes;
+	const uint revoke = GridLicenceRevokeStrikes();
+	reg.lines[1] = GetString(STR_GRID_OVERVIEW_TILE_STRIKES, GridStatusText(strikes == 0 ? 0 : (strikes * 2 < revoke ? 1 : 2), GetString(STR_GRID_OVERVIEW_TILE_STRIKES_VALUE, strikes, revoke)));
+	TownID opposed = TownID::Invalid();
+	uint opposition = 0;
+	for (const auto &[tid, ts] : _grid_towns) {
+		if (ts.supplier != company || !Town::IsValidID(tid)) continue;
+		if (opposed == TownID::Invalid() || ts.opposition > opposition) {
+			opposed = tid;
+			opposition = ts.opposition;
+		}
+	}
+	reg.lines[2] = GetString(STR_GRID_OVERVIEW_TILE_OPPOSITION, opposed == TownID::Invalid() ? GetString(STR_GRID_OVERVIEW_KPI_NONE) :
+		GridStatusText(opposition < 300 ? 0 : (opposition < 600 ? 1 : 2), GetString(STR_GRID_OVERVIEW_KPI_TOWN_PERCENT, opposed, opposition / 10)));
+	reg.months = series([](const GridMonthStats &st) { return static_cast<int64_t>(st.saidi); });
+	return tiles;
+}
+
+/**
+ * Draw a sparkline: the values as a line from the left (oldest) to the right (newest), scaled to the rectangle.
+ * @param r Rectangle.
+ * @param values Values, oldest first.
+ * @param colour Colour of the line.
+ */
+static void DrawGridSparkline(const Rect &r, const std::vector<int64_t> &values, Colours colour)
+{
+	if (values.size() < 2 || r.Width() < 4 || r.Height() < 4) return;
+	auto [lo_it, hi_it] = std::ranges::minmax_element(values);
+	const int64_t lo = std::min<int64_t>(*lo_it, 0);
+	int64_t hi = *hi_it;
+	if (hi <= lo) hi = lo + 1;
+	auto y_of = [&](int64_t v) { return r.bottom - static_cast<int>((v - lo) * (r.Height() - 1) / (hi - lo)); };
+	const int n = static_cast<int>(values.size());
+	auto x_of = [&](int i) { return r.left + i * (r.Width() - 1) / (n - 1); };
+	/* The zero line, and the months as a polyline with the last month marked. */
+	GfxDrawLine(r.left, y_of(0), r.right, y_of(0), GetColourGradient(Colours::Grey, Shade::Dark));
+	const PixelColour pc = GetColourGradient(colour, Shade::Normal);
+	for (int i = 1; i < n; i++) GfxDrawLine(x_of(i - 1), y_of(values[i - 1]), x_of(i), y_of(values[i]), pc, ScaleGUITrad(1));
+	const int size = ScaleGUITrad(1);
+	GfxFillRect(x_of(n - 1) - size, y_of(values.back()) - size, x_of(n - 1) + size, y_of(values.back()) + size, pc);
+}
+
+/** Overview of the local company's power grid: a dashboard of four sections above their text lines. */
 struct GridOverviewWindow : GridTextWindow {
 	GridOverviewWindow(WindowDesc &desc, WindowNumber number) : GridTextWindow(desc, WID_GRO_PANEL, WID_GRO_SCROLLBAR)
 	{
@@ -993,12 +1630,114 @@ struct GridOverviewWindow : GridTextWindow {
 
 	void BuildLines() override
 	{
-		GridBuildOverviewLines(_local_company, this->lines);
+		/* The lines of the overview (GridBuildOverviewLines, as printed by the console) grouped by section;
+		 * the key figures at their top are the dashboard. */
+		std::vector<std::string> all;
+		std::vector<GridOverviewSection> sections;
+		GridBuildOverviewLines(_local_company, all, &sections);
+		static const StringID names[] = { STR_GRID_OVERVIEW_SECTION_SUPPLY, STR_GRID_OVERVIEW_SECTION_MONEY, STR_GRID_OVERVIEW_SECTION_ENVIRONMENT, STR_GRID_OVERVIEW_SECTION_REGULATOR };
+		for (GridOverviewSection s = GridOverviewSection::Supply; s < GridOverviewSection::End; s = static_cast<GridOverviewSection>(to_underlying(s) + 1)) {
+			bool header = false;
+			for (size_t i = 0; i < all.size(); i++) {
+				if (i >= sections.size() || sections[i] != s || all[i].empty()) continue;
+				if (!header) this->lines.push_back(GetString(STR_GRID_OVERVIEW_SECTION_HEADER, names[to_underlying(s) - to_underlying(GridOverviewSection::Supply)]));
+				header = true;
+				this->lines.push_back(all[i]);
+			}
+		}
+	}
+
+	/**
+	 * Height of one dashboard section.
+	 * @return Pixels.
+	 */
+	static uint TileHeight()
+	{
+		return 4 * GetCharacterHeight(FontSize::Normal) + ScaleGUITrad(20) + WidgetDimensions::scaled.framerect.Vertical() + WidgetDimensions::scaled.vsep_normal;
+	}
+
+	void UpdateWidgetSize(WidgetID widget, Dimension &size, const Dimension &padding, Dimension &fill, Dimension &resize) override
+	{
+		if (widget != WID_GRO_DASHBOARD) {
+			this->GridTextWindow::UpdateWidgetSize(widget, size, padding, fill, resize);
+			return;
+		}
+		size.width = std::max<uint>(size.width, DashboardWidth());
+		size.height = std::max<uint>(size.height, TileHeight() + WidgetDimensions::scaled.bevel.Vertical());
+	}
+
+	bool NeedsResize() const override
+	{
+		/* Grow when a figure of the dashboard no longer fits (e.g. a town with a long name). */
+		return DashboardWidth() > this->GetWidget<NWidgetBase>(WID_GRO_DASHBOARD)->current_x;
+	}
+
+	/**
+	 * Width the dashboard needs for its widest figure in each of its four sections.
+	 * @return Pixels.
+	 */
+	static uint DashboardWidth()
+	{
+		uint width = 0;
+		for (const GridOverviewTile &tile : GridBuildOverviewTiles(_local_company)) {
+			for (const std::string &line : tile.lines) width = std::max(width, GetStringBoundingBox(line).width);
+		}
+		return 4 * (width + WidgetDimensions::scaled.framerect.Horizontal() + WidgetDimensions::scaled.hsep_normal) + WidgetDimensions::scaled.bevel.Horizontal();
+	}
+
+	/**
+	 * Rectangle of a dashboard section.
+	 * @param r Rectangle of the dashboard.
+	 * @param i Section (0 to 3).
+	 * @return Its rectangle.
+	 */
+	static Rect TileRect(const Rect &r, int i)
+	{
+		const int w = r.Width() / 4;
+		const int left = _current_text_dir == TD_RTL ? r.right - (i + 1) * w + 1 : r.left + i * w;
+		return { left, r.top, left + w - 1, r.bottom };
+	}
+
+	void DrawWidget(const Rect &r, WidgetID widget) const override
+	{
+		if (widget != WID_GRO_DASHBOARD) {
+			this->GridTextWindow::DrawWidget(r, widget);
+			return;
+		}
+		const std::array<GridOverviewTile, 4> tiles = GridBuildOverviewTiles(_local_company);
+		const Rect ir = r.Shrink(WidgetDimensions::scaled.bevel);
+		const int line_height = GetCharacterHeight(FontSize::Normal);
+		for (int i = 0; i < 4; i++) {
+			const GridOverviewTile &tile = tiles[i];
+			Rect tr = TileRect(ir, i);
+			DrawFrameRect(tr, Colours::Grey, FrameFlag::Lowered);
+			tr = tr.Shrink(WidgetDimensions::scaled.framerect);
+			if (tile.heading == STR_NULL) continue;
+			DrawString(tr, GetString(STR_GRID_OVERVIEW_TILE_HEADING, tile.heading));
+			tr.top += line_height;
+			for (const std::string &line : tile.lines) {
+				DrawString(tr, line);
+				tr.top += line_height;
+			}
+			tr.top += WidgetDimensions::scaled.vsep_normal;
+			DrawGridSparkline(tr, tile.months, tile.colour);
+		}
 	}
 
 	void OnClick([[maybe_unused]] Point pt, WidgetID widget, [[maybe_unused]] int click_count) override
 	{
 		if (!Company::IsValidID(_local_company)) return;
+		if (widget == WID_GRO_DASHBOARD) {
+			/* Each section opens its page of the statistics graph. */
+			const Rect r = this->GetWidget<NWidgetBase>(WID_GRO_DASHBOARD)->GetCurrentRect().Shrink(WidgetDimensions::scaled.bevel);
+			for (int i = 0; i < 4; i++) {
+				const Rect tr = TileRect(r, i);
+				if (pt.x < tr.left || pt.x > tr.right) continue;
+				ShowGridStatisticsGraph(GridBuildOverviewTiles(_local_company)[i].page, _local_company);
+				break;
+			}
+			return;
+		}
 		int tariff = GridFindCompanyState(_local_company).tariff;
 		switch (widget) {
 			case WID_GRO_STATISTICS: ShowGridStatisticsGraph(); return;
@@ -1028,6 +1767,7 @@ static constexpr std::initializer_list<NWidgetPart> _nested_grid_overview_widget
 		NWidget(WWT_DEFSIZEBOX, Colours::Grey),
 		NWidget(WWT_STICKYBOX, Colours::Grey),
 	EndContainer(),
+	NWidget(WWT_PANEL, Colours::Grey, WID_GRO_DASHBOARD), SetFill(1, 0), SetResize(1, 0), SetToolTip(STR_GRID_OVERVIEW_DASHBOARD_TOOLTIP), EndContainer(),
 	NWidget(NWID_HORIZONTAL),
 		NWidget(WWT_PANEL, Colours::Grey, WID_GRO_PANEL), SetResize(1, 1), SetScrollbar(WID_GRO_SCROLLBAR), EndContainer(),
 		NWidget(NWID_VSCROLLBAR, Colours::Grey, WID_GRO_SCROLLBAR),
@@ -1195,7 +1935,91 @@ struct GridStructureWindow : GridTextWindow {
 		ObjectType type = GetGridStructureType(this->tile);
 		this->GetWidget<NWidgetStacked>(WID_GRS_SEL_GOV)->SetDisplayedPlane(type == OBJECT_SUBSTATION ? 0 : SZSP_HORIZONTAL);
 		this->GetWidget<NWidgetStacked>(WID_GRS_SEL_PST)->SetDisplayedPlane(IsGridLineEndpoint(this->tile) ? 0 : SZSP_HORIZONTAL);
+		this->GetWidget<NWidgetStacked>(WID_GRS_SEL_PLANT)->SetDisplayedPlane(GridPlantTypeForObject(type) != GridPlantType::End ? 0 : SZSP_HORIZONTAL);
 		this->FinishInitWithLines(number);
+	}
+
+	/**
+	 * The player-built plant on this tile.
+	 * @return The plant or nullptr.
+	 */
+	const GridPlant *Plant() const
+	{
+		for (const GridPlant *p : GridPlant::Iterate()) {
+			if (p->tile == this->tile && !p->IsIndustryPlant()) return p;
+		}
+		return nullptr;
+	}
+
+	/**
+	 * Status line of the plant card: output, storage or outage.
+	 * @param p The plant.
+	 * @return The line.
+	 */
+	static std::string PlantStatusLine(const GridPlant *p)
+	{
+		if (p->outage_hours > 0) {
+			uint days = (p->outage_hours + GRID_HOURS_PER_DAY - 1) / GRID_HOURS_PER_DAY;
+			return GetString(p->outage_planned ? STR_GRID_PLANT_CARD_PLANNED : STR_GRID_PLANT_CARD_FORCED, FixToInt(GridPlantUnitSize(p)), days);
+		}
+		const int output = static_cast<int>(FixToInt(p->output));
+		const int capacity = static_cast<int>(FixToInt(p->GetCapacity()));
+		if (GridPlantIsStorage(p)) {
+			if (output < 0) return GetString(STR_GRID_PLANT_CARD_CHARGING, -output, FixToInt(p->soc), FixToInt(p->GetEnergyCapacity()));
+			return GetString(STR_GRID_PLANT_CARD_STORED, output, capacity, FixToInt(p->soc), FixToInt(p->GetEnergyCapacity()));
+		}
+		if (output > 0) return GetString(STR_GRID_PLANT_CARD_RUNNING, output, capacity);
+		return GetString(STR_GRID_PLANT_CARD_IDLE, capacity);
+	}
+
+	/**
+	 * Lines of the plant card: the picker's lines of its technology with the status after the name.
+	 * @param p The plant.
+	 * @return The lines.
+	 */
+	static std::array<std::string, 4> PlantCardLines(const GridPlant *p)
+	{
+		std::array<std::string, 3> row = GridPlantRowLines(p->type, GridGetPlantTypeFigures(p->type));
+		return { row[0], PlantStatusLine(p), row[1], row[2] };
+	}
+
+	void UpdateWidgetSize(WidgetID widget, Dimension &size, const Dimension &padding, Dimension &fill, Dimension &resize) override
+	{
+		if (widget != WID_GRS_PLANT_CARD) {
+			this->GridTextWindow::UpdateWidgetSize(widget, size, padding, fill, resize);
+			return;
+		}
+		const Dimension icon = GridPlantIconSize(_gui_zoom);
+		uint width = 0;
+		const GridPlant *p = this->Plant();
+		if (p != nullptr) {
+			for (const std::string &line : PlantCardLines(p)) width = std::max(width, GetStringBoundingBox(line).width);
+		}
+		size.width = std::max<uint>(size.width, icon.width + WidgetDimensions::scaled.hsep_wide + width + WidgetDimensions::scaled.framerect.Horizontal());
+		size.height = std::max<uint>(size.height, std::max<uint>(icon.height, 4 * GetCharacterHeight(FontSize::Normal)) + WidgetDimensions::scaled.framerect.Vertical());
+	}
+
+	void DrawWidget(const Rect &r, WidgetID widget) const override
+	{
+		if (widget != WID_GRS_PLANT_CARD) {
+			this->GridTextWindow::DrawWidget(r, widget);
+			return;
+		}
+		const GridPlant *p = this->Plant();
+		if (p == nullptr) return;
+		const bool rtl = _current_text_dir == TD_RTL;
+		const Rect ir = r.Shrink(WidgetDimensions::scaled.framerect);
+		const Dimension icon = GridPlantIconSize(_gui_zoom);
+		Rect icon_rect = ir.WithWidth(icon.width, rtl);
+		icon_rect.bottom = icon_rect.top + icon.height - 1;
+		DrawGridPlantIcon(GetGridPlantTypeInfo(p->type).object, icon_rect, _gui_zoom);
+		Rect tr = ir.Indent(icon.width + WidgetDimensions::scaled.hsep_wide, rtl);
+		const int line_height = GetCharacterHeight(FontSize::Normal);
+		tr.top += (tr.Height() - 4 * line_height) / 2;
+		for (const std::string &line : PlantCardLines(p)) {
+			DrawString(tr, line);
+			tr.top += line_height;
+		}
 	}
 
 	/**
@@ -1307,6 +2131,9 @@ static constexpr std::initializer_list<NWidgetPart> _nested_grid_structure_widge
 		NWidget(WWT_PUSHIMGBTN, Colours::Grey, WID_GRS_LOCATION), SetAspect(WidgetDimensions::ASPECT_LOCATION), SetSpriteTip(SPR_GOTO_LOCATION, STR_LAND_AREA_INFORMATION_LOCATION_TOOLTIP),
 		NWidget(WWT_SHADEBOX, Colours::Grey),
 		NWidget(WWT_STICKYBOX, Colours::Grey),
+	EndContainer(),
+	NWidget(NWID_SELECTION, Colours::Invalid, WID_GRS_SEL_PLANT),
+		NWidget(WWT_PANEL, Colours::Grey, WID_GRS_PLANT_CARD), SetFill(1, 0), SetResize(1, 0), EndContainer(),
 	EndContainer(),
 	NWidget(WWT_PANEL, Colours::Grey, WID_GRS_PANEL), SetResize(1, 1), EndContainer(),
 	NWidget(NWID_SELECTION, Colours::Invalid, WID_GRS_SEL_GOV),

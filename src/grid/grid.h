@@ -37,7 +37,17 @@ GridSpan *FindGridSpan(TileIndex a, TileIndex b);
 uint GetGridSpanDistance(TileIndex a, TileIndex b);
 
 int GridGetSpanLoadingPercent(const GridSpan *s);
-void GridBuildOverviewLines(CompanyID company, std::vector<std::string> &lines);
+/** Section of a line of the grid overview (the overview window groups its lines by section). */
+enum class GridOverviewSection : uint8_t {
+	Summary, ///< Key figures at the top (shown as the dashboard in the window).
+	Supply, ///< Network, plants, losses, weather, dynamics and demand.
+	Money, ///< Tariff, market and ledger.
+	Environment, ///< CO2 and its targets.
+	Regulator, ///< Regulator, licence and scores.
+	End, ///< End marker.
+};
+
+void GridBuildOverviewLines(CompanyID company, std::vector<std::string> &lines, std::vector<GridOverviewSection> *sections = nullptr);
 
 uint64_t GridStateHash();
 

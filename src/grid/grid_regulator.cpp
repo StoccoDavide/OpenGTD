@@ -449,3 +449,12 @@ void GridBuildScoreLines(CompanyID company, std::vector<std::string> &lines)
 	GridCompanyScores sc = GridGetCompanyScores(company);
 	lines.push_back(GetString(STR_GRID_OVERVIEW_SCORES, sc.value, sc.reliability / 10, sc.reliability % 10, sc.population, sc.growth));
 }
+
+/**
+ * Months against the licence standard at which the regulator revokes the licence (for the overview).
+ * @return Number of strikes.
+ */
+uint GridLicenceRevokeStrikes()
+{
+	return GRID_LICENCE_REVOKE_STRIKES;
+}
