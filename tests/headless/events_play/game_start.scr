@@ -1,0 +1,16 @@
+gtd_company
+gtd_buildtest
+gtd_events_selftest
+gtd_event_offer connect
+gtd_event_respond last accept
+gtd_event_deadline 5
+gtd_event_offer connect
+gtd_event_respond last accept
+gtd_event_build
+gtd_event_offer connect
+gtd_event_respond last decline
+gtd_event_weather cold
+gtd_event_respond last accept
+gtd_events
+gtd_after_days 9 scripts/spike.scr
+schedule on-next-calendar-month scripts/monthly.scr

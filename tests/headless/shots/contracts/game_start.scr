@@ -1,0 +1,10 @@
+gtd_company
+gtd_buildtest
+gtd_event_offer connect
+gtd_event_respond last accept
+gtd_event_offer subsidy
+gtd_event_respond last accept
+gtd_event_offer industry
+gtd_event_offer connect
+gtd_event_respond last decline
+schedule on-next-calendar-month scripts/shot.scr

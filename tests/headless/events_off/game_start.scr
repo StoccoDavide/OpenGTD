@@ -1,0 +1,4 @@
+gtd_company
+setting economy.grid_events false
+gtd_buildtest
+schedule on-next-calendar-month scripts/monthly.scr

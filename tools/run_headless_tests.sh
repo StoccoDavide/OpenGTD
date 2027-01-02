@@ -350,6 +350,45 @@ L=$(run regress_outages 5 4242 tests/headless/regress_outages -g -t 2015); check
 # Line losses: generation = served + I2R losses, counted per company; 400 kV loses far less than 132 kV (assessment 1, items 6 and 7).
 L=$(run regress_losses 5 4242 tests/headless/regress_losses -g -t 2015); check "line losses generated, counted, and lower at 400 kV" "GTD_REGRESS losses PASS" "$L"
 
+# Requests, contracts and events (DECISIONS 85). Rules on synthetic contracts, then a played
+# connect contract met (reward), one missed (penalty) and one declined (no cost), and a forced cold
+# snap with standby crews bought (price paid, demand higher during the spike), all in the ledger.
+L=$(run events_play 7000 4242 tests/headless/events_play -g); check "events: reward, penalty, decline, lapse, spike and hedge rules" "GTD_EVENTS_SELFTEST PASS" "$L"
+R=$(awk '/GTD_EVENT_RESPOND .* ok/ { n++ } /GTD_EVENT_BUILD PASS/ { built = 1 }
+	/GTD_EVENT id=/ { delete e; for (i = 2; i <= NF; i++) { split($i, kv, "="); e[kv[1]] = kv[2] } st[e["id"]] = e["status"]; rew[e["id"]] = e["reward"]; pen[e["id"]] = e["penalty"]; kind[e["id"]] = e["kind"]; cost[e["id"]] = e["cost"] }
+	/GTD_EVENTS date=/ { for (i = 2; i <= NF; i++) { split($i, kv, "="); v[kv[1]] = kv[2] } last += v["contracts_last"]; if (v["demand_permille"] >= 1150) spike++ }
+	END { met = 0; missed = 0; declined = 0; want = 0; option = 0
+		for (id in st) {
+			if (kind[id] >= 5) { if (st[id] == 2 && cost[id] > 0) { option++; want += cost[id] } continue }
+			if (st[id] == 2) { met++; want -= rew[id] } if (st[id] == 3) { missed++; want += pen[id] } if (st[id] == 4) declined++ }
+		ok = n == 4 && built && met == 1 && missed == 1 && declined == 1 && option == 1 && spike >= 1 && last == want && want != 0
+		printf "%s met=%d missed=%d declined=%d standby=%d spike_days_seen=%d ledger=%s expected=%d\n", ok ? "OK" : "BAD", met, missed, declined, option, spike, last, want }' "$L")
+case "$R" in OK*) echo "PASS events: contract met pays, missed charges, declined costs nothing, option price booked (${R#OK })";; *) echo "FAIL events: contract met pays, missed charges, declined costs nothing, option price booked (${R#BAD })"; FAIL=1;; esac
+# Pace over three years of free play with a grid, nothing answered: an offer every 3-6 months, the
+# first after 4 months, and unanswered offers cost nothing.
+L=$(run events 85000 4242 tests/headless/events -g)
+R=$(awk '/GTD_EVENTS date=/ { for (i = 2; i <= NF; i++) { split($i, kv, "="); v[kv[1]] = kv[2] } if (start == "") start = v["date"]; if (v["contracts_month"] != 0 || v["contracts_last"] != 0) paid++ }
+	/GTD_EVENT id=/ { for (i = 2; i <= NF; i++) { split($i, kv, "="); e[kv[1]] = kv[2] } if (first == "" || e["offered"] + 0 < first + 0) first = e["offered"] }
+	END { days = v["date"] - start; ok = v["offers"] >= 5 && v["offers"] <= 15 && first - start >= 120 && paid == 0 && v["active"] == 0 && days > 1000
+		printf "%s offers=%d days=%d first_after=%d paid_months=%d\n", ok ? "OK" : "BAD", v["offers"], days, first - start, paid }' "$L")
+case "$R" in OK*) echo "PASS events: offers at the expected pace, unanswered offers cost nothing (${R#OK })";; *) echo "FAIL events: offers at the expected pace, unanswered offers cost nothing (${R#BAD })"; FAIL=1;; esac
+grep "GTD_EVENT\|GTD_HASH" "$L" | sed 's/.*GTD_/GTD_/' > run/tests/events1.lines
+L=$(run events_again 85000 4242 tests/headless/events -g)
+grep "GTD_EVENT\|GTD_HASH" "$L" | sed 's/.*GTD_/GTD_/' > run/tests/events2.lines
+if [ "$(wc -l < run/tests/events1.lines)" -ge 30 ] && cmp -s run/tests/events1.lines run/tests/events2.lines; then echo "PASS events: deterministic"; else echo "FAIL events: deterministic"; FAIL=1; fi
+# Accepting every offer for three years: contracts, goals, options and world events run; the save round trips.
+L=$(run events_accept 85000 4242 tests/headless/events_accept -g)
+HE=$(grep GTD_HASH "$L" | tail -1 | sed 's/.*GTD_HASH //' | cut -d' ' -f1)
+R=$(awk '/GTD_EVENT_RESPOND .* ok/ { acc++ } /GTD_EVENTS date=/ { for (i = 2; i <= NF; i++) { split($i, kv, "="); v[kv[1]] = kv[2] } }
+	END { ok = acc >= 4 && v["fulfilled"] + v["failed"] + v["active"] >= 4; printf "%s accepted=%d active=%d fulfilled=%d failed=%d\n", ok ? "OK" : "BAD", acc, v["active"], v["fulfilled"], v["failed"] }' "$L")
+case "$R" in OK*) echo "PASS events: accepted offers run as contracts (${R#OK })";; *) echo "FAIL events: accepted offers run as contracts (${R#BAD })"; FAIL=1;; esac
+L=$(run events_rt 1 1 "$S/hash.scr" -g "$ROOT/run/tests/events_accept/save/events_accept.sav"); check "events: save/load round trip" "GTD_HASH ${HE:-missing}" "$L"
+# No requests in the tutorials, nor with the setting off.
+L=$(run events_tutorial 40000 1 tests/headless/events_tutorial -g "$ROOT/scenario/opengtd_tutorial.sav")
+check "events: none in the tutorial" "GTD_EVENTS .*enabled=0 offers=0 " "$L"
+check "events: tutorial grid supplies its town" "GTD_TOWN .*supplier=0 .*served=[1-9]" "$L"
+L=$(run events_off 40000 4242 tests/headless/events_off -g); check "events: none with the setting off" "GTD_EVENTS .*enabled=0 offers=0 " "$L"
+
 # Balance (docs/opengtd/BALANCE.md): a reasonable player who starts in 1950 (coal) or 2020 (gas, wind
 # and solar) with the default loan never has negative money (checked every month), serves its
 # towns reliably and has an operating profit (before construction) in its fifth year.

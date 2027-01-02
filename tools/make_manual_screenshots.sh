@@ -54,6 +54,7 @@ crop "$(shotfile lines lines_normal)" linetypes 1024 600 0 20
 crop "$(shotfile lines lines_in2x_standard_heavy)" linetypes_closeup 800 440 112 100
 shotg interconnector 6000; crop "$(shotfile interconnector interconnector)" interconnector 525 100 0 28
 shotg stats_co2 14000 -t 2020; crop "$(shotfile stats_co2 stats_co2)" stats_co2 852 292 0 28
+mkdir -p "$OUT/round2"; shotg contracts 3000 -t 1990; crop "$(shotfile contracts contracts)" round2/contracts_window 702 256 0 26
 # The industry window has no console command to open it, so it has no screenshot.
 
 # Main menu and About window (docs/opengtd/img/branding/). The main menu has no calendar, so the
