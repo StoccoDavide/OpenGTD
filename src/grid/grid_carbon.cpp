@@ -331,7 +331,7 @@ void GridBuildCarbonLines(CompanyID company, std::vector<std::string> &lines)
 	lines.push_back(GetString(STR_GRID_OVERVIEW_CARBON, FixToInt(cs.cur_stats.co2), FixToInt(last), std::max(kg, 0)));
 	Fix price = GridCarbonPrice();
 	if (price > 0) {
-		lines.push_back(GetString(STR_GRID_OVERVIEW_CARBON_PRICE, static_cast<Money>(FixToInt(price * 100)), -cs.month_money[to_underlying(GridLedger::Carbon)]));
+		lines.push_back(GetString(STR_GRID_OVERVIEW_CARBON_PRICE, GridFormatSmallMoney(price), -cs.month_money[to_underlying(GridLedger::Carbon)]));
 	} else {
 		lines.push_back(GetString(STR_GRID_OVERVIEW_CARBON_PRICE_NONE, _grid_carbon_price[0].year));
 	}

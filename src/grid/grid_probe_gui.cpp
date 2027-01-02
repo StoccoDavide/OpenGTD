@@ -267,7 +267,7 @@ void GridBuildProbeLines(TileIndex tile, std::vector<std::string> &lines)
 	auto st = _grid_stability.find(pb.tile);
 	if (st != _grid_stability.end()) {
 		lines.push_back(GetString(STR_GRID_PROBE_FREQ_EVENT, FixToInt(st->second.nadir * 1000), GridFormatAngle(st->second.angle_dev),
-			FixToInt(st->second.damping * 100), st->second.unstable ? STR_GRID_PROBE_UNSTABLE : STR_EMPTY));
+			GridFormatDamping(st->second.damping, st->second.unstable)));
 	}
 
 	bool header = false;

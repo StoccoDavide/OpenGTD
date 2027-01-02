@@ -2842,32 +2842,6 @@ int WhoCanServiceIndustry(Industry *ind)
 	return result;
 }
 
-/**
- * Report news that industry production has changed significantly
- *
- * @param ind Industry with changed production
- * @param cargo Cargo type that has changed
- * @param percent Percentage of change (>0 means increase, <0 means decrease)
- */
-static void ReportNewsProductionChangeIndustry(Industry *ind, CargoType cargo, int percent)
-{
-	NewsType nt;
-
-	switch (WhoCanServiceIndustry(ind)) {
-		case 0: nt = NewsType::IndustryNobody;  break;
-		case 1: nt = NewsType::IndustryOther;   break;
-		case 2: nt = NewsType::IndustryCompany; break;
-		default: NOT_REACHED();
-	}
-	AddIndustryNewsItem(
-		GetEncodedString(percent >= 0 ? STR_NEWS_INDUSTRY_PRODUCTION_INCREASE_SMOOTH : STR_NEWS_INDUSTRY_PRODUCTION_DECREASE_SMOOTH,
-			CargoSpec::Get(cargo)->name, ind->index, abs(percent)
-		),
-		nt,
-		ind->index
-	);
-}
-
 static const uint PERCENT_TRANSPORTED_60 = 153;
 static const uint PERCENT_TRANSPORTED_80 = 204;
 
@@ -2945,7 +2919,7 @@ static void ChangeIndustryProduction(Industry *i, bool monthly)
 			for (auto &p : i->produced) {
 				if (!IsValidCargoType(p.cargo)) continue;
 				uint32_t r = Random();
-				int old_prod, new_prod, percent;
+				int old_prod, new_prod;
 				new_prod = old_prod = p.rate;
 
 				/* 1 in 22 chance to change production rate, randomly up/down depending on percent transported last month */
@@ -2979,15 +2953,15 @@ static void ChangeIndustryProduction(Industry *i, bool monthly)
 					continue;
 				}
 
-				percent = (old_prod == 0) ? 100 : (new_prod * 100 / old_prod - 100);
 				p.rate = new_prod;
 
 				/* Close the industry when it has the lowest possible production rate */
 				if (new_prod > 1) closeit = false;
 
-				if (abs(percent) >= 10) {
-					ReportNewsProductionChangeIndustry(i, p.cargo, percent);
-				}
+				/* OpenGTD: no news about the cargo production rates of the smooth economy ("Grain production
+				 * increases 20%"). The electricity demand of an industry follows its production level
+				 * (GridIndustryDemandNow), which these changes leave alone; the news of production level
+				 * changes, openings and closures, which do change the load, remain (DECISIONS 85). */
 			}
 		}
 	}

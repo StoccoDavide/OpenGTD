@@ -23,6 +23,7 @@
 #include "misc_cmd.h"
 #include "timer/timer.h"
 #include "timer/timer_game_calendar.h"
+#include "grid/grid.h"
 
 #include "widgets/highscore_widget.h"
 
@@ -274,8 +275,9 @@ static const IntervalTimer<TimerGameCalendar> _check_end_game({TimerGameCalendar
 	/* 0 = never */
 	if (_settings_game.game_creation.ending_year == 0) return;
 
-	/* Show the end-game chart at the end of the ending year (hence the + 1). */
+	/* Show the end-game chart at the end of the ending year (hence the + 1).
+	 * OpenGTD: its own end of game window, with the grid summary and score. */
 	if (TimerGameCalendar::year == _settings_game.game_creation.ending_year + 1) {
-		ShowEndGameChart();
+		ShowGridGameEnd();
 	}
 });

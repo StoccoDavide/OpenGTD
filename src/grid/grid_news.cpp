@@ -197,6 +197,8 @@ static void GridNewsCheckRegulator()
 {
 	/* On the first day the towns may still hold the totals of the month that just ended. */
 	if (!Company::IsValidID(_local_company) || TimerGameEconomy::ConvertDateToYMD(TimerGameEconomy::date).day == 1) return;
+	/* The regulator does not assess a running tutorial. */
+	if (GridTutorialRunning()) return;
 	const int32_t year = TimerGameCalendar::year.base();
 	const uint month = TimerGameCalendar::month;
 	if (_grid_news.regulator_warned_month == year * 12 + static_cast<int32_t>(month)) return;
@@ -356,7 +358,7 @@ void GridBuildKpiLines(CompanyID company, std::vector<std::string> &lines)
 		for (Fix g : st.generation) gen += g;
 		if (gen > 0) co2 = GetString(STR_GRID_OVERVIEW_KPI_CO2_VALUE, FixToInt(FixDiv(st.co2, gen) * 1000));
 	}
-	const StringID verdict = cs.regulator_verdict < 0 ? STR_GRID_OVERVIEW_KPI_REGULATOR_FINED : (cs.regulator_verdict > 0 ? STR_GRID_OVERVIEW_KPI_REGULATOR_REWARDED : STR_GRID_OVERVIEW_KPI_REGULATOR_NEUTRAL);
+	const StringID verdict = GridTutorialRunning() ? STR_GRID_OVERVIEW_KPI_REGULATOR_TUTORIAL : cs.regulator_verdict < 0 ? STR_GRID_OVERVIEW_KPI_REGULATOR_FINED : (cs.regulator_verdict > 0 ? STR_GRID_OVERVIEW_KPI_REGULATOR_REWARDED : STR_GRID_OVERVIEW_KPI_REGULATOR_NEUTRAL);
 	TownID opposed = TownID::Invalid();
 	uint opposition = 0;
 	for (const auto &[tid, ts] : _grid_towns) {

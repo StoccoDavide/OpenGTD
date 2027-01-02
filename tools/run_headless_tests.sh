@@ -53,9 +53,20 @@ L=$(run plan 20 4242 tests/headless/plan -g); check "route planner" "GTD_PLANTES
 L=$(run regress_route 5 4242 tests/headless/regress_route -g); check "route command test cost equals execution, no partial build" "GTD_REGRESS route_opposition PASS" "$L"
 
 # Step 9: scenarios.
-L=$(run tutorial 9000 4242 tests/headless/tutorial -g); check "tutorial completes" "steps=6 steps_done=6 story_pages=8 " "$L"
+# Seven steps since round 2: the last one fails the power station on purpose and needs reserve (DECISIONS 85).
+L=$(run tutorial 9000 4242 tests/headless/tutorial -g); check "tutorial completes" "steps=7 steps_done=7 story_pages=9 " "$L"
+# While a tutorial runs there are no random unit failures, storms or regulator verdicts (DECISIONS 85).
+LAST=$(grep "GTD_REPORT " "$L" | tail -1)
+case "$LAST" in *" storm_faults=0 "*unit_trips=0) echo "PASS tutorial: no random outages or storm faults";; *) echo "FAIL tutorial: no random outages or storm faults: $LAST"; FAIL=1;; esac
 # Tutorial "Stability and governors": retuned governors finish it; untouched governors keep collapsing the region.
 L=$(run tutorial_stability 9000 4242 tests/headless/tutorial_stability -g); check "stability tutorial completes" "steps=3 steps_done=3 story_pages=5 " "$L"
+L=$(run stability_year 27000 4242 tests/headless/stability_untouched -g)
+# A year in a tutorial that is never finished (collapsing all the time): no random unit failure or
+# storm fault, and the regulator neither fines nor warns (DECISIONS 85).
+LASTR=$(grep "GTD_REPORT" "$L" | tail -1)
+case "$LASTR" in *" storm_faults=0 "*unit_trips=0) echo "PASS stability tutorial: a year without random outages or storm faults";; *) echo "FAIL stability tutorial: a year without random outages or storm faults: $LASTR"; FAIL=1;; esac
+N=$(grep -c "GTD_LEDGER company=0" "$L")
+if [ "$N" -lt 11 ] || grep "GTD_LEDGER company=0" "$L" | grep -qv " regulator=0 "; then echo "FAIL stability tutorial: regulator does not assess a tutorial ($N months)"; FAIL=1; else echo "PASS stability tutorial: regulator does not assess a tutorial ($N months)"; fi
 L=$(run stability_untouched 9000 4242 tests/headless/stability_untouched -g)
 LAST=$(grep "GTD_SCENARIO_STATE" "$L" | tail -1); LASTR=$(grep "GTD_REPORT" "$L" | tail -1)
 case "$LAST" in *steps_done=1\ *) case "$LASTR" in *collapses=[5-9][0-9][0-9]\ *) echo "PASS untuned stability tutorial keeps collapsing";; *) echo "FAIL untuned stability tutorial keeps collapsing: $LASTR"; FAIL=1;; esac;; *) echo "FAIL untuned stability tutorial stuck at step 2: $LAST"; FAIL=1;; esac
@@ -72,7 +83,7 @@ L=$(run load_weak 30 1 "$S/report.scr" -g "$ROOT/scenario/opengtd_weak_region.sa
 L=$(run load_stability 30 1 "$S/report.scr" -g "$ROOT/scenario/opengtd_tutorial_stability.sav"); check "stability tutorial scenario loads" "scenario=3 step=0" "$L"
 L=$(run load_economy 30 1 "$S/report.scr" -g "$ROOT/scenario/opengtd_tutorial_economy.sav"); check "economy tutorial scenario loads" "scenario=4 step=0" "$L"
 # The shipped tutorial scenarios can be played to the end (the autoplay acts like a player, through commands).
-L=$(run play_tutorial 9000 1 tests/headless/play_scenario -g "$ROOT/scenario/opengtd_tutorial.sav"); check "shipped tutorial completes" "scenario=1 step=6 steps=6 steps_done=6 story_pages=8 " "$L"
+L=$(run play_tutorial 9000 1 tests/headless/play_scenario -g "$ROOT/scenario/opengtd_tutorial.sav"); check "shipped tutorial completes" "scenario=1 step=7 steps=7 steps_done=7 story_pages=9 " "$L"
 L=$(run play_stability 9000 1 tests/headless/play_scenario -g "$ROOT/scenario/opengtd_tutorial_stability.sav"); check "shipped stability tutorial completes" "scenario=3 step=3 steps=3 steps_done=3 story_pages=5 " "$L"
 L=$(run play_economy 12000 1 tests/headless/play_scenario -g "$ROOT/scenario/opengtd_tutorial_economy.sav"); check "shipped economy tutorial completes" "scenario=4 step=4 steps=4 steps_done=4 story_pages=6 " "$L"
 L=$(run play_weak 2300 1 tests/headless/play_scenario -g "$ROOT/scenario/opengtd_weak_region.sav"); check "weak region shows its story page" "scenario=2 step=0 steps=0 steps_done=0 story_pages=1 " "$L"
@@ -307,6 +318,11 @@ check "insolvency: OpenTTD warning months counted" "GTD_RULES company=0 .* month
 check "insolvency revokes the licence" "GTD_LICENCE revoked company=0 reason=insolvent" run/tests/rules_insolvent.log
 check "unreliable supply: regulator warning" "GTD_LICENCE warning company=0 strikes=6" run/tests/rules_unreliable.log
 check "unreliable supply revokes the licence" "GTD_LICENCE revoked company=0 reason=unreliable .*strikes=12" run/tests/rules_unreliable.log
+# Game over window (assessment 2 #2): opens with the reason and the date of the revocation.
+for R in unreliable insolvent; do
+	D=$(grep "GTD_LICENCE revoked company=0 reason=$R" run/tests/rules_$R.log | head -1 | sed -E 's/.* date=([0-9]+).*/\1/')
+	if [ -n "$D" ] && grep -q "GTD_GAMEOVER mode=revoked reason=$R date=$D score=[0-9]" run/tests/rules_$R.log; then echo "PASS game over window: licence revoked ($R) on its date"; else echo "FAIL game over window: licence revoked ($R) on its date ($D)"; FAIL=1; grep "GTD_GAMEOVER" run/tests/rules_$R.log; fi
+done
 H0=$(grep "GTD_RULES_TOWN 3 " run/tests/rules_unreliable.log | sed -E 's/.* houses=([0-9]+).*/\1/' | sort -n | tail -1)
 H1=$(grep "GTD_RULES_TOWN 3 " run/tests/rules_unreliable.log | tail -1 | sed -E 's/.* houses=([0-9]+).*/\1/')
 if [ -n "$H0" ] && [ -n "$H1" ] && [ "$H1" -lt "$H0" ] && grep -q "GTD_RULES_TOWN 3 .*poor_months=[7-9]" run/tests/rules_unreliable.log; then echo "PASS town with very poor supply declines ($H0 to $H1 houses)"; else echo "FAIL town with very poor supply declines ($H0 to $H1 houses)"; FAIL=1; fi
@@ -340,6 +356,14 @@ L=$(run regress_init_reset 2 4242 tests/headless/regress_init_reset -g); check "
 L=$(run regress_missing_plants 2 4242 tests/headless/regress_missing_plants -g -t 2015); check "plants recreated for plant objects of saves before grid plants" "GTD_REGRESS missing_plants PASS" "$L"
 L=$(run regress_story_titles 300 4242 tests/headless/regress_story_titles -g); check "tutorial story page titles are saved as string ids, not decoded text" "GTD_REGRESS story_titles PASS" "$L"
 L=$(run regress_tutorial_news 300 4242 tests/headless/regress_tutorial_news -g); check "tutorial step news shows the goal as a string id, not decoded text" "GTD_REGRESS tutorial_news PASS" "$L"
+# Main menu (assessment 2 #5 and quick wins): Tutorials button, no Scenario Editor, tutorial files installed.
+L=$(run menu 50 1 tests/headless/menu -v null:ticks=50,endscript=menu.scr); check "main menu: Tutorials button, heightmap, scenario and high scores, no scenario editor" "GTD_MENU window=1 tutorials=1 heightmap=1 scenario=1 highscore=1 scenario_editor=0 tutorial_files=4/4" "$L"
+# The Tutorials button's code path (gtd_start_tutorial) loads the first tutorial.
+L=$(run start_tutorial 3000 1 tests/headless/start_tutorial -g); check "Tutorials button starts the first tutorial" "GTD_SCENARIO_STATE scenario=1 step=0 steps=7 " "$L"
+# The end year opens the end of game window with the score (the company keeps its licence).
+export OPENGTD_EXTRA_CFG='[game_creation]\nending_year = 1950'
+L=$(run end_year 27500 4242 tests/headless/end_year -g -t 1950); check "end year opens the end of game window" "GTD_GAMEOVER mode=end_year reason=none date=[0-9]* score=[0-9]" "$L"
+unset OPENGTD_EXTRA_CFG
 # Main menu: the title game (media/baseset/opntitle.dat, tools/make_title_save.sh) is an OpenGTD grid.
 L=$(run title 500 1 tests/headless/title -v null:ticks=500,endscript=title.scr); check "main menu title game has a power company with a gas plant" "GTD_PLANTINFO .*type=ccgt .*owner=0" "$L"
 check "main menu title game has power lines" "GTD_LINETYPES light=[0-9]* standard=[1-9]" "$L"

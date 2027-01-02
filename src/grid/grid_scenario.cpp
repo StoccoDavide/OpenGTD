@@ -51,6 +51,9 @@ static constexpr uint GRID_STABILITY_MAX_DELAY = 2; ///< Stability tutorial: lon
 static constexpr int32_t GRID_STABILITY_DAYS = 30; ///< Stability tutorial: days without a frequency event to finish.
 static constexpr uint16_t GRID_ECONOMY_HIGH_TARIFF = 150; ///< Economy tutorial: tariff to reach in the first step.
 static constexpr uint GRID_ECONOMY_MAX_PYLONS = 2; ///< Economy tutorial: pylons allowed near the second town.
+static constexpr int32_t GRID_RESERVE_DAYS = 2; ///< First tutorial, reserve step: days of full supply while the power station is out.
+static constexpr uint16_t GRID_RESERVE_OUTAGE_HOURS = 24 * 30; ///< First tutorial, reserve step: repair time of the failed unit when the step starts.
+static constexpr uint16_t GRID_RESERVE_MIN_HOURS = 24; ///< First tutorial, reserve step: the unit stays out at least this long until the step is done.
 
 /** Which scenario objects the texts of a step refer to (their string parameters). */
 enum class GridTutorialParams : uint8_t {
@@ -70,6 +73,9 @@ struct GridTutorialStep {
 	StringID text; ///< Explanation on the step's story page.
 	GridTutorialParams params; ///< Parameters of goal and text.
 	bool (*done)(CompanyID c); ///< Whether the step is fulfilled.
+	void (*start)(CompanyID c) = nullptr; ///< Called when the step starts (optional).
+	void (*hour)(CompanyID c) = nullptr; ///< Called every hour while the step is the current one (optional).
+	void (*finish)(CompanyID c) = nullptr; ///< Called when the step is done (optional).
 };
 
 /** A tutorial: introduction, steps and closing page. */
@@ -128,6 +134,19 @@ static const GridPlant *ScenarioPlant(CompanyID c)
 }
 
 /**
+ * The thermal plant of the scenario power station, for changing its outage state.
+ * @param c Company running it.
+ * @return The plant or nullptr.
+ */
+static GridPlant *ScenarioPlantMutable(CompanyID c)
+{
+	for (GridPlant *p : GridPlant::Iterate()) {
+		if (p->kind == GridPlantKind::Thermal && p->industry == _grid_state.tutorial_station && p->owner == c) return p;
+	}
+	return nullptr;
+}
+
+/**
  * Grid state of a town of the scenario.
  * @param town Town.
  * @return The state or nullptr.
@@ -177,6 +196,68 @@ static bool WindProducingDone(CompanyID c)
 	return false;
 }
 
+/**
+ * Reserve step: the power station's unit fails on purpose (a scripted forced outage).
+ * @param c Company playing.
+ */
+static void ReserveStart(CompanyID c)
+{
+	GridPlant *p = ScenarioPlantMutable(c);
+	if (p == nullptr) return;
+	p->outage_hours = std::max(p->outage_hours, GRID_RESERVE_OUTAGE_HOURS);
+	p->outage_planned = false;
+}
+
+/**
+ * Reserve step, every hour: the unit stays out until the step is done, and every hour the town
+ * is not fully supplied restarts the count of days.
+ * @param c Company playing.
+ */
+static void ReserveHour(CompanyID c)
+{
+	GridPlant *p = ScenarioPlantMutable(c);
+	if (p != nullptr) p->outage_hours = std::max(p->outage_hours, GRID_RESERVE_MIN_HOURS);
+	const GridTownState *ts = ScenarioTownState(_grid_state.tutorial_town);
+	if (ts == nullptr || ts->supplier != c || ts->demand <= 0 || ts->served * 100 < ts->demand * 99) _grid_state.tutorial_since = TimerGameEconomy::date.base();
+}
+
+/**
+ * Whether the company owns firm capacity besides the map power stations: a plant that does not
+ * depend on the weather, or storage.
+ * @param c Company.
+ * @return True when it has such a plant.
+ */
+static bool HasOwnReserve(CompanyID c)
+{
+	for (const GridPlant *p : GridPlant::Iterate()) {
+		if (p->owner == c && !p->IsIndustryPlant() && p->kind != GridPlantKind::Wind && p->kind != GridPlantKind::Solar) return true;
+	}
+	return false;
+}
+
+/**
+ * Reserve step: the company built reserve, and the town was fully supplied for
+ * #GRID_RESERVE_DAYS days while the station was out.
+ * @param c Company playing.
+ * @return True when done.
+ */
+static bool ReserveDone(CompanyID c)
+{
+	return HasOwnReserve(c) && TimerGameEconomy::date.base() > _grid_state.tutorial_since + GRID_RESERVE_DAYS;
+}
+
+/**
+ * Reserve step done: the power station is repaired within the hour.
+ * @param c Company playing.
+ */
+static void ReserveFinish(CompanyID c)
+{
+	GridPlant *p = ScenarioPlantMutable(c);
+	if (p != nullptr && !p->outage_planned) p->outage_hours = std::min<uint16_t>(p->outage_hours, 1);
+}
+
+static constexpr uint8_t GRID_TUTORIAL1_RESERVE_STEP = 6; ///< First tutorial: index of the reserve step.
+
 /** Steps of the first tutorial. */
 static const GridTutorialStep _tutorial_first_steps[] = {
 	{ STR_GRID_TUTORIAL1_GOAL_TOWN_SUBSTATION, STR_GRID_TUTORIAL1_TITLE_TOWN_SUBSTATION, STR_GRID_TUTORIAL1_TEXT_TOWN_SUBSTATION, GridTutorialParams::Town, TownSubstationDone },
@@ -185,6 +266,7 @@ static const GridTutorialStep _tutorial_first_steps[] = {
 	{ STR_GRID_TUTORIAL1_GOAL_TARIFF, STR_GRID_TUTORIAL1_TITLE_TARIFF, STR_GRID_TUTORIAL1_TEXT_TARIFF, GridTutorialParams::None, TariffChangedDone },
 	{ STR_GRID_TUTORIAL1_GOAL_RELIABLE, STR_GRID_TUTORIAL1_TITLE_RELIABLE, STR_GRID_TUTORIAL1_TEXT_RELIABLE, GridTutorialParams::Town, ReliableMonthDone },
 	{ STR_GRID_TUTORIAL1_GOAL_WIND, STR_GRID_TUTORIAL1_TITLE_WIND, STR_GRID_TUTORIAL1_TEXT_WIND, GridTutorialParams::None, WindProducingDone },
+	{ STR_GRID_TUTORIAL1_GOAL_RESERVE, STR_GRID_TUTORIAL1_TITLE_RESERVE, STR_GRID_TUTORIAL1_TEXT_RESERVE, GridTutorialParams::TownIndustry, ReserveDone, ReserveStart, ReserveHour, ReserveFinish },
 };
 
 /* ---------- Tutorial 2: stability and governors ---------- */
@@ -281,6 +363,24 @@ uint GridTutorialStepCount()
 {
 	const GridTutorialDef *def = GridCurrentTutorial();
 	return def == nullptr ? 0 : static_cast<uint>(def->steps.size());
+}
+
+/**
+ * Whether a tutorial runs and is not finished yet. Tutorials are predictable: no random unit
+ * failures or storms, and the regulator does not assess the company (DECISIONS 85).
+ * Derived from the saved scenario state only, so it is the same on every client.
+ * @return True while a tutorial with goals is in progress.
+ */
+bool GridTutorialRunning()
+{
+	switch (_grid_state.scenario) {
+		case GridScenario::Tutorial:
+		case GridScenario::TutorialStability:
+		case GridScenario::TutorialEconomy:
+			return _grid_state.tutorial_step < GridTutorialStepCount();
+		default:
+			return false;
+	}
 }
 
 /** Most parameters a tutorial string takes (the news of a step includes the goal through {STRING4}). */
@@ -381,6 +481,7 @@ static void GridTutorialStartStep(CompanyID c, const GridTutorialDef &def)
 	cur_company.Restore();
 
 	g.tutorial_since = TimerGameEconomy::date.base();
+	if (step.start != nullptr) step.start(c);
 	/* The goal goes into the news as a string id with its parameters, so each client shows it in its own language. */
 	std::vector<StringParameter> news_params = {g.tutorial_step + 1, count, step.goal};
 	for (StringParameter &param : GridTutorialParameters(step.params)) news_params.push_back(std::move(param));
@@ -416,7 +517,10 @@ void GridScenarioHour()
 	}
 	if (g.tutorial_step >= def->steps.size()) return;
 
-	if (!def->steps[g.tutorial_step].done(c->index)) return;
+	const GridTutorialStep &step = def->steps[g.tutorial_step];
+	if (step.hour != nullptr) step.hour(c->index);
+	if (!step.done(c->index)) return;
+	if (step.finish != nullptr) step.finish(c->index);
 
 	Backup<CompanyID> cur_company(_current_company, OWNER_DEITY);
 	if (Goal::IsValidID(GoalID(g.tutorial_goal))) Command<Commands::SetGoalCompleted>::Do(DoCommandFlag::Execute, GoalID(g.tutorial_goal), true);
@@ -680,8 +784,12 @@ std::string GridTutorialAutoplay()
 	TileIndex station_centre = TileAddXY(ind->location.tile, ind->location.w / 2, ind->location.h / 2);
 	switch (g.scenario) {
 		case GridScenario::Tutorial: {
-			/* Already played: a substation of ours supplies the town. */
-			if (FindCompanySubstation(_local_company, town->xy, GRID_TOWN_CONNECT_RADIUS) != INVALID_TILE) break;
+			/* Already played: a substation of ours supplies the town. In the reserve step, a gas turbine next to it. */
+			TileIndex town_sub = FindCompanySubstation(_local_company, town->xy, GRID_TOWN_CONNECT_RADIUS);
+			if (town_sub != INVALID_TILE) {
+				if (g.tutorial_step == GRID_TUTORIAL1_RESERVE_STEP && !HasOwnReserve(_local_company) && GridConsoleBuildNear(town_sub, OBJECT_GAS_OCGT, 5) == INVALID_TILE) result = "no gas turbine site";
+				break;
+			}
 			TileIndex s2 = GridConsoleBuildNear(town->xy, OBJECT_SUBSTATION, 8);
 			TileIndex s1 = GridConsoleBuildNear(station_centre, OBJECT_SUBSTATION, 6);
 			if (s1 == INVALID_TILE || s2 == INVALID_TILE) {

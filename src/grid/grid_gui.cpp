@@ -1222,7 +1222,7 @@ struct GridStructureWindow : GridTextWindow {
 		if (it != _grid_stability.end()) {
 			Fix nadir = it->second.nadir;
 			this->lines.push_back(GetString(STR_GRID_STRUCTURE_STABILITY, nadir < 0 ? GetString(STR_GRID_MINUS) : std::string{}, FixToInt(FixAbs(nadir) * 1000),
-				FixToInt(it->second.damping * 100), it->second.unstable ? GetString(STR_GRID_STRUCTURE_STABILITY_UNSTABLE) : std::string{}));
+				GridFormatDamping(it->second.damping, it->second.unstable)));
 		}
 	}
 

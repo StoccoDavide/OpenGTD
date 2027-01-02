@@ -43,8 +43,6 @@
 
 #include "../safeguards.h"
 
-void ShowEndGameChart();
-
 /** Node of the reliability standards. */
 struct GridRegulatorNode {
 	int32_t year; ///< Year (January) the standard applies from.
@@ -205,8 +203,8 @@ void GridRevokeLicence(CompanyID company, GridLicence reason)
 	InvalidateWindowClassesData(WindowClass::GridOverview);
 
 	if (!_networking && company == _local_company) {
-		/* Single player: the game is over; show the final score like at the end of the game. */
-		ShowEndGameChart();
+		/* Single player: the game is over; show why, the last year and the final score. */
+		ShowGridGameOver(reason);
 		return;
 	}
 	/* Other companies are removed like bankrupt ones; in multiplayer only the server posts the command. */
@@ -292,6 +290,11 @@ void GridOnMonthRegulator()
 		uint saidi = GridCompanySaidi(cid, population);
 		GridMonthStats &st = cs.cur_stats;
 		st.saidi = static_cast<uint16_t>(saidi);
+		/* A running tutorial is not assessed: no price control, licence check, fine or bonus (DECISIONS 85). */
+		if (GridTutorialRunning()) {
+			cs.regulator_verdict = 0;
+			continue;
+		}
 		Fix revenue = FixMul(st.served, GridReferencePrice());
 
 		/* Price control: revenue above the price cap is clawed back, with a surcharge. */
@@ -332,6 +335,7 @@ void GridBuildRegulatorLines(CompanyID company, std::vector<std::string> &lines)
 {
 	const int32_t year = TimerGameCalendar::year.base();
 	lines.push_back(GetString(STR_GRID_OVERVIEW_REGULATOR_STANDARD, GridRegulatorSaidiTarget(year, TimerGameCalendar::month), GridRegulatorEventsAllowed(year)));
+	if (GridTutorialRunning()) lines.push_back(GetString(STR_GRID_OVERVIEW_REGULATOR_TUTORIAL));
 	const GridCompanyState &cs = GridFindCompanyState(company);
 	lines.push_back(GetString(STR_GRID_OVERVIEW_PRICE_CAP, GridRegulatorPriceCap(year), cs.avg_tariff));
 	switch (cs.licence) {
