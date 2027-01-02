@@ -530,7 +530,11 @@ static uint GridStressBuild()
 		if (s == INVALID_TILE) continue;
 		/* Two nearest power stations, so that the grid is meshed. */
 		std::vector<TileIndex> sorted = station_subs;
-		std::sort(sorted.begin(), sorted.end(), [&](TileIndex a, TileIndex b) { return DistanceMax(a, s) < DistanceMax(b, s); });
+		/* Ties broken by tile: std::sort orders equal keys differently in each standard library. */
+		std::sort(sorted.begin(), sorted.end(), [&](TileIndex a, TileIndex b) {
+			uint da = DistanceMax(a, s), db = DistanceMax(b, s);
+			return da != db ? da < db : a < b;
+		});
 		for (size_t i = 0; i < std::min<size_t>(2, sorted.size()); i++) {
 			if (Command<Commands::BuildPowerRoute>::Do({DoCommandFlag::Execute, DoCommandFlag::Auto}, sorted[i], s, GridRouteProfile::Balanced, GridLineType::Standard).Succeeded()) built++;
 		}

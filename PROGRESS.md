@@ -86,7 +86,8 @@ Pushing: this repo's `core.sshCommand` uses GitHub SSH on port 443 (port 22 is b
 5b. **Not verified yet:** GUI clicked by a human (toolbar dropdowns, picker, probe tooltip); Windows
    and Linux packages; Gatekeeper on a downloaded DMG; a real NewGRF-object save (no tools here).
 6. **Rebrand fully to OpenGTD** (user, 2027-01-02): OpenGTD title logo in the main menu, a grid title game instead of OpenTTD's train demo, all UI strings say OpenGTD (credits to OpenTTD kept).
-7. **Self-assessment loop** (user): write docs/opengtd/dev/ASSESSMENT_<n>.md (scorecard + ranked improvements), implement the top items, repeat the assessment, several rounds.
+7. **Self-assessment loop** — round 1 done (ASSESSMENT_1.md, all merged), round 2 assessed (ASSESSMENT_2.md); round-2 agents running: (a) opposition decay/community fund, regulator by MWh not supplied, tariff preview + lower early cap, capacity payment, balance rerun; (b) OpenGTD game-over window, tutorials without random outages + outage step + Tutorials button, UI leftovers; (c) plant picker window with LCOE, overview layout; (d) town load split over substations, transformer ratings; (e) contracts and events. Then assessment 3.
+   Original item: (user): write docs/opengtd/dev/ASSESSMENT_<n>.md (scorecard + ranked improvements), implement the top items, repeat the assessment, several rounds.
 8. **Later design ideas** (from user decisions): AI rivals (after single player), translations.
 
 Rules kept throughout: player actions via commands, deterministic fixed-point game state,
