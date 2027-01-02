@@ -45,6 +45,13 @@ sales, fuel, maintenance, penalties, carbon price, regulator, construction, inte
 reliability (12 months), blackout minutes, frequency events, line trips, population of the
 supplied towns, peak against firm capacity, generation, wind and solar energy and CO2.
 
+Both test games also print the grid hash every month. `tools/run_headless_tests.sh` compares
+the monthly hash, money and loan with `tests/fixtures/determinism_1950.hashes` and
+`determinism_2020.hashes` (produced on macOS), so a platform or compiler whose simulation
+differs fails there instead of desyncing multiplayer games (GCC and Clang once placed storms
+differently: unspecified order of evaluation of function arguments). An intended change of the
+simulation regenerates the references: `GTD_UPDATE_HASHES=1 sh tools/run_headless_tests.sh`.
+
 ## Targets
 
 | Target | How it is checked |

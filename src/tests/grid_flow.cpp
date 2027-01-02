@@ -242,8 +242,11 @@ TEST_CASE("GridFlow - fixed point helpers", "[grid]")
 	TestLCG rng(12345);
 	for (int i = 0; i < 20000; i++) {
 		/* 'a' up to +-2^40 raw, 'b' up to +-2^39 raw; quotients stay below 2^52 so double is exact enough. */
-		const Fix a = (static_cast<Fix>(rng.Next()) << 20 | rng.Next()) % (Fix{1} << 41) - (Fix{1} << 40);
-		const Fix b = (static_cast<Fix>(rng.Next()) << 10 | (rng.Next() & 0x3FF)) % (Fix{1} << 40) - (Fix{1} << 39);
+		/* One draw per statement: the evaluation order of the operands of '|' is unspecified. */
+		const Fix a_hi = static_cast<Fix>(rng.Next());
+		const Fix a = (a_hi << 20 | rng.Next()) % (Fix{1} << 41) - (Fix{1} << 40);
+		const Fix b_hi = static_cast<Fix>(rng.Next());
+		const Fix b = (b_hi << 10 | (rng.Next() & 0x3FF)) % (Fix{1} << 40) - (Fix{1} << 39);
 		const Fix small = static_cast<Fix>(rng.Next() % (1U << 24)) - (1 << 23);
 
 		/* Product: keep magnitudes such that the result fits in int64 comfortably. */

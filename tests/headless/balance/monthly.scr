@@ -1,2 +1,3 @@
 gtd_balance_report play
+gtd_hash
 schedule on-next-calendar-month scripts/monthly.scr
