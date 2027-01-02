@@ -117,14 +117,15 @@ What changed against the table of round 1 below:
 - **Line losses** on standard lines are small at these distances (`regress_losses`: 50 MW over
   40 tiles of standard line loses 0.23 MW, 0.5 %; 3 kW as a heavy line); they matter on long
   light lines (3 % for 40 MW over 10 tiles) and on long, loaded trunks.
-- `coal_2005` now pays back (2011): before, its firm capacity (165 MW) and reliability (83 %)
-  were worse because false collapses of the swing simulation (decision 72) shed its load.
+- `coal_2005` now pays back (2011, firm 215 MW, 100 %): the player keeps its £100,000 reserve
+  for investments (only the loan repayment keeps £200,000), so it can still afford the gas
+  turbines it needs after the dear first coal unit; in round 1 it ended at 165 MW and 83 %.
 - `neglect` and `passive` are as before or worse: neglect stays clearly the worst strategy.
 - `ccgt_2000_15y`/`ccgt_2020` still outgrow their 200 MW standard lines (the scripted player never
   reinforces lines; see the limitation below).
 
 A long game (`tools/balance.sh long90 1990 4242 25 auto`) shows the stranded-plant fix: before it,
-8 units (1,125 MW of capacity by 2008) were stranded beside a substation whose line had failed and
+1,125 MW of units (by 2008) were stranded beside a substation whose line had failed and
 money fell to -£5.6M by 2015; after it, no unit is stranded and money is £12.6M in 2014. Both runs
 stay at 210 MW connected from 1998 because from 2002 the towns oppose the company at 100 % and
 refuse every new line (decision 71).
