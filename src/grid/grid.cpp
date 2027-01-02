@@ -20,6 +20,7 @@
 #include "../strings_func.h"
 #include "../tile_map.h"
 #include "../company_base.h"
+#include "../company_func.h"
 #include "../table/strings.h"
 #include "grid.h"
 #include "grid_base.h"
@@ -176,14 +177,19 @@ GridSpan *FindGridSpan(TileIndex a, TileIndex b)
  */
 CommandCost GridCheckStructureBuild(TileIndex tile, ObjectType type)
 {
+	CommandCost ret = GridCheckLicence(_current_company);
+	if (ret.Failed()) return ret;
 	uint extra = 0;
-	CommandCost ret = GridCheckOpposition(tile, extra);
+	ret = GridCheckOpposition(tile, extra);
 	if (ret.Failed()) return ret;
 	/* Power plants: unlock year, water and height, opposition to the technology. */
 	ret = GridCheckPlantBuild(tile, type, extra);
 	if (ret.Failed()) return ret;
 	/* Opposition makes permits and compensation more expensive. */
-	return CommandCost(ExpensesType::Construction, GridGetStructureBuildCost(type) * extra / 1000);
+	CommandCost cost(ExpensesType::Construction, GridGetStructureBuildCost(type) * extra / 1000);
+	/* A substation that reaches a map power station nobody runs yet buys it (decision 73). */
+	if (type == OBJECT_SUBSTATION) cost.AddCost(GridSubstationTakeoverPrice(tile));
+	return cost;
 }
 
 /**
@@ -412,6 +418,8 @@ uint64_t GridStateHash()
 		HashMix(h, ts.month_blackout_hours);
 		HashMix(h, ts.last_reliability);
 		HashMix(h, ts.opposition);
+		HashMix(h, ts.opp_price);
+		HashMix(h, ts.poor_months);
 	}
 	HashMix(h, _grid_state.last_hour);
 	HashMix(h, _grid_state.wind);
@@ -438,6 +446,11 @@ uint64_t GridStateHash()
 	for (const auto &[cid, cs] : _grid_companies) {
 		HashMix(h, cid.base());
 		HashMix(h, cs.tariff);
+		HashMix(h, cs.tariff_sum);
+		HashMix(h, cs.tariff_days);
+		HashMix(h, cs.avg_tariff);
+		HashMix(h, cs.licence_strikes);
+		HashMix(h, to_underlying(cs.licence));
 		for (Fix v : cs.pending) HashMix(h, static_cast<uint64_t>(v));
 		for (Money v : cs.month_money) HashMix(h, static_cast<uint64_t>(v));
 		HashMix(h, static_cast<uint64_t>(cs.month_energy));

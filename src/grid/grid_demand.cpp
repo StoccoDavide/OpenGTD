@@ -332,7 +332,10 @@ Fix GridIndustryDemandNow(const Industry *ind)
 	if (GridIsPowerStation(ind)) return 0;
 	int64_t num = static_cast<int64_t>(GridIndustryTypeDemand(ind->type)) * ind->prod_level * GridIndustryPowerFactor(ind) *
 		GridIndustryEraFactor(TimerGameCalendar::year.base(), TimerGameCalendar::month);
-	return FixFromRatio(num, static_cast<int64_t>(10) * PRODLEVEL_DEFAULT * 1000 * 1000);
+	/* The supplier's tariff scales the demand (price elasticity, see GridTariffDemandPermille). */
+	auto it = _grid_industries.find(ind->index);
+	uint price = it == _grid_industries.end() ? 1000 : GridCustomerDemandPermille(it->second.supplier);
+	return FixFromRatio(num * price / 1000, static_cast<int64_t>(10) * PRODLEVEL_DEFAULT * 1000 * 1000);
 }
 
 /**

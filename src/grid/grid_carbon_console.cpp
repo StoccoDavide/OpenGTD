@@ -109,7 +109,7 @@ static bool ConGridDemandCurve(std::span<std::string_view> argv)
  */
 static std::string GridSupplyIndustryInner()
 {
-	Company::Get(_local_company)->money = INT64_MAX / 4;
+	GridGiveTestMoney(_local_company);
 	/* The local company's substation closest to a power station, and that station. */
 	const Industry *station = nullptr;
 	TileIndex from = INVALID_TILE;
@@ -193,7 +193,7 @@ static bool ConGridBuildPlants(std::span<std::string_view> argv)
 	uint built = 0;
 	if (sub != INVALID_TILE) {
 		Backup<CompanyID> cur_company(_current_company, _local_company);
-		Company::Get(_local_company)->money = INT64_MAX / 4;
+		GridGiveTestMoney(_local_company);
 		for (uint i = 0; i < *count; i++) {
 			if (GridConsoleBuildNear(sub, type, GRID_PLANT_CONNECT_RADIUS) != INVALID_TILE) built++;
 		}

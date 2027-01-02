@@ -32,6 +32,7 @@ struct GridInterconnector {
 	uint8_t level = 0; ///< Upgrade level, 1 to #GRID_INTERCONNECTOR_MAX_LEVEL.
 	Fix flow = 0; ///< Power of the last hour in MW, positive when importing (derived, not saved).
 	Fix price = 0; ///< Market price of the last hour in money units per MWh (derived, not saved).
+	Fix bill_price = 0; ///< Price paid or earned per MWh in the last hour: the market price, imports with the scarcity factor (derived, not saved).
 	Fix pre_flow = 0; ///< Power before the disturbances of the last hour, for the swing dynamics (derived, not saved).
 };
 
@@ -42,7 +43,9 @@ Money GridInterconnectorBuildCost(uint8_t from_level, uint8_t to_level);
 Fix GridMarketPrice(uint hour);
 Fix GridThermalMarginalCost();
 Fix GridInterconnectorCapacityAt(TileIndex tile, Owner owner);
-void GridInterconnectorSetFlow(TileIndex tile, Fix flow, Fix price);
+Fix GridImportScarcityPermille(Fix import, Fix load);
+Fix GridImportPrice(Fix price, Fix trade, Fix load);
+void GridInterconnectorSetFlow(TileIndex tile, Fix flow, Fix price, Fix bill_price);
 void GridInterconnectorsAccountHour();
 Fix GridInterconnectorsMaintenance(Owner owner);
 void GridInterconnectorsOnStructureRemoved(TileIndex tile);

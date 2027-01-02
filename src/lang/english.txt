@@ -6157,6 +6157,7 @@ STR_GRID_STRUCTURE_LINE_TRIPPED                                 :{RED} TRIPPED
 STR_GRID_STRUCTURE_LINE_PST                                     :{BLUE} phase shift {NUM} mrad
 STR_GRID_STRUCTURE_PLANT_UNCONNECTED                            :Not connected: build a substation within {NUM} tiles
 STR_GRID_OVERVIEW_TARIFF                                        :Electricity tariff: {NUM}% ({CURRENCY_LONG} per 100 MWh)
+STR_GRID_OVERVIEW_TARIFF_DEMAND                                 :Customers buy {NUM}% of their normal demand at this tariff; opposition and town growth follow last month's average tariff of {NUM}%
 STR_GRID_OVERVIEW_ENERGY                                        :Energy sold this month: {NUM} MWh   last month: {NUM} MWh
 STR_GRID_OVERVIEW_LEDGER                                        :{STRING}: this month {CURRENCY_LONG}, last month {CURRENCY_LONG}
 STR_GRID_LEDGER_SALES                                           :Electricity sales
@@ -6164,6 +6165,7 @@ STR_GRID_LEDGER_FUEL                                            :Fuel purchases
 STR_GRID_LEDGER_MAINTENANCE                                     :Maintenance
 STR_GRID_LEDGER_PENALTIES                                       :Blackout penalties
 STR_ERROR_GRID_OPPOSITION_REFUSES                               :{WHITE}... public opposition in {TOWN} is too high
+STR_ERROR_GRID_LICENCE_REVOKED                                  :{WHITE}... the regulator has revoked the supply licence
 STR_TOWN_VIEW_GRID_SUPPLY                                       :{BLACK}Electricity: {COMPANY} supplies {NUM} of {NUM} MW
 STR_TOWN_VIEW_GRID_RELIABILITY                                  :{BLACK}Reliability last month: {NUM}.{NUM}%, blackout hours: {NUM}
 STR_TOWN_VIEW_GRID_GROWTH_FASTER                                :{BLACK}Power supply makes the town grow {GREEN}{NUM}% faster
@@ -6178,7 +6180,7 @@ STR_GRID_OVERVIEW_WEATHER                                       :Weather: wind {
 STR_GRID_OVERVIEW_WEATHER_STORM                                 :{RED}, storm ({NUM} hours left)
 STR_GRID_OVERVIEW_TARIFF_DOWN                                   :Tariff -10%
 STR_GRID_OVERVIEW_TARIFF_UP                                     :Tariff +10%
-STR_GRID_OVERVIEW_TARIFF_TOOLTIP                                :{BLACK}Change the electricity price. Higher prices earn more but slow town growth and raise public opposition
+STR_GRID_OVERVIEW_TARIFF_TOOLTIP                                :{BLACK}Change the electricity price. Higher prices earn more per MWh, but customers buy less, towns grow more slowly, public opposition builds up and revenue above the regulator's price cap is clawed back
 STR_NEWS_GRID_COLLAPSE                                          :{BIG_FONT}{BLACK}Grid collapse near {TOWN}!{}Generators lost synchronism - check governor tuning
 STR_NEWS_GRID_UFLS                                              :{BIG_FONT}{BLACK}Frequency dip near {TOWN}!{}Automatic load shedding cut 20% of customers
 STR_NEWS_GRID_FAULT_SUMMARY                                     :{BIG_FONT}{BLACK}Grid faults last month: {NUM} line trip{P "" s}, {NUM} load shedding event{P "" s}, {NUM} collapse{P "" s}{}The worst near {TOWN}. Check line loading and reserve
@@ -6278,13 +6280,13 @@ STR_GRID_TUTORIAL1_TITLE_TOWN_SUBSTATION                        :A substation fo
 STR_GRID_TUTORIAL1_TEXT_TOWN_SUBSTATION                         :Towns buy electricity through a substation. A substation supplies every town whose centre is at most 12 tiles away; when several substations are in range, the closest one supplies the town.{}{}Click "Substation" on the Power Grid toolbar, then click a free tile near the centre of {TOWN}. The button below scrolls the map there.
 STR_GRID_TUTORIAL1_GOAL_PLANT_SUBSTATION                        :Build a substation next to {INDUSTRY} to take over the power station
 STR_GRID_TUTORIAL1_TITLE_PLANT_SUBSTATION                       :Take over the power station
-STR_GRID_TUTORIAL1_TEXT_PLANT_SUBSTATION                        :The power stations on the map have no owner. The company with the closest substation within 6 tiles of the power station runs it. A power station produces 40 MW per 16 production levels and burns coal or oil, which your company buys on the market (any fuel already delivered to the power station is used first).{}{}Build a substation within 6 tiles of {INDUSTRY}.
+STR_GRID_TUTORIAL1_TEXT_PLANT_SUBSTATION                        :The power stations on the map have no owner. The company with the closest substation within 6 tiles of the power station runs it; the first substation to reach it buys the station at its book value, included in the cost of the substation (take a loan in the Finances window if you need one). A power station produces 40 MW per 16 production levels and burns coal or oil, which your company buys on the market (any fuel already delivered to the power station is used first).{}{}Build a substation within 6 tiles of {INDUSTRY}.
 STR_GRID_TUTORIAL1_GOAL_CONNECT                                 :Connect both substations with power lines (Line tool) until {TOWN} receives electricity
 STR_GRID_TUTORIAL1_TITLE_CONNECT                                :Build the power line
 STR_GRID_TUTORIAL1_TEXT_CONNECT                                 :Click "Line", then click your substation at the power station. Now click the land every few tiles towards {TOWN}: each click on empty land builds a pylon and strings a wire to it from the previous pylon. A span can be at most 10 tiles long. Finish with a click on the substation in the town.{}{}Click any substation or pylon to see its demand, generation and line flows. Tip: the "Planner" button plans a whole route between two substations for you.
 STR_GRID_TUTORIAL1_GOAL_TARIFF                                  :Open the grid overview and change your electricity tariff
 STR_GRID_TUTORIAL1_TITLE_TARIFF                                 :Set your price
-STR_GRID_TUTORIAL1_TEXT_TARIFF                                  :Electricity is sold every game hour. The overview shows the price of 100 MWh at your tariff; prices follow inflation. "Overview" on the Power Grid toolbar shows the tariff, the energy sold and the ledger: sales, fuel, maintenance and blackout penalties.{}{}Change the tariff with "Tariff +10%" or "Tariff -10%" (50% to 300%). A higher tariff earns more but slows the growth of the towns you supply and raises public opposition; a tariff below 100% makes towns grow faster.
+STR_GRID_TUTORIAL1_TEXT_TARIFF                                  :Electricity is sold every game hour. The overview shows the price of 100 MWh at your tariff; prices follow inflation. "Overview" on the Power Grid toolbar shows the tariff, the energy sold and the ledger: sales, fuel, maintenance and blackout penalties.{}{}Change the tariff with "Tariff +10%" or "Tariff -10%" (50% to 300%). A higher tariff earns more per MWh, but customers buy less, the towns you supply grow more slowly and public opposition builds up; above the regulator's price cap the extra revenue is clawed back. A tariff below 100% makes towns grow faster.
 STR_GRID_TUTORIAL1_GOAL_RELIABLE                                :Keep {TOWN} supplied for a whole month with at least 98% reliability
 STR_GRID_TUTORIAL1_TITLE_RELIABLE                               :Reliable supply
 STR_GRID_TUTORIAL1_TEXT_RELIABLE                                :Reliability is the share of the town's demand you served during a month. Demand is 10 kW per inhabitant at the evening peak and follows a daily curve. Towns grow on their own from reliable, affordable power: with 98% or more the town grows fastest and its rating of your company improves; below 90% it grows slower, your rating drops, and you pay a penalty of twice the standard price for every MWh not delivered.{}{}Open the town window of {TOWN}: it shows who supplies the town, the reliability, the effect on growth and the public opposition with its causes.
@@ -6312,10 +6314,10 @@ STR_GRID_TUTORIAL3_INTRO_TITLE                                  :Economy and pub
 STR_GRID_TUTORIAL3_INTRO                                        :Your company already supplies {TOWN} from a nearby power station. In this tutorial you see how your price changes public opinion, and how the route planner keeps a new line out of sight of {TOWN}, your next customer.
 STR_GRID_TUTORIAL3_GOAL_TARIFF_UP                               :Raise the electricity tariff to at least 150%
 STR_GRID_TUTORIAL3_TITLE_TARIFF_UP                              :A higher price
-STR_GRID_TUTORIAL3_TEXT_TARIFF_UP                               :Open "Overview" on the Power Grid toolbar and click "Tariff +10%" until the tariff reads 150% or more. Your income per MWh grows in proportion to the tariff - but watch what {TOWN} thinks about it.
+STR_GRID_TUTORIAL3_TEXT_TARIFF_UP                               :Open "Overview" on the Power Grid toolbar and click "Tariff +10%" until the tariff reads 150% or more. Your income per MWh grows in proportion to the tariff, although customers buy less - and watch what {TOWN} thinks about it.
 STR_GRID_TUTORIAL3_GOAL_OPPOSITION                              :Open the town window of {TOWN} and wait for the monthly report: the high price raises public opposition
 STR_GRID_TUTORIAL3_TITLE_OPPOSITION                             :Public opinion
-STR_GRID_TUTORIAL3_TEXT_OPPOSITION                              :Click the town name of {TOWN}. The town window shows who supplies the town, the served and demanded power, last month's reliability and blackout hours, how the power supply changes growth, and the public opposition with its causes: pylons nearby, pollution, blackouts and a high price. Every 10% of tariff above 100% adds 2% opposition.{}{}Opposition is updated at the start of every month. It makes new grid construction near the town more expensive, and from 60% the town refuses new grid construction near it.
+STR_GRID_TUTORIAL3_TEXT_OPPOSITION                              :Click the town name of {TOWN}. The town window shows who supplies the town, the served and demanded power, last month's reliability and blackout hours, how the power supply changes growth, and the public opposition with its causes: pylons nearby, pollution, blackouts and a high price. Every 10% of last month's average tariff above 100% moves the price opposition towards 4% more; it builds up and fades a quarter of the way each month.{}{}Opposition is updated at the start of every month. It makes new grid construction near the town more expensive, and from 60% the town refuses new grid construction near it.
 STR_GRID_TUTORIAL3_GOAL_TARIFF_DOWN                             :Lower the electricity tariff to 100% or less
 STR_GRID_TUTORIAL3_TITLE_TARIFF_DOWN                            :Win the town back
 STR_GRID_TUTORIAL3_TEXT_TARIFF_DOWN                             :A high price brings money now, but it slows the growth of {TOWN} and makes the town hostile. Set the tariff back to 100% or lower: power cheaper than the standard price even makes towns grow faster.
@@ -6449,6 +6451,11 @@ STR_GRID_OVERVIEW_REGULATOR_LAST                                :Regulator last 
 STR_GRID_OVERVIEW_REGULATOR_FINED                               :{RED}fined
 STR_GRID_OVERVIEW_REGULATOR_REWARDED                            :{GREEN}bonus
 STR_GRID_OVERVIEW_REGULATOR_NEUTRAL                             :no fine or bonus
+STR_GRID_OVERVIEW_PRICE_CAP                                     :Regulator price cap: {NUM}% of the standard price (your average tariff last month: {NUM}%); revenue above the cap is clawed back with a 20% surcharge
+STR_GRID_OVERVIEW_LICENCE_OK                                    :Supply licence: in good standing
+STR_GRID_OVERVIEW_LICENCE_STRIKES                               :{ORANGE}Supply licence: {NUM} of {NUM} months against you (less than {NUM}% of demand served); good months clear them one by one
+STR_GRID_OVERVIEW_LICENCE_REVOKED_INSOLVENT                     :{RED}Supply licence revoked: the company stayed insolvent
+STR_GRID_OVERVIEW_LICENCE_REVOKED_UNRELIABLE                    :{RED}Supply licence revoked: the supply stayed unreliable
 STR_GRID_OVERVIEW_SCORES                                        :Scores: company value {CURRENCY_LONG}, reliability (12 months) {NUM}.{NUM}%, supplied population {NUM} ({NUM} in 12 months)
 STR_GRID_CARBON_GOAL                                            :Cut the CO2 intensity of your generation below {NUM} kg/MWh by January {NUM}
 STR_GRID_CARBON_GOAL_PROGRESS                                   :{NUM} kg/MWh
@@ -6462,6 +6469,11 @@ STR_NEWS_GRID_CARBON_TARGET_MISSED                              :{BIG_FONT}{BLAC
 STR_NEWS_GRID_REGULATOR_STANDARD                                :{BIG_FONT}{BLACK}Reliability regulator sets new standards:{}at most {NUM} blackout minutes per customer and {NUM} frequency events per month
 STR_NEWS_GRID_REGULATOR_FINE                                    :{BIG_FONT}{BLACK}Regulator fines {COMPANY} {CURRENCY_LONG}{}{NUM} blackout minutes per customer (standard {NUM}), {NUM} frequency events (allowed {NUM})
 STR_NEWS_GRID_REGULATOR_BONUS                                   :{BIG_FONT}{BLACK}Regulator rewards {COMPANY} with {CURRENCY_LONG}{}{NUM} blackout minutes per customer (standard {NUM}), {NUM} frequency events (allowed {NUM})
+STR_NEWS_GRID_REGULATOR_PRICE_CAP                               :{BIG_FONT}{BLACK}Regulator claws back {CURRENCY_LONG} from {COMPANY}{}The average tariff of {NUM}% last month was above the price cap of {NUM}%
+STR_NEWS_GRID_LICENCE_WARNING                                   :{BIG_FONT}{BLACK}Regulator warns {COMPANY}: supply licence at risk{}Less than {NUM}% of demand was served in {NUM} recent months. {NUM} more such months and the licence is revoked
+STR_NEWS_GRID_LICENCE_REVOKED_TITLE                             :{BIG_FONT}{BLACK}Supply licence revoked!
+STR_NEWS_GRID_LICENCE_REVOKED_INSOLVENT                         :{BIG_FONT}{BLACK}{RAW_STRING} stayed insolvent: the regulator revokes its supply licence and hands its grid to an administrator
+STR_NEWS_GRID_LICENCE_REVOKED_UNRELIABLE                        :{BIG_FONT}{BLACK}{RAW_STRING} failed its customers for too long: the regulator revokes its supply licence and hands its grid to an administrator
 STR_GRID_LEAGUE_VALUE_TITLE                                     :Power companies: company value
 STR_GRID_LEAGUE_VALUE_HEADER                                    :Value of each power company (updated monthly)
 STR_GRID_LEAGUE_RELIABILITY_TITLE                               :Power companies: reliability

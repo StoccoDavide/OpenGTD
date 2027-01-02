@@ -214,6 +214,65 @@ Fix GridPlantFuelCost(const GridPlant *p)
 	return FixMul(best, GridMoneyUnit()) / GRID_PRICE_DEFLATOR;
 }
 
+static constexpr uint GRID_TAKEOVER_NEW_SHARE = 500; ///< Price of a new map power station (permille of a new coal plant of the same capacity).
+static constexpr uint GRID_TAKEOVER_LIFE_YEARS = 40; ///< Book life of a map power station in years (straight line depreciation).
+static constexpr uint GRID_TAKEOVER_MIN_SHARE = 250; ///< Lowest book value (permille of the price when new): old stations still have a value.
+
+/**
+ * Distance from a tile to the nearest tile of an industry.
+ * @param ind Industry.
+ * @param tile Tile.
+ * @return Distance (Chebyshev) in tiles.
+ */
+static uint GridDistanceToIndustry(const Industry *ind, TileIndex tile)
+{
+	const TileArea &a = ind->location;
+	int x = Clamp<int>(TileX(tile), TileX(a.tile), TileX(a.tile) + a.w - 1);
+	int y = Clamp<int>(TileY(tile), TileY(a.tile), TileY(a.tile) + a.h - 1);
+	return DistanceMax(tile, TileXY(x, y));
+}
+
+/**
+ * Purchase price of a map power station: its book value, half the price of a new coal plant of
+ * the same capacity when new, written off over #GRID_TAKEOVER_LIFE_YEARS down to a quarter of that.
+ * @param ind Power station industry.
+ * @return Price (game money including inflation and the construction cost setting).
+ */
+Money GridStationTakeoverPrice(const Industry *ind)
+{
+	Fix capacity = FixFromInt(40) * std::max<int>(1, ind->prod_level / 16);
+	for (const GridPlant *p : GridPlant::Iterate()) {
+		if (p->IsIndustryPlant() && p->industry == ind->index) capacity = p->GetCapacity();
+	}
+	const uint coal_mw = std::max<uint>(1, GetGridPlantTypeInfo(GridPlantType::Coal).capacity);
+	int64_t age = std::max<int64_t>(0, (TimerGameCalendar::date - ind->construction_date).base() / 365);
+	int64_t share = std::max<int64_t>(GRID_TAKEOVER_MIN_SHARE, 1000 - 1000 * age / GRID_TAKEOVER_LIFE_YEARS);
+	return GridPlantBuildCost(GridPlantType::Coal) * FixToInt(capacity) / coal_mw * GRID_TAKEOVER_NEW_SHARE / 1000 * share / 1000;
+}
+
+/**
+ * Price of the map power stations a new substation would take over: stations within reach of the
+ * tile that no substation (of any company) reaches yet. Uses the saved game state only (decision 68).
+ * @param tile Tile of the new substation.
+ * @return Total purchase price.
+ */
+Money GridSubstationTakeoverPrice(TileIndex tile)
+{
+	Money total = 0;
+	for (const Industry *ind : Industry::Iterate()) {
+		if (!GridIsPowerStation(ind) || GridDistanceToIndustry(ind, tile) > GRID_PLANT_CONNECT_RADIUS) continue;
+		bool reached = false;
+		for (const Object *o : Object::Iterate()) {
+			if (o->type == OBJECT_SUBSTATION && GridDistanceToIndustry(ind, o->location.tile) <= GRID_PLANT_CONNECT_RADIUS) {
+				reached = true;
+				break;
+			}
+		}
+		if (!reached) total += GridStationTakeoverPrice(ind);
+	}
+	return total;
+}
+
 /**
  * Electricity price per MWh of a company.
  * @param c Company.
@@ -349,7 +408,34 @@ static void GridSettle()
 	InvalidateWindowClassesData(WindowClass::GridOverview);
 }
 
-static const IntervalTimer<TimerGameEconomy> _grid_daily({TimerGameEconomy::Trigger::Day, TimerGameEconomy::Priority::None}, [](auto) { GridSettle(); });
+/**
+ * Sample the tariff of every company once a day, for the monthly average tariff. Customers and
+ * the regulator judge the price by that average, so a tariff lowered just for the first day of
+ * the month does not hide a high price.
+ */
+static void GridSampleTariffs()
+{
+	for (auto &[cid, cs] : _grid_companies) {
+		if (!Company::IsValidID(cid) || cs.tariff_days == UINT8_MAX) continue;
+		cs.tariff_sum += cs.tariff;
+		cs.tariff_days++;
+	}
+}
+
+/**
+ * Average tariff of the current month so far.
+ * @param cs Grid state of the company.
+ * @return Tariff in percent; the tariff in force when no day was sampled yet.
+ */
+uint GridCompanyMonthTariff(const GridCompanyState &cs)
+{
+	return cs.tariff_days > 0 ? cs.tariff_sum / cs.tariff_days : cs.tariff;
+}
+
+static const IntervalTimer<TimerGameEconomy> _grid_daily({TimerGameEconomy::Trigger::Day, TimerGameEconomy::Priority::None}, [](auto) {
+	GridSampleTariffs();
+	GridSettle();
+});
 
 /** Monthly economy of the grid: maintenance and closing the month's ledger. */
 void GridOnMonthEconomy()
@@ -402,6 +488,9 @@ void GridOnMonthEconomy()
 		cs.month_money = {};
 		cs.last_energy = cs.month_energy;
 		cs.month_energy = 0;
+		cs.avg_tariff = static_cast<uint16_t>(GridCompanyMonthTariff(cs));
+		cs.tariff_sum = 0;
+		cs.tariff_days = 0;
 		++it;
 	}
 }
@@ -434,6 +523,7 @@ void GridBuildEconomyLines(CompanyID company, std::vector<std::string> &lines)
 {
 	const GridCompanyState &cs = GridFindCompanyState(company);
 	lines.push_back(GetString(STR_GRID_OVERVIEW_TARIFF, cs.tariff, static_cast<Money>(FixToInt(GridGetTariff(company) * 100))));
+	lines.push_back(GetString(STR_GRID_OVERVIEW_TARIFF_DEMAND, GridTariffDemandPermille(cs.tariff) / 10, cs.avg_tariff));
 	lines.push_back(GetString(STR_GRID_OVERVIEW_ENERGY, FixToInt(cs.month_energy), FixToInt(cs.last_energy)));
 	static const StringID names[] = { STR_GRID_LEDGER_SALES, STR_GRID_LEDGER_FUEL, STR_GRID_LEDGER_MAINTENANCE, STR_GRID_LEDGER_PENALTIES, STR_GRID_LEDGER_CARBON, STR_GRID_LEDGER_REGULATOR };
 	static_assert(std::size(names) == to_underlying(GridLedger::End));

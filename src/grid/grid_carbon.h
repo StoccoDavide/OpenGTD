@@ -43,6 +43,8 @@ void GridBuildCarbonLines(CompanyID company, std::vector<std::string> &lines);
 uint GridRegulatorSaidiTarget(int32_t year, uint month);
 uint GridRegulatorEventsAllowed(int32_t year);
 Fix GridRegulatorAmount(Fix revenue, uint saidi, uint saidi_target, uint events, uint events_allowed);
+uint GridRegulatorPriceCap(int32_t year);
+Fix GridRegulatorPriceCapAmount(Fix revenue, uint avg_tariff, uint price_cap);
 void GridOnMonthRegulator();
 void GridBuildRegulatorLines(CompanyID company, std::vector<std::string> &lines);
 

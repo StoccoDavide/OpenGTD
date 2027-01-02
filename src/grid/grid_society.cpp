@@ -26,6 +26,7 @@
 #include "../strings_func.h"
 #include "../window_func.h"
 #include "../command_func.h"
+#include "../newgrf_house.h"
 #include "grid.h"
 #include "grid_sim.h"
 #include "grid_line_types.h"
@@ -37,6 +38,47 @@
 #include "../safeguards.h"
 
 static constexpr uint16_t GRID_OPPOSITION_REFUSE = 600; ///< Opposition (permille) above which the town refuses grid construction.
+static constexpr uint GRID_OPPOSITION_PRICE_PER_PERCENT = 4; ///< Price opposition (permille) per percent of average tariff above the standard price.
+static constexpr uint GRID_OPPOSITION_PRICE_MAX = 800; ///< Highest price opposition (permille): very high prices alone make a town refuse construction.
+static constexpr uint GRID_OPPOSITION_PRICE_MEMORY = 4; ///< Price opposition moves a quarter of the way to its target each month.
+static constexpr uint16_t GRID_TOWN_POOR_SUPPLY = 500; ///< Reliability (permille) below which a month counts as very poor supply for the town.
+static constexpr uint8_t GRID_TOWN_DECLINE_MONTHS = 6; ///< Months of very poor supply in a row after which a town starts to lose houses.
+static constexpr uint GRID_TOWN_DECLINE_HOUSES = 50; ///< A declining town loses one house per this many houses each month (at least one).
+
+/**
+ * Demand of customers at a tariff, relative to the demand at the standard price (price elasticity).
+ * Near the standard price demand responds weakly (short-run elasticity about -0.3); far above it
+ * customers switch to other fuels and their own generation and demand falls steeply, so the revenue
+ * peaks at about twice the standard price.
+ * @param tariff Tariff in percent of the standard price.
+ * @return Demand in permille.
+ */
+uint GridTariffDemandPermille(uint tariff)
+{
+	struct Node { uint16_t tariff; uint16_t demand; };
+	static const Node nodes[] = {
+		{ 50, 1150 }, { 75, 1060 }, { 100, 1000 }, { 125, 930 }, { 150, 850 }, { 200, 680 }, { 250, 520 }, { 300, 400 },
+	};
+	if (tariff <= nodes[0].tariff) return nodes[0].demand;
+	for (size_t i = 1; i < std::size(nodes); i++) {
+		if (tariff > nodes[i].tariff) continue;
+		const Node &a = nodes[i - 1];
+		const Node &b = nodes[i];
+		return a.demand - (a.demand - b.demand) * (tariff - a.tariff) / (b.tariff - a.tariff);
+	}
+	return nodes[std::size(nodes) - 1].demand;
+}
+
+/**
+ * Demand of the customers of a supplier relative to the demand at the standard price.
+ * @param supplier Supplying company, or an invalid company for customers without supply.
+ * @return Demand in permille (1000 without a supplier).
+ */
+uint GridCustomerDemandPermille(CompanyID supplier)
+{
+	if (!Company::IsValidID(supplier)) return 1000;
+	return GridTariffDemandPermille(GridFindCompanyState(supplier).tariff);
+}
 
 /**
  * Radius around a town centre in which grid structures upset the inhabitants.
@@ -79,10 +121,42 @@ static void GridUpdateOpposition(const Town *t, GridTownState &ts)
 
 	ts.opp_blackouts = static_cast<uint16_t>(std::min(400, ts.last_blackout_hours * 5));
 
-	uint tariff = Company::IsValidID(ts.supplier) ? GridGetCompanyState(ts.supplier).tariff : 100;
-	ts.opp_price = static_cast<uint16_t>(tariff > 100 ? std::min(400u, (tariff - 100) * 2) : 0);
+	/* Customers judge the price by last month's average tariff and remember it: the opposition moves a
+	 * part of the way towards the level of that price every month. */
+	uint tariff = Company::IsValidID(ts.supplier) ? GridFindCompanyState(ts.supplier).avg_tariff : 100;
+	int target = tariff > 100 ? static_cast<int>(std::min(GRID_OPPOSITION_PRICE_MAX, (tariff - 100) * GRID_OPPOSITION_PRICE_PER_PERCENT)) : 0;
+	int diff = target - ts.opp_price;
+	int step = diff / static_cast<int>(GRID_OPPOSITION_PRICE_MEMORY);
+	if (step == 0) step = (diff > 0) - (diff < 0);
+	ts.opp_price = static_cast<uint16_t>(ts.opp_price + step);
 
 	ts.opposition = static_cast<uint16_t>(std::min(1000, ts.opp_pylons + ts.opp_pollution + ts.opp_blackouts + ts.opp_price));
+}
+
+/**
+ * A town with a very poor supply for a long time loses houses: people and businesses move away.
+ * The houses farthest from the centre go first (a deterministic scan, no random numbers).
+ * @param t Town.
+ */
+static void GridTownDecline(Town *t)
+{
+	uint remove = std::max(1u, t->cache.num_houses / GRID_TOWN_DECLINE_HOUSES);
+	uint radius = IntSqrt(t->cache.squared_town_zone_radius[0]) + 2;
+	Backup<CompanyID> cur_company(_current_company, OWNER_TOWN);
+	/* Rings from the outside in; each ring in tile index order. */
+	for (uint r = radius; r > 0 && remove > 0; r--) {
+		for (int dy = -static_cast<int>(r); dy <= static_cast<int>(r) && remove > 0; dy++) {
+			for (int dx = -static_cast<int>(r); dx <= static_cast<int>(r) && remove > 0; dx++) {
+				if (std::max(std::abs(dx), std::abs(dy)) != static_cast<int>(r)) continue;
+				TileIndex tile = TileAddWrap(t->xy, dx, dy);
+				if (tile == INVALID_TILE || !IsTileType(tile, TileType::House) || GetTownIndex(tile) != t->index) continue;
+				if (!IsHouseCompleted(tile) || !CanDeleteHouse(tile)) continue;
+				ClearTownHouse(t, tile);
+				remove--;
+			}
+		}
+	}
+	cur_company.Restore();
 }
 
 /**
@@ -94,6 +168,15 @@ void GridOnMonthSociety()
 	for (Town *t : Town::Iterate()) {
 		GridTownState &ts = _grid_towns[t->index];
 		GridUpdateOpposition(t, ts);
+
+		/* Long very poor supply: the town stops growing (service level 0) and then declines. A town
+		 * that got no energy at all is not yet connected to generation and does not count. */
+		if (Company::IsValidID(ts.supplier) && ts.last_reliability > 0 && ts.last_reliability < GRID_TOWN_POOR_SUPPLY) {
+			if (ts.poor_months < UINT8_MAX) ts.poor_months++;
+			if (ts.poor_months > GRID_TOWN_DECLINE_MONTHS) GridTownDecline(t);
+		} else {
+			ts.poor_months = 0;
+		}
 
 		if (!Company::IsValidID(ts.supplier)) continue;
 		Backup<CompanyID> cur_company(_current_company, ts.supplier);
@@ -117,7 +200,7 @@ uint GridTownGrowthFactor(const Town *t)
 	auto it = _grid_towns.find(t->index);
 	if (it == _grid_towns.end() || !Company::IsValidID(it->second.supplier)) return 1000;
 	const GridTownState &ts = it->second;
-	uint tariff = GridFindCompanyState(ts.supplier).tariff;
+	uint tariff = GridFindCompanyState(ts.supplier).avg_tariff;
 	uint factor;
 	if (ts.last_reliability >= 980) {
 		factor = 1000;
@@ -126,9 +209,11 @@ uint GridTownGrowthFactor(const Town *t)
 	} else {
 		factor = 1400;
 	}
-	/* Expensive power slows growth, cheap power speeds it up. */
-	factor = factor * Clamp<uint>(tariff, 70, 200) / 100;
-	return Clamp<uint>(factor, 400, 2000);
+	/* Expensive power slows growth, cheap power speeds it up: the growth interval grows with the
+	 * average tariff, and once more with the demand lost to the price (see GridTariffDemandPermille). */
+	factor = factor * Clamp<uint>(tariff, 70, 300) / 100;
+	factor = factor * 1000 / GridTariffDemandPermille(tariff);
+	return Clamp<uint>(factor, 400, 6000);
 }
 
 /**
@@ -154,7 +239,7 @@ int GridTownServiceLevel(const Town *t)
 		return 0;
 	}
 	/* Expensive electricity holds the town back. */
-	uint tariff = GridFindCompanyState(ts.supplier).tariff;
+	uint tariff = GridFindCompanyState(ts.supplier).avg_tariff;
 	if (tariff > 200) level -= 2;
 	else if (tariff > 130) level -= 1;
 	return std::max(level, 0);

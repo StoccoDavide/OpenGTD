@@ -188,10 +188,17 @@ Standards:
 are a share of the month's revenue at the standard tariff (served MWh times the standard
 price):
 
-- blackout minutes above the standard: fine up to 10% (10% at twice the standard or worse);
+- blackout minutes above the standard: fine of 10% per multiple of the standard by which they
+  exceed it (10% at twice the standard), at most 40%;
 - below the standard: bonus up to 4% (4% without any blackout);
-- each frequency event above the allowed number: fine 3% (at most 5 events);
-- no frequency event at all: bonus 1%.
+- each frequency event above the allowed number: fine 3%, for every event;
+- no frequency event at all: bonus 1%;
+- the fines of a month are at most 100% of its revenue (decision 74).
+
+The regulator also caps the average tariff of a month (200% from 1950 down to 140% from 2030;
+revenue above the cap is clawed back with a 20% surcharge) and revokes the supply licence after
+12 months in which less than 80% of the demand was served (a better month clears one; a
+warning at 6), or when the company stays insolvent (decisions 71 and 72).
 
 The net amount is booked in the ledger category "Regulator fines and bonuses". A news item
 tells the local company when the verdict changes (fine or bonus); another announces each

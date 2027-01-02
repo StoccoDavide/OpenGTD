@@ -136,6 +136,9 @@ GridCompanyState &GridGetCompanyState(CompanyID c);
 const GridCompanyState &GridFindCompanyState(CompanyID c);
 void GridBuildEconomyLines(CompanyID company, std::vector<std::string> &lines);
 void GridOnFuelDelivered(Industry *ind, CargoType cargo, uint amount);
+uint GridCompanyMonthTariff(const GridCompanyState &cs);
+Money GridStationTakeoverPrice(const Industry *ind);
+Money GridSubstationTakeoverPrice(TileIndex tile);
 
 /* grid_society.cpp */
 void GridOnMonthSociety();
@@ -145,6 +148,8 @@ uint16_t GridAdjustTownGrowthRate(const Town *t, uint16_t rate);
 CommandCost GridCheckOpposition(TileIndex tile, uint &extra);
 uint GridTownConcernRadius(const Town *t);
 void GridBuildTownLines(const Town *t, std::vector<std::string> &lines);
+uint GridTariffDemandPermille(uint tariff);
+uint GridCustomerDemandPermille(CompanyID supplier);
 
 /* grid_scenario.cpp */
 void GridScenarioHour();

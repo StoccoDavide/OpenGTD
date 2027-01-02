@@ -79,7 +79,9 @@ MW × capacity; fixed O&M per MW and year is charged monthly as infrastructure.
 | Pumped hydro | 40 (320 MWh) | 2.0M | £50,000 | £2,000,000 | 20k | £20,000 |
 | Wind, solar, battery | 6, 5, 20 | price table rows | £35,000, £17,500, £30,000 | £210,000, £87,500, £600,000 | price table O&M | price table O&M |
 
-Map power station industries have no build price (they are taken over) and pay
+Map power station industries are bought by the first substation that reaches them, at
+their book value: 50 % of a new coal plant of the same capacity when new (£25,000 per MW, a
+40 MW station £1M), minus 1/40 of that per year of age, at least 25 % (decision 73). They pay
 `ThermalFixedOM` per MW. All fuel burning plants pay `ThermalVariableOM` per MWh.
 - **Historic check.** The 1950 tariff of £3.75/MWh is close to the real post-war UK domestic
   price of about 1d per kWh, which is £4.2/MWh.
@@ -148,6 +150,15 @@ to 1.40 at the evening peak), a seasonal factor (0.88 to 1.2), a yearly factor (
 and a daily variation (0.9 to 1.1). So it is below the fuel cost of a coal plant at night and
 above it by day, in every year. Imports are booked as fuel, exports as sales.
 
+Imports pay a **scarcity factor** on that price by the share of the island's demand they
+carry: 1.0 up to 20 %, 1.25 at 40 %, 1.7 at 60 %, 2.3 at 80 %, 3.0 at 100 % (linear between).
+Every interconnector also pays a **capacity fee** of £20,000 per MW and year (2020s pounds,
+£500 per MW and year in 1950), like a transmission use-of-system charge (decision 76).
+Measured in 1990 (test `rules_import`): a town of about 630 inhabitants supplied only through a
+100 MW link sold £280k and paid £328k for imports and £45k maintenance and fees in its first
+year, an operating loss of about £90k (at *Low* construction cost, the test default); at the market
+price alone the imports would have cost about £110k and the year would have made about £125k.
+
 ## Finance window
 
 The grid ledger settles every day into OpenTTD's expense categories. Their labels are
@@ -172,23 +183,29 @@ A town of about 1,000 inhabitants is supplied from a 40 MW coal station 30 tiles
 away.
 
 - **Build:** 2 substations (£120k), 30 tiles of line (£94k) and 3 pylons (£4.5k), about
-  £218k in total. This needs about £300k of loan, a small part of the £2M maximum (a new company starts with £100k).
+  £218k, plus the power station at its book value (new: £1M), about £1.22M in total. This
+  needs about £1.2M of the £2M maximum loan (a new company starts with £100k).
 - **Sales:** 10 MW peak, about 7.9 MW on average, is 69 GWh a year. At £3.75 per MWh that is
   about £259k a year.
 - **Costs:**
   - fuel: 69 GWh × £1.20 = £83k
   - plant O&M: £30k fixed plus £5k variable
   - grid O&M: about £4k
-  - loan interest: about £6k
-- **Result:** about £130k a year, a payback of under 2 years. A mine-mouth plant saves a
-  further £33k a year.
+  - loan interest: about £24k
+- **Result:** about £112k a year, a payback of about 11 years (under 2 years before the
+  station had a price, decision 73). A mine-mouth plant saves a further £33k a year.
+- **Tariff:** at 150 % customers buy 85 % of the energy (revenue ×1.275, fuel ×0.85), at
+  200 % 68 % (revenue ×1.36); price opposition rises to 20 % and 40 % and town growth slows.
+  At 300 % they buy 40 % and the 1950 price cap of 200 % claws back the excess. Measured on
+  the econ test grid (decision 72, profit after interest): 100 % £24k, 150 % £52k, 200 % £62k,
+  300 % £12k a year.
 
 **Building your own coal plant instead** (a map without a power station, test
 `plants_starter`): a 30 MW coal plant costs £1.5M, with substations and line about £1.65M.
 OpenTTD's default £300k maximum loan cannot pay for it, so OpenGTD's default maximum initial
 loan is **£2,000,000** (decision 59): electricity utilities are capital intensive and were
 financed by borrowing. At the default 2 % interest the full loan costs £40k a year. Taking over
-a map power station stays the cheap way to start.
+a map power station stays the cheaper way to start: about half the price per MW.
 
 The measured playability run is in `tests/headless/econ`, and its numbers are in DECISIONS.md.
 Whole games of a scripted reasonable player in 1950, 1975, 2000 and 2020 are measured in

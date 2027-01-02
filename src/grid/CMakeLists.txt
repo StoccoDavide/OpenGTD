@@ -42,6 +42,7 @@ add_files(
     grid_planner_console.cpp
     grid_probe_gui.cpp
     grid_regulator.cpp
+    grid_rules_console.cpp
     grid_test_console.cpp
     grid_regress_console.cpp
     grid_type.h

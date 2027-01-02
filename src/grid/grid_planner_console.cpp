@@ -59,7 +59,7 @@ static bool GridPlanTestConnected(TileIndex a, TileIndex b, const std::vector<co
  */
 static std::string GridPlanTestInner()
 {
-	Company::Get(_current_company)->money = INT64_MAX / 4;
+	GridGiveTestMoney(_current_company);
 
 	const Town *town = nullptr;
 	for (const Town *t : Town::Iterate()) {

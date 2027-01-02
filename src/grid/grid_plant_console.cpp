@@ -824,7 +824,7 @@ static bool ConGridPlantTest(std::span<std::string_view> argv)
 		GridConsoleReport(fmt::format("GTD_PLANTTEST {} {}", argv[1], result.empty() ? "PASS" : "FAIL " + result));
 		return true;
 	}
-	Company::Get(_local_company)->money = INT64_MAX / 4;
+	GridGiveTestMoney(_local_company);
 	if (argv[1] == "siting") {
 		result = GridPlantSitingTest();
 	} else if (argv[1] == "year") {

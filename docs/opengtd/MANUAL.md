@@ -58,12 +58,13 @@ you through the same steps as below with goals and Story Book pages.
 1. **Find a town and a power station.** The Power Grid toolbar opens at game start. If
    you closed it, click the **Power grid** button (pylon icon) on the main toolbar.
    The map's power stations are the industries with the tall chimneys; they have no owner
-   yet. Taking one over is the cheapest way to start (section 7).
+   yet. Taking one over is the cheaper way to start (section 7).
 2. **Build a substation near the town centre** (toolbar: *Substation*). A substation
    supplies every town whose centre is at most **12 tiles** away.
 3. **Build a substation next to the power station.** The power station belongs to the
-   company whose substation is closest to it within **6 tiles**. You pay nothing for the
-   power station itself.
+   company whose substation is closest to it within **6 tiles**. This substation buys the
+   power station at its book value (about £750k for a new 40 MW station at the default *Low*
+   costs), so take the loan first (*Finances*, *Borrow*).
 4. **Connect the two substations.** Click *Line*, click the first substation, then click
    the land every few tiles: each click on empty land builds a pylon and strings a wire to
    it. A standard span is at most **10 tiles** long (other line types: section 6). End with
@@ -402,13 +403,18 @@ become silhouettes and each span is drawn with fewer conductors, and far out wit
 
 ## 7. Power stations
 
-### Taking over a map power station (the cheap start)
+### Taking over a map power station (the cheaper start)
 
 The map's power station industries still work: the company whose substation is closest to
 one within 6 tiles runs it; if another company builds a substation closer to it, that
-company takes it over. There is **no price
-for the power station**, only for the substation and line, so this is by far the cheapest
-way to start (the worked example in [ECONOMICS.md](ECONOMICS.md) costs about £218k). A map
+company takes it over. The substation that first reaches a power station nobody runs
+**buys it at its book value**: half the price of a new coal plant of the same capacity when
+the station is new, written off over 40 years down to a quarter of that (a new 40 MW station
+costs £1M at medium construction costs, £750k at *Low*). The price is part of the
+substation's cost (the cost preview shows it); a second substation near a station that is
+already run buys nothing, and giving a station up refunds nothing. Per MW this is still about
+half the price of your own plant, so it remains the cheaper start (the worked example in
+[ECONOMICS.md](ECONOMICS.md) costs about £1.2M). A map
 power station has 40 MW per 16 production levels, burns coal (or local oil), pays a fixed
 maintenance per MW and has a governor of 30 MW/Hz and 0.2 s. A power station with a coal
 mine or oil well within 24 tiles pays 60% of the market price for that fuel.
@@ -511,14 +517,23 @@ An interconnector is a tie to the grid of the neighbouring country beyond the ma
 - **Market price.** The neighbouring grids sell and buy at a market price that follows the
   fuel cost of an average coal plant of the year: cheap at night (below the coal cost) and
   dear in the evening peak (above it), dearer in winter, with a yearly and a daily
-  variation. The overview shows the price now; the substation window shows the flow and
-  the price of the last hour.
+  variation. The overview shows the market price now; the substation window shows the flow
+  and the price paid (import, with the scarcity factor below) or earned (export) in the last
+  hour.
 - **Import.** In the merit order the import comes before every fuel burning plant dearer
   than the market, and whatever is still missing is imported rather than shed.
 - **Export.** When not importing, the interconnector exports renewable and must-run surplus
   that no storage takes, then spare capacity of plants cheaper than the market.
+- **Import price.** The neighbouring grids sell a small share of your island's demand at the
+  market price, but charge more when they carry a large share of it: up to 20% of the demand
+  at the market price, 40% at 1.25 times, 60% at 1.7 times, 80% at 2.3 times and everything at
+  3 times the market price. A grid without its own plants therefore pays more for its energy
+  than it sells it for before 2005; an interconnector pays off as a top-up, a reserve and an
+  outlet for surplus. The merit order still places the import at the market price.
 - **Money.** Imports are booked as fuel, exports as sales. Maintenance is £500 per level and
-  month (before inflation).
+  month (before inflation), and the neighbouring grid charges a **capacity fee** of £20,000 per
+  MW and year in 2020s pounds (£500 per MW and year in 1950 at medium costs: £50,000 a year
+  for level 1), used or not.
 - **Frequency support.** After a disturbance the neighbouring grid acts as a big, stiff
   machine with a fast governor, limited to the capacity of the link. An island with an
   interconnector rides through faults much better (section 15).
@@ -569,7 +584,14 @@ scaled back to 1950 pounds. From then on, the game's inflation applies. Exact am
 **Loan.** A new company starts with £100,000 borrowed. The default maximum initial loan is
 **£2,000,000** (OpenTTD's usual £300,000 cannot pay for a power station), at the default 2%
 interest. A 30 MW coal plant with substations and line costs about £1.65M; taking over a map
-power station costs only the substation and the line (section 7).
+power station costs its book value plus the substations and the line (section 7). The
+shipped scenarios start with the maximum loan as cash.
+
+**Bankruptcy ends the game.** If your cash minus your loan stays below minus the maximum
+loan, OpenTTD warns after 4 months ("in trouble"); after 10 months the regulator **revokes
+your supply licence**: a news item, the end of game chart and the high score table. In single
+player you can keep watching, but the company can no longer build, change its tariff or its
+interconnectors. In multiplayer the company is removed like a bankrupt OpenTTD company.
 
 Grid money appears in the normal company finances:
 - *Electricity Sales* (revenue, including interconnector exports)
@@ -583,8 +605,14 @@ Grid money appears in the normal company finances:
 The grid overview ledger shows the same amounts in detail.
 
 - **Sales**: every MWh served earns the standard price times your tariff. Booked daily.
-- **Tariff**: 50% to 300% in steps of 10% (*Overview*). Higher tariffs earn more per MWh but
-  slow town growth (section 13) and add price opposition; below 100% towns grow faster.
+- **Tariff**: 50% to 300% in steps of 10% (*Overview*). Sales use the new tariff at once.
+  **Customers respond to the price**: at 125% they buy 93% of their normal demand, at 150%
+  85%, 200% 68%, 250% 52%, 300% 40% (and 115% at 50%); the overview shows the share. So the
+  revenue peaks at about twice the standard price, and a high tariff also slows town growth,
+  builds up price opposition (section 13) and, above the regulator's **price cap**, is clawed
+  back (section 12). Public opposition, growth and the price cap judge the **average tariff of
+  the month** (sampled daily), so lowering the price only around the first of the month hides
+  nothing.
 - **Fuel**: fuel burning plants burn coal, oil, gas or uranium. Fuel already delivered to a
   map power station is used first; the rest is bought on the market automatically. You
   never transport fuel yourself. Market prices follow history (for example the oil shocks
@@ -651,10 +679,23 @@ Every month the regulator looks at each company that supplies towns:
 The minutes are interpolated between the years; the events change at the years. Fines and
 bonuses are a share of the month's revenue at the standard tariff:
 
-- blackout minutes above the standard: fine up to 10% (10% at twice the standard or worse);
+- blackout minutes above the standard: fine of 10% for every multiple of the standard by which
+  they exceed it (10% at twice the standard, 20% at three times), at most 40%;
 - below the standard: bonus up to 4% (4% without any blackout);
-- each frequency event above the allowed number: fine 3% (at most 5 events are fined);
-- no frequency event at all: bonus 1%.
+- each frequency event above the allowed number: fine 3%, for every event;
+- no frequency event at all: bonus 1%;
+- the fines of a month are at most 100% of the month's revenue.
+
+**Price cap.** The regulator limits the average tariff of a month: 200% from 1950, 180% from
+1970, 160% from 1990, 150% from 2010 and 140% from 2030. Revenue above the cap (the energy
+served times the standard price times the excess) is clawed back with a 20% surcharge, with a
+news item.
+
+**Supply licence.** A month in which your grid serves less than 80% of its demand counts
+against your licence; a better month clears one such month. At 6 the regulator warns you; at
+12 it **revokes the licence** and your game ends as described in section 10 (bankruptcy). A
+company whose grid serves nothing yet (a town substation waiting for its plant) is not
+judged. The overview shows the price cap and the licence state.
 
 The net amount is booked as *Regulator*. A news item tells you when the verdict changes and
 when new standards apply. The overview shows the standard and last month's verdict; the
@@ -674,7 +715,13 @@ one level of service, above 200% two. On top of that, the supply speeds up or sl
 the growth interval: at the standard tariff 98% reliability keeps it as it is (the full
 service level is already the fastest growth), 90% to 98% makes it about 17% slower and below
 90% about 29% slower; the tariff scales this (cheap power down to 70% speeds growth up, up to
-200% slows it down). The town window shows the net effect.
+300% slows it down), and once more by the demand lost to the price (at 200% the interval is
+about 2.9 times as long, at 300% 6 times). The tariff here is last month's average. The town
+window shows the net effect.
+
+**Decline.** A town you supply that gets less than 50% of its demand for more than 6 months
+in a row loses houses: every month one house per 50 (at least one), the farthest from the
+centre first, until the supply recovers.
 
 **Ratings.** A month with 98% reliability and no blackout hour improves the town's rating
 of your company; below 90% it drops, more with every blackout hour.
@@ -687,7 +734,7 @@ the sum of four causes, at most 100%:
 | Structures nearby | within the town's area plus 4 tiles, any company's: each pylon 4% times its line type (light 2%, heavy 7.2%, cable only 0%), substation 2%, wind turbine 6%, coal or oil plant 4%, gas plant 3%, hydro or pumped hydro 2%, battery 1% | 60% |
 | Pollution | fuel burning power stations producing within 20 tiles, more when closer and bigger | 50% |
 | Blackouts | 0.5% per blackout hour last month | 40% |
-| High price | 2% for every 10% of tariff above 100% | 40% |
+| High price | 4% for every 10% of last month's average tariff above 100%; it moves a quarter of the way towards that level every month, so it builds up and fades slowly | 80% |
 
 Opposition makes grid construction near the town more expensive (by the opposition
 percentage; for lines scaled by the visibility of the line type) and from **60%** the town

@@ -99,7 +99,8 @@ struct GridTownState {
 	uint16_t opp_pylons = 0; ///< Opposition caused by nearby pylons and lines, permille.
 	uint16_t opp_pollution = 0; ///< Opposition caused by pollution of nearby thermal plants, permille.
 	uint16_t opp_blackouts = 0; ///< Opposition caused by blackouts, permille.
-	uint16_t opp_price = 0; ///< Opposition caused by the electricity price, permille.
+	uint16_t opp_price = 0; ///< Opposition caused by the electricity price, permille (smoothed over the months).
+	uint8_t poor_months = 0; ///< Months in a row with very poor supply (the town declines after #GRID_TOWN_DECLINE_MONTHS).
 };
 
 /** Scenario running in this game. */
@@ -167,8 +168,20 @@ struct GridMonthStats {
 	uint16_t collapses = 0; ///< Island collapses.
 };
 
+/** State of the supply licence of a company. */
+enum class GridLicence : uint8_t {
+	Held, ///< The company holds its licence.
+	RevokedInsolvent, ///< Revoked: the company stayed insolvent.
+	RevokedUnreliable, ///< Revoked: the supply stayed unreliable.
+};
+
 struct GridCompanyState {
 	uint16_t tariff = 100; ///< Electricity tariff in percent of the standard price.
+	uint32_t tariff_sum = 0; ///< Sum of the daily tariffs of this month (percent times days).
+	uint8_t tariff_days = 0; ///< Days summed in #tariff_sum.
+	uint16_t avg_tariff = 100; ///< Average tariff of the last month: customers and the regulator judge the price by it.
+	uint8_t licence_strikes = 0; ///< Months the supply fell short of the licence standard (decays in good months).
+	GridLicence licence = GridLicence::Held; ///< State of the supply licence.
 	std::array<Fix, to_underlying(GridLedger::End)> pending{}; ///< Accumulated, not yet booked amounts (positive = cost).
 	std::array<Money, to_underlying(GridLedger::End)> month_money{}; ///< Booked this month (positive = cost).
 	std::array<Money, to_underlying(GridLedger::End)> last_money{}; ///< Booked last month.

@@ -180,7 +180,7 @@ printf 'gtd_hash\ngtd_linetypes\n' > "$S/linetypes.scr"
 L=$(run linetest_rt 1 4242 "$S/linetypes.scr" -g "$ROOT/run/tests/linetest/save/linetest.sav"); check "line types save/load round trip" "GTD_HASH $HL" "$L"
 check "line types restored" "GTD_LINETYPES $TL" "$L"
 # Savegames from before line types load with every span standard.
-L=$(run linetypes_old 1 1 "$S/linetypes.scr" -g "$ROOT/scenario/opengtd_weak_region.sav"); check "old save spans are standard" "GTD_LINETYPES light=0 standard=[1-9][0-9]* heavy=0 cable=0 interconnectors=0" "$L"
+L=$(run linetypes_old 1 1 "$S/linetypes.scr" -g "$ROOT/tests/fixtures/opengtd_weak_region_pre_linetypes.sav"); check "old save spans are standard" "GTD_LINETYPES light=0 standard=[1-9][0-9]* heavy=0 cable=0 interconnectors=0" "$L"
 
 # Interconnectors: import when short, export of surplus, economic dispatch, frequency support; save/load; determinism.
 L=$(run ictest 8000 4242 tests/headless/ictest -g); check "interconnector imports, exports, dispatch and nadir" "GTD_ICTEST PASS" "$L"
@@ -279,6 +279,50 @@ check "regulator rewards a reliable company" "GTD_REGULATOR company=0 last_saidi
 L=$(run reg_bad 12000 4242 tests/headless/reg_bad -g)
 check "regulator fines a company with blackouts" "GTD_REGULATOR company=0 last_saidi=[1-9][0-9]* last_events=[0-9]* last_money=[1-9]" "$L"
 check "sandbox scores and league tables" "GTD_SCORES company=0 value=[1-9][0-9]* reliability=[0-9]* population=[1-9][0-9]* growth=-*[0-9]* league_tables=3 league_elements=3" "$LG"
+
+# Game rules (decisions 71-76).
+# Map power station purchase and licence revocation (single player: end of game screen, commands refused).
+L=$(run rules_test 5 4242 tests/headless/rules_test -g); check "a substation pays the book value of the map power station it takes over" "GTD_RULESTEST takeover PASS" "$L"
+check "licence revocation refuses grid commands and shows the end of game screen" "GTD_RULESTEST licence PASS" "$L"
+# Tariff: price elasticity of demand and the price cap make 300% less profitable than 100% (was about 13 times as profitable).
+run rules_tariff 82000 4242 tests/headless/rules_tariff -g > /dev/null &
+run rules_tariff300 82000 4242 tests/headless/rules_tariff300 -g > /dev/null &
+# Failure: a company stays insolvent (licence revoked after OpenTTD's 10 months of bankruptcy) or unreliable (12 months below 80% served).
+run rules_insolvent 27000 4242 tests/headless/rules_insolvent -g > /dev/null &
+run rules_unreliable 30000 4242 tests/headless/rules_unreliable -g > /dev/null &
+# An interconnector without any plant loses money before 2005 (capacity fee, scarcity price).
+run rules_import 30000 4242 tests/headless/rules_import -g -t 1990 > /dev/null &
+# A town substation not connected to generation is neither a licence strike nor a declining town (like the blackout penalty).
+run rules_orphan 22000 4242 tests/headless/rules_orphan -g > /dev/null &
+wait
+P100=$(grep "GTD_FINANCE company=0 year=1952" run/tests/rules_tariff.log | tail -1 | sed -E 's/.*last_year: .* total=(-?[0-9]+).*/\1/')
+P300=$(grep "GTD_FINANCE company=0 year=1952" run/tests/rules_tariff300.log | tail -1 | sed -E 's/.*last_year: .* total=(-?[0-9]+).*/\1/')
+if [ -n "$P100" ] && [ -n "$P300" ] && [ "$P100" -gt 0 ] && [ "$P300" -lt "$P100" ]; then echo "PASS tariff 300% earns less than 100% (yearly profit $P300 vs $P100)"; else echo "FAIL tariff 300% earns less than 100% (yearly profit $P300 vs $P100)"; FAIL=1; fi
+check "tariff 300% lowers demand" "GTD_RULES company=0 .* tariff=300 avg_tariff=300 demand_permille=400 " run/tests/rules_tariff300.log
+check "tariff above the price cap is clawed back" "GTD_RULES company=0 .* tariff=300 .*price_cap=200 .*last_regulator=[1-9]" run/tests/rules_tariff300.log
+check "price opposition builds up from the average tariff" "GTD_RULES_TOWN .* opp_price=[3-8][0-9][0-9] " run/tests/rules_tariff300.log
+check "insolvency: OpenTTD warning months counted" "GTD_RULES company=0 .* months_bankrupt=[4-9] " run/tests/rules_insolvent.log
+check "insolvency revokes the licence" "GTD_LICENCE revoked company=0 reason=insolvent" run/tests/rules_insolvent.log
+check "unreliable supply: regulator warning" "GTD_LICENCE warning company=0 strikes=6" run/tests/rules_unreliable.log
+check "unreliable supply revokes the licence" "GTD_LICENCE revoked company=0 reason=unreliable .*strikes=12" run/tests/rules_unreliable.log
+H0=$(grep "GTD_RULES_TOWN 3 " run/tests/rules_unreliable.log | sed -E 's/.* houses=([0-9]+).*/\1/' | sort -n | tail -1)
+H1=$(grep "GTD_RULES_TOWN 3 " run/tests/rules_unreliable.log | tail -1 | sed -E 's/.* houses=([0-9]+).*/\1/')
+if [ -n "$H0" ] && [ -n "$H1" ] && [ "$H1" -lt "$H0" ] && grep -q "GTD_RULES_TOWN 3 .*poor_months=[7-9]" run/tests/rules_unreliable.log; then echo "PASS town with very poor supply declines ($H0 to $H1 houses)"; else echo "FAIL town with very poor supply declines ($H0 to $H1 houses)"; FAIL=1; fi
+OT=$(grep "GTD_ORPHAN town=" run/tests/rules_orphan.log | sed -E 's/.*town=([0-9]+).*/\1/')
+LASTO=$(grep "GTD_RULES company=0 " run/tests/rules_orphan.log | tail -1)
+LASTT=$(grep "GTD_RULES_TOWN $OT " run/tests/rules_orphan.log | tail -1)
+case "$LASTO $LASTT" in *month=10\ *strikes=0\ *reliability=0\ poor_months=0\ *) echo "PASS unconnected town substation: no licence strike, no decline";; *) echo "FAIL unconnected town substation: no licence strike, no decline: $LASTO $LASTT"; FAIL=1;; esac
+check "import-only grid built" "GTD_IMPORTONLY .* PASS" run/tests/rules_import.log
+OP=$(grep "GTD_FINANCE company=0 year=1991" run/tests/rules_import.log | tail -1 | sed -E 's/.*last_year: (.*)/\1/' | awk '{ for (i = 1; i <= NF; i++) { split($i, kv, "="); v[kv[1]] = kv[2] } print v["total"] + v["construction"] + v["interest"] }')
+if [ -n "$OP" ] && [ "$OP" -lt 0 ]; then echo "PASS import-only grid loses money before 2005 (operating result $OP)"; else echo "FAIL import-only grid loses money before 2005 (operating result $OP)"; FAIL=1; fi
+# Shipped scenarios start with sane money (the test helpers used to leave about 2^61).
+for SCN in scenario/*.sav; do
+	N=scn_money_$(basename "$SCN" .sav)
+	printf 'gtd_rules\n' > "$S/rules.scr"
+	L=$(run "$N" 1 1 "$S/rules.scr" -g "$ROOT/$SCN")
+	M=$(grep "GTD_RULES company=0 " "$L" | head -1 | sed -E 's/.* money=(-?[0-9]+) .*/\1/')
+	if [ -n "$M" ] && [ "$M" -gt 0 ] && [ "$M" -le 100000000 ]; then echo "PASS $(basename "$SCN") starts with sane money ($M)"; else echo "FAIL $(basename "$SCN") starts with sane money ($M)"; FAIL=1; fi
+done
 
 # Regression tests of fixed grid bugs.
 L=$(run regress_stale_plant 5 4242 tests/headless/regress_stale_plant -g -t 2015); check "demolished plant leaves the topology at once" "GTD_REGRESS stale_plant PASS" "$L"
