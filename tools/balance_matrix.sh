@@ -74,7 +74,7 @@ for f in "$OUT"/*.txt; do
 	awk -v name="$(basename "$f" .txt)" '
 	/GTD_BALANCE_BUILD/ { for (i = 2; i <= NF; i++) { split($i, kv, "="); b[kv[1]] = kv[2] } plant = b["units"] "x" b["tech"] (b["wind"] > 0 ? " +" b["wind"] "w" : "") (b["solar"] > 0 ? " +" b["solar"] "s" : "") (b["battery"] > 0 ? " +" b["battery"] "b" : ""); spent = b["spent"] }
 	/GTD_BALANCE FAIL/ { plant = plant " (FAIL)" }
-	/GTD_LICENCE revoked/ { for (i = 2; i <= NF; i++) { split($i, kv, "="); if (kv[1] == "reason") plant = plant " (REVOKED " kv[2] " in " lastyear ")" } }
+	/GTD_LICENCE revoked/ { for (i = 2; i <= NF; i++) { split($i, kv, "="); if (kv[1] == "reason") revoked = kv[2] } }
 	/GTD_BALANCE_YEAR/ {
 		for (i = 2; i <= NF; i++) { split($i, kv, "="); v[kv[1]] = kv[2] }
 		lastyear = v["year"]
@@ -85,5 +85,6 @@ for f in "$OUT"/*.txt; do
 		if (n > 1 && payback == "" && net >= 0) payback = v["year"] - 1
 		last = sprintf("%d | %d | %d | %d | %d | %d | %d.%d%% | %d | %d / %d", v["total"] + v["construction"], v["sales"], v["fuel"], v["carbon"], v["penalties"], v["regulator"], v["reliability"] / 10, v["reliability"] % 10, v["population"], v["peak_mw"], v["firm_mw"])
 	}
-	END { printf "| %s | %s | %d | %d | %d | %s | %s |\n", name, plant, spent, net, low, (payback == "" ? "never" : payback), last }' "$f"
+	END { if (revoked != "") plant = plant " (REVOKED " revoked " in " lastyear ")"
+		printf "| %s | %s | %d | %d | %d | %s | %s |\n", name, plant, spent, net, low, (payback == "" ? "never" : payback), last }' "$f"
 done
