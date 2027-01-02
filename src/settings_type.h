@@ -646,6 +646,7 @@ struct EconomySettings {
 	uint16_t town_noise_population[4]; ///< population to base decision on noise evaluation (@see town_council_tolerance)
 	bool allow_town_level_crossings; ///< towns are allowed to build level crossings
 	bool infrastructure_maintenance; ///< enable monthly maintenance fee for owner infrastructure
+	bool grid_events; ///< OpenGTD: requests, contracts and events with a choice are offered to the power companies
 	TimekeepingUnits timekeeping_units; ///< time units to use for the game economy, either calendar or wallclock
 	uint16_t minutes_per_calendar_year; ///< minutes per calendar year. Special value 0 means that calendar time is frozen.
 	uint16_t town_cargo_scale; ///< scale cargo production of towns by this percentage.

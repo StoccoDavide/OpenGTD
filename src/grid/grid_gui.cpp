@@ -35,6 +35,7 @@
 #include "grid.h"
 #include "grid_cmd.h"
 #include "grid_sim.h"
+#include "grid_events.h"
 #include "grid_gui.h"
 #include "grid_planner.h"
 #include "grid_planner_cmd.h"
@@ -665,6 +666,10 @@ struct GridToolbarWindow : Window {
 				ShowGridStatisticsGraph();
 				break;
 
+			case WID_GRT_CONTRACTS:
+				ShowGridContractsWindow();
+				break;
+
 			case WID_GRT_PLANT:
 				/* As the object tool: the button builds the plant chosen in the picker, and opens the picker. */
 				if (this->IsWidgetLowered(WID_GRT_PLANT)) {
@@ -979,6 +984,7 @@ static constexpr std::initializer_list<NWidgetPart> _nested_grid_toolbar_widgets
 			NWidget(WWT_PUSHTXTBTN, Colours::DarkGreen, WID_GRT_OVERLAY), SetFill(1, 1), SetToolTip(STR_GRID_TOOLBAR_OVERLAY_TOOLTIP),
 			NWidget(WWT_PUSHTXTBTN, Colours::DarkGreen, WID_GRT_OVERVIEW), SetFill(1, 1), SetStringTip(STR_GRID_TOOLBAR_OVERVIEW, STR_GRID_TOOLBAR_OVERVIEW_TOOLTIP),
 			NWidget(WWT_PUSHTXTBTN, Colours::DarkGreen, WID_GRT_STATISTICS), SetFill(1, 1), SetStringTip(STR_GRID_STATS_BUTTON, STR_GRID_STATS_BUTTON_TOOLTIP),
+			NWidget(WWT_PUSHTXTBTN, Colours::DarkGreen, WID_GRT_CONTRACTS), SetFill(1, 1), SetStringTip(STR_GRID_TOOLBAR_CONTRACTS, STR_GRID_TOOLBAR_CONTRACTS_TOOLTIP),
 			NWidget(WWT_PUSHTXTBTN, Colours::DarkGreen, WID_GRT_HELP), SetFill(1, 1), SetStringTip(STR_GRID_TOOLBAR_HELP, STR_GRID_TOOLBAR_HELP_TOOLTIP),
 		EndContainer(),
 	EndContainer(),

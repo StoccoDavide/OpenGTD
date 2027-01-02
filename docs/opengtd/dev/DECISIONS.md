@@ -1059,3 +1059,73 @@ Packages ship the free OpenTTD sound and music base sets next to OpenGFX, so the
 - **Test**: `gtd_plantwindow pickerlist` opens the picker and reports its rows
   (`GTD_PICKER open=1 year=2020 rows=10 available=10`); the headless tests check 2020 (all ten)
   and 1950 (six greyed).
+## 88. Requests, contracts and events (assessment 2, item 6)
+The biggest content gap of both assessments: between builds nothing asks for a decision. New
+module `src/grid/grid_events.{h,cpp}` and the *Contracts and Events* window
+(`grid_events_gui.cpp`); player guide in MANUAL section 12, *Requests, contracts and events*.
+- **One model for everything**: a `GridEvent` is an offer to one company with a kind, a target
+  (town, industry, fuel, tile), terms (reward, penalty, price when accepted, requirement) and a
+  state (offered, active, fulfilled, failed, declined, expired, deferred). Contracts are judged
+  only from state the grid already keeps (town supplier and `last_reliability`, industry supplier
+  and `last_powered`, wind and solar capacity, interconnector levels), so no new simulation
+  state is needed and nothing new can drift.
+- **Kinds**: contracts *connect a town*, *power for an industry*, *reliable supply (99 % every
+  month for 12 months)*, *renewables subsidy (half in advance, repaid with 10 % if missed)*,
+  *interconnector deal*; events with a choice *cold snap / heat wave (standby crews)*, *fuel
+  price shock (hedge)*, *storm season (vegetation management)*, *emission standard (retrofit now
+  or a fine at the deadline)*. Not done: industries opening or closing announced in advance
+  (would need to create industries), protests with a reroute choice and the opposition drop of
+  the reliability contract (see below).
+- **An offer changes nothing until accepted**, and an unanswered offer lapses at no cost (60
+  days to answer; world-event options until the event starts; the emission standard 90 days,
+  and not answering it is the same as declining: the standard applies). So a player who ignores
+  the window loses nothing but the opportunity, and the existing balance is untouched unless the
+  player engages.
+- **Pacing**: per company, the first offer 120-180 days after its grid first supplies a town,
+  then every 90-180 days (up to 30 days sooner for grids supplying several towns), at most 4 open
+  at a time. World events (weather, fuel shocks, standards) need a grid at least a year old, so
+  short tests and the first year of a game are unaffected. Era: kinds unlock by year (wind/solar
+  availability, interconnector deals from 1960, heat waves from 1960 and steeper from 1980,
+  historic fuel shocks 1973, 1979, 1984, 2022 and emission standards 1970, 1988, 2001).
+  Amounts scale with the company: its average monthly sales of the last 12 months, at least the
+  price of a substation (so they follow inflation and the construction cost setting).
+- **Own random generator**: the events draw from a `Randomizer` saved with them (seeded from the
+  map generation seed), not from the grid generator of `grid_weather.cpp`. Drawing from the grid
+  generator would shift every storm and outage of every game, so every existing deterministic
+  test and balance run would change just because events exist.
+- **Fuel shocks spare young companies**: a grid less than 3 years old buys on long-term fuel
+  contracts, so a shock neither reaches it nor is offered to it. Without this the 2020 start of the
+  balance test (gas plants, loan at its maximum in year 2) was made insolvent by the 2022 gas shock
+  (fuel bill x4) before the player could react. The shocks are also milder than history (oil +100 %
+  and +60 %, coal +40 %, gas +150 %): they should cost a season's profit, not the company.
+- **Mild weather spikes**: a first version with +15-25 % cold snaps made the regulator fine the
+  2020 balance game for every spike (about £80k a year) and pushed its money below zero; spikes are
+  now +5-12 % in winter and +3-10 % in summer, about what a real cold snap adds to a winter peak,
+  and less frequent (1 in 4 winter months, 1 in 5 summer months). Events stay on in the balance
+  games (they are the default game); their determinism references were regenerated.
+- **None in tutorials and scenarios** (`_grid_state.scenario != None`), none in the title game,
+  and a game setting `economy.grid_events` (default on, *Environment > Authorities*, saved from
+  `GridEvents`) turns new offers off.
+- **Effects through minimal hooks**: one line each in `GridDemandCurve` (demand spike, global: the
+  weather hits every grid), `GridPlantFuelCost` (shock, skipped for a hedged company) and the
+  storm fault draw in `grid_weather.cpp` (exposure halved; the draw itself is unchanged, so the
+  random sequence stays the same). Standby crews act from the events' daily timer on the plants'
+  outage hours. The monthly check runs at the end of `GridOnMonth`, after the towns' month is
+  closed.
+- **Opposition is not touched**: it is recomputed from its causes every month in
+  `grid_society.cpp` (being reworked elsewhere), so a direct change would be lost. Follow-up: a
+  "goodwill" cause of opposition fed by met reliability contracts and a community-fund option for
+  protests against lines.
+- **Money**: a new ledger category *Contracts* (`GridLedger::Contracts`), booked into the finance
+  row `ExpensesType::RoadVehRevenue`, relabelled *Contracts* and shown under revenue. The price of
+  an option (or a subsidy advance) is the command's cost, so the normal money check applies;
+  rewards and penalties go through the pending ledger and are settled daily. The saved ledger
+  extension arrays stay at 2 entries (changing their length would make every save from
+  `GridDemandCarbon` to `GridRealism` unloadable); the contracts category is saved as three
+  scalars from `GridEvents`.
+- **Player action through a command**: `CmdGridEventRespond(id, accept)` checks the company and
+  the offered state. Goals (Goal pool, as the CO2 targets) are created by the daily timer as
+  deity for accepted contracts, show the progress, and are completed or removed at the end.
+- **Save**: `SaveLoadVersion::GridEvents`, chunks `GEVS` (global state), `GEVC` (pacing per
+  company) and `GEVT` (the events); all of it is in `GridStateHash`. Older saves start with no
+  events; the first offer follows the normal pacing.

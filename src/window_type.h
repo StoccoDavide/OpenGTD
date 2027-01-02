@@ -785,6 +785,12 @@ enum class WindowClass : uint16_t {
 	 */
 	GridPlantPicker,
 
+	/**
+	 * OpenGTD requests, contracts and events; %Window numbers:
+	 *   - 0 = #GridContractsWidgets
+	 */
+	GridContracts,
+
 	Invalid = 0xFFFF, ///< Invalid window.
 };
 

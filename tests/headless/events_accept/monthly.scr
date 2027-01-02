@@ -1,0 +1,5 @@
+gtd_events
+gtd_event_respond last accept
+gtd_hash
+save events_accept
+schedule on-next-calendar-month scripts/monthly.scr

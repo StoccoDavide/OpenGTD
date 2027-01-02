@@ -20,6 +20,7 @@
 #include "../timer/timer_game_economy.h"
 #include "grid.h"
 #include "grid_sim.h"
+#include "grid_events.h"
 #include "grid_line_types.h"
 #include "grid_news.h"
 
@@ -116,6 +117,8 @@ uint GridWeatherHour()
 			/* Underground cables are not exposed; other types fault more or less often than a standard line (1 in 40). */
 			uint16_t exposure = GetGridLineTypeSpec(s->line_type).storm;
 			if (exposure == 0) continue;
+			/* Vegetation management bought for the storm season halves the faults (the draw stays the same). */
+			if (GridEventsStormHardened(s->owner)) exposure = std::max<uint16_t>(1, exposure / 2);
 			if (!GridChance(exposure, 40000)) continue;
 			s->flags.Set(GridSpanFlag::Tripped);
 			s->reclose_hours = 8;

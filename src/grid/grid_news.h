@@ -11,6 +11,8 @@
 #define GRID_NEWS_H
 
 #include "../company_type.h"
+#include "../economy_type.h"
+#include "../strings_type.h"
 #include "../tile_type.h"
 
 /** Counters of the grid news module (client side, not saved; for tests and the console). */
@@ -23,6 +25,8 @@ struct GridNewsStats {
 	uint32_t storm_items = 0; ///< Storm news items (storms over the local company's lines).
 	uint32_t reliability_items = 0; ///< Reliability alerts.
 	uint32_t regulator_items = 0; ///< Regulator warnings.
+	uint32_t contract_items = 0; ///< Offers and contract results of requests and events shown.
+	uint32_t event_items = 0; ///< World events announced (weather, fuel shocks, emission standards).
 };
 
 extern GridNewsStats _grid_news_stats;
@@ -32,6 +36,10 @@ void GridNewsOnTrip(Owner owner, TileIndex tile, int loading);
 void GridNewsOnFrequencyEvent(Owner owner, TileIndex tile, bool collapse);
 void GridNewsOnStorm(TileIndex tile, uint radius);
 void GridNewsOnMonth();
+void GridNewsOnContractOffer(CompanyID company, const std::string &title, int32_t respond_by, TileIndex tile);
+void GridNewsOnContractResult(CompanyID company, const std::string &title, Money amount, bool met, TileIndex tile);
+void GridNewsOnEmissionFine(CompanyID company, Money amount);
+void GridNewsOnGridEvent(EncodedString &&text);
 void GridNewsRegisterConsoleCommands();
 void GridBuildKpiLines(CompanyID company, std::vector<std::string> &lines);
 

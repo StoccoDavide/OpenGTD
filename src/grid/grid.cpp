@@ -26,6 +26,7 @@
 #include "grid.h"
 #include "grid_base.h"
 #include "grid_sim.h"
+#include "grid_events.h"
 #include "grid_line_types.h"
 #include "grid_interconnector.h"
 #include "grid_prices.h"
@@ -407,6 +408,7 @@ void InitializeGrid()
 	_grid_topology_dirty = true;
 	GridSimInitialize();
 	GridNewsInitialize();
+	GridEventsInitialize();
 }
 
 /**
@@ -535,5 +537,5 @@ uint64_t GridStateHash()
 		HashMix(h, ic.owner.base());
 		HashMix(h, ic.level);
 	}
-	return h;
+	return GridEventsHash(h);
 }

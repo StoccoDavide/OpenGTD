@@ -1522,6 +1522,8 @@ STR_CONFIG_SETTING_DYNAMIC_ENGINES_EXISTING_VEHICLES            :Changing this s
 
 STR_CONFIG_SETTING_INFRASTRUCTURE_MAINTENANCE                   :Infrastructure maintenance: {STRING2}
 STR_CONFIG_SETTING_INFRASTRUCTURE_MAINTENANCE_HELPTEXT          :When enabled, infrastructure causes maintenance costs. The cost grows over-proportional with the network size, thus affecting bigger companies more than smaller ones
+STR_CONFIG_SETTING_GRID_EVENTS                                  :Requests and events: {STRING2}
+STR_CONFIG_SETTING_GRID_EVENTS_HELPTEXT                         :When enabled, a power company gets an offer every few months once its grid supplies a town: contracts to connect towns and industries, keep towns reliable or build subsidised renewables, and choices in front of cold snaps, heat waves, fuel price shocks, storm seasons and emission standards. Never in the tutorials
 
 STR_CONFIG_SETTING_COMPANY_STARTING_COLOUR                      :Starting company colour: {STRING2}
 STR_CONFIG_SETTING_COMPANY_STARTING_COLOUR_HELPTEXT             :Choose starting colour for the company
@@ -4022,7 +4024,7 @@ STR_FINANCES_SECTION_AIRCRAFT_RUNNING_COSTS                     :{GOLD}Carbon Pr
 STR_FINANCES_SECTION_SHIP_RUNNING_COSTS                         :{GOLD}Regulator
 STR_FINANCES_SECTION_INFRASTRUCTURE                             :{GOLD}Infrastructure
 STR_FINANCES_SECTION_TRAIN_REVENUE                              :{GOLD}Electricity Sales
-STR_FINANCES_SECTION_ROAD_VEHICLE_REVENUE                       :{GOLD}Road Vehicles
+STR_FINANCES_SECTION_ROAD_VEHICLE_REVENUE                       :{GOLD}Contracts
 STR_FINANCES_SECTION_AIRCRAFT_REVENUE                           :{GOLD}Aircraft
 STR_FINANCES_SECTION_SHIP_REVENUE                               :{GOLD}Ships
 STR_FINANCES_SECTION_LOAN_INTEREST                              :{GOLD}Loan Interest
@@ -6608,3 +6610,63 @@ STR_GRID_STATS_PAGE_REGULATOR                                   :Blackout minute
 STR_GRID_STATS_SERIES_SAIDI                                     :Blackout minutes
 STR_GRID_STATS_SERIES_SAIDI_TARGET                              :Regulator standard
 STR_GRID_STATS_Y_MINUTES                                        :{COMMA} min
+STR_GRID_LEDGER_CONTRACTS                                       :Contracts and events
+STR_GRID_TOOLBAR_CONTRACTS                                      :Contracts
+STR_GRID_TOOLBAR_CONTRACTS_TOOLTIP                              :{BLACK}Show the requests, contracts and events offered to your company: accept or decline offers, follow running contracts
+STR_GRID_CONTRACTS_CAPTION                                      :{WHITE}Contracts and Events
+STR_GRID_CONTRACTS_NONE                                         :{BLACK}No offers yet. Requests and events arrive every few months once your grid supplies a town
+STR_GRID_CONTRACTS_DISABLED                                     :{BLACK}New requests and events are switched off (setting "Requests and events", or a tutorial)
+STR_GRID_CONTRACTS_LEDGER                                       :{BLACK}Contracts and events this month: {CURRENCY_LONG}, last month: {CURRENCY_LONG}
+STR_GRID_CONTRACTS_ACCEPT                                       :Accept
+STR_GRID_CONTRACTS_ACCEPT_TOOLTIP                               :{BLACK}Accept the selected offer: pay its price now (if any) and take on its terms
+STR_GRID_CONTRACTS_DECLINE                                      :Decline
+STR_GRID_CONTRACTS_DECLINE_TOOLTIP                              :{BLACK}Decline the selected offer. Declining costs nothing (an emission standard still applies at its deadline)
+STR_GRID_CONTRACTS_LOCATION                                     :Location
+STR_GRID_CONTRACTS_LOCATION_TOOLTIP                             :{BLACK}Centre the main view on the town, industry or substation of the selected request
+STR_GRID_CONTRACTS_LIST_TOOLTIP                                 :{BLACK}Click an offer to select it
+STR_GRID_CONTRACTS_ITEM_TITLE                                   :{BLACK}{RAW_STRING}
+STR_GRID_CONTRACTS_ITEM_SELECTED                                :{WHITE}{RAW_STRING}
+STR_GRID_EVENT_TITLE_CONNECT_TOWN                               :Connect {TOWN} to the grid
+STR_GRID_EVENT_TITLE_INDUSTRY_LOAD                              :Power for {INDUSTRY}
+STR_GRID_EVENT_TITLE_TOWN_RELIABILITY                           :Reliable supply for {TOWN}
+STR_GRID_EVENT_TITLE_RENEWABLE_SUBSIDY                          :Government subsidy for wind and solar
+STR_GRID_EVENT_TITLE_INTERCONNECTOR                             :Interconnector deal with a neighbouring utility
+STR_GRID_EVENT_TITLE_COLD_SNAP                                  :Cold snap: repair crews on standby?
+STR_GRID_EVENT_TITLE_HEAT_WAVE                                  :Heat wave: repair crews on standby?
+STR_GRID_EVENT_TITLE_FUEL_SHOCK                                 :{STRING} price shock: buy a fixed-price hedge?
+STR_GRID_EVENT_TITLE_STORM_SEASON                               :Storm season: tree cutting and line patrols?
+STR_GRID_EVENT_TITLE_EMISSION_STANDARD                          :Emission standard: retrofit your coal plants?
+STR_GRID_EVENT_DETAIL_CONNECT_TOWN                              :{TOWN} ({COMMA} inhabitants) asks to be supplied within {NUM} months: at least 90% of its demand served in a month. Reward {CURRENCY_LONG}, penalty if missed {CURRENCY_LONG}
+STR_GRID_EVENT_DETAIL_INDUSTRY_LOAD                             :{INDUSTRY} needs {NUM} MW within {NUM} months: at least 90% of its demand served in a month. Reward {CURRENCY_LONG}, penalty if missed {CURRENCY_LONG}
+STR_GRID_EVENT_DETAIL_TOWN_RELIABILITY                          :{TOWN} asks for 99% reliability in each of the next {NUM} months. Reward {CURRENCY_LONG}, penalty if missed {CURRENCY_LONG}
+STR_GRID_EVENT_DETAIL_RENEWABLE_SUBSIDY                         :Build {NUM} MW of new wind or solar capacity within {NUM} months. The government pays {CURRENCY_LONG} now and {CURRENCY_LONG} on completion; if missed you repay {CURRENCY_LONG}
+STR_GRID_EVENT_DETAIL_INTERCONNECTOR                            :A neighbouring utility pays {CURRENCY_LONG} for interconnector capacity: raise the sum of your interconnector levels to {NUM} within {NUM} months. Penalty if missed {CURRENCY_LONG}
+STR_GRID_EVENT_DETAIL_WEATHER                                   :Demand will be {NUM}% higher from {DATE_SHORT} to {DATE_SHORT}. Standby crews cost {CURRENCY_LONG}: planned maintenance is deferred and failed units are repaired within 12 hours during the spike
+STR_GRID_EVENT_DETAIL_FUEL_SHOCK                                :{STRING} will cost {NUM}% more from {DATE_SHORT} to {DATE_SHORT}. A hedge for {CURRENCY_LONG} keeps the normal price for your plants
+STR_GRID_EVENT_DETAIL_STORM_SEASON                              :Autumn storms are coming. {CURRENCY_LONG} for tree cutting and line patrols halves the storm faults of your lines for {NUM} months
+STR_GRID_EVENT_DETAIL_EMISSION_STANDARD                         :Coal plants must meet a new emission standard by {DATE_SHORT}. Retrofit your {NUM} MW now for {CURRENCY_LONG}, or decline and pay a fine of up to {CURRENCY_LONG} if coal plants still run at the deadline
+STR_GRID_EVENT_STATUS_OFFERED                                   :{YELLOW}Offer: answer by {DATE_SHORT}
+STR_GRID_EVENT_STATUS_ACTIVE                                    :{GREEN}Accepted: runs until {DATE_SHORT}
+STR_GRID_EVENT_STATUS_ACTIVE_PROGRESS                           :{GREEN}Accepted: {NUM} of {NUM} months met, until {DATE_SHORT}
+STR_GRID_EVENT_STATUS_FULFILLED                                 :{GREEN}Completed
+STR_GRID_EVENT_STATUS_FAILED                                    :{RED}Missed
+STR_GRID_EVENT_STATUS_DECLINED                                  :{SILVER}Declined
+STR_GRID_EVENT_STATUS_EXPIRED                                   :{SILVER}Not answered
+STR_GRID_EVENT_STATUS_DEFERRED                                  :{ORANGE}Not retrofitted: fine checked on {DATE_SHORT}
+STR_GRID_EVENT_GOAL_CONNECT_TOWN                                :Connect {TOWN} to your grid by {DATE_SHORT}
+STR_GRID_EVENT_GOAL_INDUSTRY_LOAD                               :Supply {NUM} MW to {INDUSTRY} by {DATE_SHORT}
+STR_GRID_EVENT_GOAL_TOWN_RELIABILITY                            :Keep {TOWN} at 99% reliability every month until {DATE_SHORT}
+STR_GRID_EVENT_GOAL_RENEWABLE_SUBSIDY                           :Build {NUM} MW of new wind or solar by {DATE_SHORT}
+STR_GRID_EVENT_GOAL_INTERCONNECTOR                              :Raise your interconnector levels to {NUM} by {DATE_SHORT}
+STR_GRID_EVENT_GOAL_PROGRESS                                    :{NUM}/{NUM}
+STR_GRID_EVENT_GOAL_PROGRESS_SERVED                             :{NUM}% served
+STR_NEWS_GRID_EVENT_OFFER                                       :{BIG_FONT}{BLACK}New offer: {RAW_STRING}{}Answer in the Contracts window of the power grid toolbar by {DATE_SHORT}
+STR_NEWS_GRID_EVENT_MET                                         :{BIG_FONT}{BLACK}Contract met: {RAW_STRING}{}{COMPANY} receives {CURRENCY_LONG}
+STR_NEWS_GRID_EVENT_MISSED                                      :{BIG_FONT}{BLACK}Contract missed: {RAW_STRING}{}{COMPANY} pays a penalty of {CURRENCY_LONG}
+STR_NEWS_GRID_EVENT_FINE                                        :{BIG_FONT}{BLACK}Emission standard: {COMPANY} is fined {CURRENCY_LONG}{}Its coal plants were not retrofitted
+STR_NEWS_GRID_EVENT_COLD_SNAP                                   :{BIG_FONT}{BLACK}Cold snap forecast!{}Electricity demand will be {NUM}% higher from {DATE_SHORT} for {NUM} days
+STR_NEWS_GRID_EVENT_HEAT_WAVE                                   :{BIG_FONT}{BLACK}Heat wave forecast!{}Electricity demand will be {NUM}% higher from {DATE_SHORT} for {NUM} days
+STR_NEWS_GRID_EVENT_FUEL_SHOCK                                  :{BIG_FONT}{BLACK}{STRING} price shock ahead!{}{STRING} will cost {NUM}% more from {DATE_SHORT} for {NUM} months
+STR_NEWS_GRID_EVENT_EMISSION_STANDARD                           :{BIG_FONT}{BLACK}New emission standard!{}Coal plants must be retrofitted by {NUM}, or their operators are fined
+STR_ERROR_GRID_EVENT_NOT_OPEN                                   :{WHITE}This offer is no longer open
+STR_ERROR_GRID_EVENT_CANT_ANSWER                                :{WHITE}Can't answer this offer...

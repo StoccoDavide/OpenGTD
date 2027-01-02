@@ -149,6 +149,7 @@ enum class GridLedger : uint8_t {
 	Penalties, ///< Penalties for unserved demand.
 	Carbon, ///< Carbon price of the CO2 emitted.
 	Regulator, ///< Fines (positive) and bonuses (negative) of the reliability regulator.
+	Contracts, ///< Rewards (negative), penalties and option prices (positive) of requests and events.
 	End, ///< End marker.
 };
 

@@ -14,6 +14,9 @@ add_files(
     grid_demand.cpp
     grid_demand.h
     grid_economy.cpp
+    grid_events.cpp
+    grid_events.h
+    grid_events_gui.cpp
     grid_fixed.h
     grid_flow.cpp
     grid_flow.h

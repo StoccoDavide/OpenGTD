@@ -32,6 +32,7 @@
 #include "../map_func.h"
 #include "grid.h"
 #include "grid_sim.h"
+#include "grid_events.h"
 #include "grid_line_types.h"
 #include "grid_interconnector.h"
 #include "grid_prices.h"
@@ -226,7 +227,7 @@ Fix GridPlantFuelCost(const GridPlant *p)
 			best = best * GRID_LOCAL_FUEL_PERCENT / 100;
 		}
 	}
-	return FixMul(best, GridMoneyUnit()) / GRID_PRICE_DEFLATOR;
+	return GridEventsAdjustFuelCost(p, FixMul(best, GridMoneyUnit()) / GRID_PRICE_DEFLATOR);
 }
 
 static constexpr uint GRID_TAKEOVER_NEW_SHARE = 500; ///< Price of a new map power station (permille of a new coal plant of the same capacity).
@@ -404,6 +405,7 @@ static constexpr ExpensesType GRID_LEDGER_EXPENSES[] = {
 	ExpensesType::RoadVehRun, // Penalties, shown as "Blackout Penalties".
 	ExpensesType::AircraftRun, // Carbon price, shown as "Carbon Price".
 	ExpensesType::ShipRun, // Regulator fines and bonuses, shown as "Regulator".
+	ExpensesType::RoadVehRevenue, // Requests and events, shown as "Contracts".
 };
 static_assert(std::size(GRID_LEDGER_EXPENSES) == to_underlying(GridLedger::End));
 
@@ -540,7 +542,7 @@ void GridBuildEconomyLines(CompanyID company, std::vector<std::string> &lines)
 	lines.push_back(GetString(STR_GRID_OVERVIEW_TARIFF, cs.tariff, GridFormatSmallMoney(GridGetTariff(company))));
 	lines.push_back(GetString(STR_GRID_OVERVIEW_TARIFF_DEMAND, GridTariffDemandPermille(cs.tariff) / 10, cs.avg_tariff));
 	lines.push_back(GetString(STR_GRID_OVERVIEW_ENERGY, FixToInt(cs.month_energy), FixToInt(cs.last_energy)));
-	static const StringID names[] = { STR_GRID_LEDGER_SALES, STR_GRID_LEDGER_FUEL, STR_GRID_LEDGER_MAINTENANCE, STR_GRID_LEDGER_PENALTIES, STR_GRID_LEDGER_CARBON, STR_GRID_LEDGER_REGULATOR };
+	static const StringID names[] = { STR_GRID_LEDGER_SALES, STR_GRID_LEDGER_FUEL, STR_GRID_LEDGER_MAINTENANCE, STR_GRID_LEDGER_PENALTIES, STR_GRID_LEDGER_CARBON, STR_GRID_LEDGER_REGULATOR, STR_GRID_LEDGER_CONTRACTS };
 	static_assert(std::size(names) == to_underlying(GridLedger::End));
 	for (uint i = 0; i < to_underlying(GridLedger::End); i++) {
 		lines.push_back(GetString(STR_GRID_OVERVIEW_LEDGER, names[i], -cs.month_money[i], -cs.last_money[i]));

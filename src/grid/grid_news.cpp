@@ -157,6 +157,57 @@ void GridNewsOnStorm(TileIndex tile, uint radius)
 }
 
 /**
+ * A request or event is offered to a company; tell the player when it is theirs.
+ * @param company Company of the offer.
+ * @param title Title of the offer.
+ * @param respond_by Last economy date to answer.
+ * @param tile Location of the offer, or INVALID_TILE.
+ */
+void GridNewsOnContractOffer(CompanyID company, const std::string &title, int32_t respond_by, TileIndex tile)
+{
+	if (company != _local_company) return;
+	_grid_news_stats.contract_items++;
+	AddNewsItem(GetEncodedString(STR_NEWS_GRID_EVENT_OFFER, title, respond_by), NewsType::Economy, NewsStyle::Normal, {}, tile == INVALID_TILE ? NewsReference{} : NewsReference{tile});
+}
+
+/**
+ * A company met or missed a contract; tell the player when it is theirs.
+ * @param company Company of the contract.
+ * @param title Title of the contract.
+ * @param amount Reward or penalty.
+ * @param met True when met.
+ * @param tile Location of the contract, or INVALID_TILE.
+ */
+void GridNewsOnContractResult(CompanyID company, const std::string &title, Money amount, bool met, TileIndex tile)
+{
+	if (company != _local_company) return;
+	_grid_news_stats.contract_items++;
+	AddNewsItem(GetEncodedString(met ? STR_NEWS_GRID_EVENT_MET : STR_NEWS_GRID_EVENT_MISSED, title, company, amount), NewsType::Economy, NewsStyle::Normal, {}, tile == INVALID_TILE ? NewsReference{} : NewsReference{tile});
+}
+
+/**
+ * A company is fined for coal plants without the retrofit of an emission standard.
+ * @param company Company.
+ * @param amount Fine.
+ */
+void GridNewsOnEmissionFine(CompanyID company, Money amount)
+{
+	if (company != _local_company) return;
+	_grid_news_stats.contract_items++;
+	AddNewsItem(GetEncodedString(STR_NEWS_GRID_EVENT_FINE, company, amount), NewsType::Economy, NewsStyle::Normal, {});
+}
+
+/**
+ * A world event is announced (weather, fuel shock, emission standard).
+ * @param text Headline.
+ */
+void GridNewsOnGridEvent(EncodedString &&text)
+{
+	_grid_news_stats.event_items++;
+	AddNewsItem(std::move(text), NewsType::Economy, NewsStyle::Normal, {});
+}
+
+/**
  * Report the faults of the last day at once when the grid was quiet before.
  * @param f Faults of the kind.
  * @param trips True for line trips, false for frequency events.
@@ -391,8 +442,8 @@ static bool ConGridNews(std::span<std::string_view> argv)
 	GridConsoleReport(fmt::format("GTD_NEWS date={} total={} grid_faults={} grid_weather={} grid_alerts={} economy={} general={} subsidies={} subsidy_pool={} subsidy_duration={}",
 		TimerGameEconomy::date.base(), total, GetNewsAddedCount(NewsType::GridFaults), GetNewsAddedCount(NewsType::GridWeather), GetNewsAddedCount(NewsType::GridAlerts),
 		GetNewsAddedCount(NewsType::Economy), GetNewsAddedCount(NewsType::General), GetNewsAddedCount(NewsType::Subsidies), Subsidy::GetNumItems(), _settings_game.difficulty.subsidy_duration)
-		+ fmt::format(" trips={} frequency_events={} fault_items={} summary_items={} storms={} storm_items={} reliability_items={} regulator_items={}",
-		s.trips, s.frequency_events, s.fault_items, s.summary_items, s.storms, s.storm_items, s.reliability_items, s.regulator_items));
+		+ fmt::format(" trips={} frequency_events={} fault_items={} summary_items={} storms={} storm_items={} reliability_items={} regulator_items={} contract_items={} event_items={}",
+		s.trips, s.frequency_events, s.fault_items, s.summary_items, s.storms, s.storm_items, s.reliability_items, s.regulator_items, s.contract_items, s.event_items));
 	return true;
 }
 

@@ -17,6 +17,7 @@
 #include "../grid/grid_line_types.h"
 #include "../grid/grid_interconnector.h"
 #include "../grid/grid_plant_types.h"
+#include "../grid/grid_events.h"
 
 #include "../safeguards.h"
 
@@ -199,12 +200,18 @@ struct GRDSChunkHandler : ChunkHandler {
 struct GridCompanyStateSL : GridCompanyState {
 	CompanyID company = CompanyID::Invalid(); ///< Company of this ledger.
 
-	/* The first four ledger categories are saved as arrays of 4 since GridEconomy; the categories added later are saved separately. */
+	/* The first four ledger categories are saved as arrays of 4 since GridEconomy, the next two (carbon
+	 * and regulator) as arrays of 2 since GridDemandCarbon, and the contracts category on its own since GridEvents. */
 	static constexpr size_t OLD_LEDGER = 4; ///< Ledger categories saved in the original arrays.
-	static constexpr size_t EXT_LEDGER = to_underlying(GridLedger::End) - OLD_LEDGER; ///< Ledger categories saved in the extension arrays.
+	static constexpr size_t EXT_LEDGER = 2; ///< Ledger categories saved in the extension arrays.
+	static_assert(to_underlying(GridLedger::Contracts) == OLD_LEDGER + EXT_LEDGER);
+	static_assert(to_underlying(GridLedger::End) == OLD_LEDGER + EXT_LEDGER + 1);
 	std::array<Fix, EXT_LEDGER> ext_pending{}; ///< Copy of #pending beyond the original categories.
 	std::array<Money, EXT_LEDGER> ext_month_money{}; ///< Copy of #month_money beyond the original categories.
 	std::array<Money, EXT_LEDGER> ext_last_money{}; ///< Copy of #last_money beyond the original categories.
+	Fix contracts_pending = 0; ///< Copy of #pending of the contracts category.
+	Money contracts_month = 0; ///< Copy of #month_money of the contracts category.
+	Money contracts_last = 0; ///< Copy of #last_money of the contracts category.
 
 	/** Copy the extension categories into the save copies. */
 	void SplitLedger()
@@ -214,6 +221,9 @@ struct GridCompanyStateSL : GridCompanyState {
 			this->ext_month_money[i] = this->month_money[OLD_LEDGER + i];
 			this->ext_last_money[i] = this->last_money[OLD_LEDGER + i];
 		}
+		this->contracts_pending = this->pending[to_underlying(GridLedger::Contracts)];
+		this->contracts_month = this->month_money[to_underlying(GridLedger::Contracts)];
+		this->contracts_last = this->last_money[to_underlying(GridLedger::Contracts)];
 	}
 
 	/** Copy the loaded extension categories back into the ledger. */
@@ -224,6 +234,9 @@ struct GridCompanyStateSL : GridCompanyState {
 			this->month_money[OLD_LEDGER + i] = this->ext_month_money[i];
 			this->last_money[OLD_LEDGER + i] = this->ext_last_money[i];
 		}
+		this->pending[to_underlying(GridLedger::Contracts)] = this->contracts_pending;
+		this->month_money[to_underlying(GridLedger::Contracts)] = this->contracts_month;
+		this->last_money[to_underlying(GridLedger::Contracts)] = this->contracts_last;
 	}
 };
 
@@ -299,6 +312,9 @@ static const SaveLoad _grid_company_desc[] = {
 	SaveLoad::Variable<VarFileType::U16>("avg_tariff", SLE_OBJECT_ADDRESS(GridCompanyStateSL, avg_tariff), SaveLoadVersion::GridRules),
 	SaveLoad::Variable<VarFileType::U8>("licence_strikes", SLE_OBJECT_ADDRESS(GridCompanyStateSL, licence_strikes), SaveLoadVersion::GridRules),
 	SaveLoad::Variable<VarFileType::U8>("licence", SLE_OBJECT_ADDRESS(GridCompanyStateSL, licence), SaveLoadVersion::GridRules),
+	SaveLoad::Variable<VarFileType::I64>("contracts_pending", SLE_OBJECT_ADDRESS(GridCompanyStateSL, contracts_pending), SaveLoadVersion::GridEvents),
+	SaveLoad::Variable<VarFileType::I64>("contracts_month", SLE_OBJECT_ADDRESS(GridCompanyStateSL, contracts_month), SaveLoadVersion::GridEvents),
+	SaveLoad::Variable<VarFileType::I64>("contracts_last", SLE_OBJECT_ADDRESS(GridCompanyStateSL, contracts_last), SaveLoadVersion::GridEvents),
 };
 
 /** Per-company grid ledger. */
@@ -410,6 +426,130 @@ struct GICNChunkHandler : ChunkHandler {
 	}
 };
 
+static const SaveLoad _grid_event_desc[] = {
+	SaveLoad::Variable<VarFileType::U16>("id", SLE_OBJECT_ADDRESS(GridEvent, id), SaveLoadVersion::GridEvents),
+	SaveLoad::Variable<VarFileType::U8>("kind", SLE_OBJECT_ADDRESS(GridEvent, kind), SaveLoadVersion::GridEvents),
+	SaveLoad::Variable<VarFileType::U8>("status", SLE_OBJECT_ADDRESS(GridEvent, status), SaveLoadVersion::GridEvents),
+	SaveLoad::Variable<VarFileType::U8>("company", SLE_OBJECT_ADDRESS(GridEvent, company), SaveLoadVersion::GridEvents),
+	SaveLoad::Variable<VarFileType::U32>("target", SLE_OBJECT_ADDRESS(GridEvent, target), SaveLoadVersion::GridEvents),
+	SaveLoad::Variable<VarFileType::I32>("offered", SLE_OBJECT_ADDRESS(GridEvent, offered), SaveLoadVersion::GridEvents),
+	SaveLoad::Variable<VarFileType::I32>("respond_by", SLE_OBJECT_ADDRESS(GridEvent, respond_by), SaveLoadVersion::GridEvents),
+	SaveLoad::Variable<VarFileType::I32>("deadline", SLE_OBJECT_ADDRESS(GridEvent, deadline), SaveLoadVersion::GridEvents),
+	SaveLoad::Variable<VarFileType::I32>("months", SLE_OBJECT_ADDRESS(GridEvent, months), SaveLoadVersion::GridEvents),
+	SaveLoad::Variable<VarFileType::I64>("reward", SLE_OBJECT_ADDRESS(GridEvent, reward), SaveLoadVersion::GridEvents),
+	SaveLoad::Variable<VarFileType::I64>("penalty", SLE_OBJECT_ADDRESS(GridEvent, penalty), SaveLoadVersion::GridEvents),
+	SaveLoad::Variable<VarFileType::I64>("cost", SLE_OBJECT_ADDRESS(GridEvent, cost), SaveLoadVersion::GridEvents),
+	SaveLoad::Variable<VarFileType::I32>("amount", SLE_OBJECT_ADDRESS(GridEvent, amount), SaveLoadVersion::GridEvents),
+	SaveLoad::Variable<VarFileType::I32>("baseline", SLE_OBJECT_ADDRESS(GridEvent, baseline), SaveLoadVersion::GridEvents),
+	SaveLoad::Variable<VarFileType::U16>("progress", SLE_OBJECT_ADDRESS(GridEvent, progress), SaveLoadVersion::GridEvents),
+	SaveLoad::Variable<VarFileType::U16>("goal", SLE_OBJECT_ADDRESS(GridEvent, goal), SaveLoadVersion::GridEvents),
+};
+
+/** Requests, contracts and events of the companies. */
+struct GEVTChunkHandler : ChunkHandler {
+	GEVTChunkHandler() : ChunkHandler("GEVT", ChunkType::Table) {}
+
+	void Save() const override
+	{
+		SlTableHeader(_grid_event_desc);
+		int i = 0;
+		for (GridEvent &e : _grid_events) {
+			SlSetArrayIndex(i++);
+			SlObject(&e, _grid_event_desc);
+		}
+	}
+
+	void Load() const override
+	{
+		const std::vector<SaveLoad> slt = SlTableHeader(_grid_event_desc);
+		_grid_events.clear();
+		while (SlIterateArray() != -1) {
+			GridEvent e;
+			SlObject(&e, slt);
+			if (e.kind >= GridEventKind::End || e.status >= GridEventStatus::End) continue;
+			_grid_events.push_back(e);
+		}
+	}
+};
+
+/** Saveable copy of the offer pacing of a company with its key. */
+struct GridEventsCompanySL : GridEventsCompany {
+	CompanyID company = CompanyID::Invalid(); ///< Company.
+};
+
+static const SaveLoad _grid_events_company_desc[] = {
+	SaveLoad::Variable<VarFileType::U8>("company", SLE_OBJECT_ADDRESS(GridEventsCompanySL, company), SaveLoadVersion::GridEvents),
+	SaveLoad::Variable<VarFileType::I32>("grid_since", SLE_OBJECT_ADDRESS(GridEventsCompanySL, grid_since), SaveLoadVersion::GridEvents),
+	SaveLoad::Variable<VarFileType::I32>("next_offer", SLE_OBJECT_ADDRESS(GridEventsCompanySL, next_offer), SaveLoadVersion::GridEvents),
+	SaveLoad::Variable<VarFileType::U16>("offers", SLE_OBJECT_ADDRESS(GridEventsCompanySL, offers), SaveLoadVersion::GridEvents),
+};
+
+/** Offer pacing per company. */
+struct GEVCChunkHandler : ChunkHandler {
+	GEVCChunkHandler() : ChunkHandler("GEVC", ChunkType::Table) {}
+
+	void Save() const override
+	{
+		SlTableHeader(_grid_events_company_desc);
+		int i = 0;
+		for (const auto &[cid, ec] : _grid_events_companies) {
+			GridEventsCompanySL sl;
+			static_cast<GridEventsCompany &>(sl) = ec;
+			sl.company = cid;
+			SlSetArrayIndex(i++);
+			SlObject(&sl, _grid_events_company_desc);
+		}
+	}
+
+	void Load() const override
+	{
+		const std::vector<SaveLoad> slt = SlTableHeader(_grid_events_company_desc);
+		_grid_events_companies.clear();
+		while (SlIterateArray() != -1) {
+			GridEventsCompanySL sl;
+			SlObject(&sl, slt);
+			_grid_events_companies[sl.company] = sl;
+		}
+	}
+};
+
+static const SaveLoad _grid_events_state_desc[] = {
+	SaveLoad::Array<VarFileType::U32, 2>("random_state", SLE_OBJECT_ADDRESS(GridEventsState, random_state), SaveLoadVersion::GridEvents),
+	SaveLoad::Variable<VarFileType::U16>("next_id", SLE_OBJECT_ADDRESS(GridEventsState, next_id), SaveLoadVersion::GridEvents),
+	SaveLoad::Variable<VarFileType::U8>("weather", SLE_OBJECT_ADDRESS(GridEventsState, weather), SaveLoadVersion::GridEvents),
+	SaveLoad::Variable<VarFileType::I32>("weather_start", SLE_OBJECT_ADDRESS(GridEventsState, weather_start), SaveLoadVersion::GridEvents),
+	SaveLoad::Variable<VarFileType::I32>("weather_end", SLE_OBJECT_ADDRESS(GridEventsState, weather_end), SaveLoadVersion::GridEvents),
+	SaveLoad::Variable<VarFileType::U16>("weather_permille", SLE_OBJECT_ADDRESS(GridEventsState, weather_permille), SaveLoadVersion::GridEvents),
+	SaveLoad::Variable<VarFileType::U8>("fuel_step", SLE_OBJECT_ADDRESS(GridEventsState, fuel_step), SaveLoadVersion::GridEvents),
+	SaveLoad::Variable<VarFileType::U8>("shock_fuel", SLE_OBJECT_ADDRESS(GridEventsState, shock_fuel), SaveLoadVersion::GridEvents),
+	SaveLoad::Variable<VarFileType::I32>("shock_start", SLE_OBJECT_ADDRESS(GridEventsState, shock_start), SaveLoadVersion::GridEvents),
+	SaveLoad::Variable<VarFileType::I32>("shock_end", SLE_OBJECT_ADDRESS(GridEventsState, shock_end), SaveLoadVersion::GridEvents),
+	SaveLoad::Variable<VarFileType::U16>("shock_permille", SLE_OBJECT_ADDRESS(GridEventsState, shock_permille), SaveLoadVersion::GridEvents),
+	SaveLoad::Variable<VarFileType::U8>("emission_step", SLE_OBJECT_ADDRESS(GridEventsState, emission_step), SaveLoadVersion::GridEvents),
+};
+
+/** Global state of the events. */
+struct GEVSChunkHandler : ChunkHandler {
+	GEVSChunkHandler() : ChunkHandler("GEVS", ChunkType::Table) {}
+
+	void Save() const override
+	{
+		SlTableHeader(_grid_events_state_desc);
+		SlSetArrayIndex(0);
+		SlObject(&_grid_events_state, _grid_events_state_desc);
+	}
+
+	void Load() const override
+	{
+		const std::vector<SaveLoad> slt = SlTableHeader(_grid_events_state_desc);
+		while (SlIterateArray() != -1) SlObject(&_grid_events_state, slt);
+		if (_grid_events_state.weather > GridEventKind::End) _grid_events_state.weather = GridEventKind::End;
+	}
+};
+
+static const GEVTChunkHandler GEVT;
+static const GEVCChunkHandler GEVC;
+static const GEVSChunkHandler GEVS;
 static const GSPNChunkHandler GSPN;
 static const GICNChunkHandler GICN;
 static const GINDChunkHandler GIND;
@@ -425,6 +565,9 @@ static const ChunkHandlerRef grid_chunk_handlers[] = {
 	GCMP,
 	GIND,
 	GICN,
+	GEVS,
+	GEVC,
+	GEVT,
 };
 
 extern const ChunkHandlerTable _grid_chunk_handlers(grid_chunk_handlers);
