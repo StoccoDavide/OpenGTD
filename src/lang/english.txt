@@ -6446,7 +6446,7 @@ STR_GRID_PLANT_PICKER_ROW_STORAGE                               :{BLACK}Storage 
 STR_GRID_PLANT_PICKER_ROW_LOCKED                                :{RED}Not available before {NUM}
 STR_GRID_PLANT_PICKER_HINT                                      :{BLACK}Click a technology, then the site on the map
 STR_GRID_PLANT_PICKER_SITE_OK                                   :{GREEN}Tile {NUM},{NUM}: the siting rules allow {STRING} here
-STR_GRID_PLANT_PICKER_SITE_BAD                                  :{RED}Tile {NUM},{NUM}: not here{RAW_STRING}
+STR_GRID_PLANT_PICKER_SITE_BAD                                  :{RED}Tile {NUM},{NUM}: no {STRING} here{RAW_STRING}
 STR_GRID_PLANT_INFO_CAPACITY                                    :{BLACK}Capacity: {NUM} MW
 STR_GRID_PLANT_INFO_CAPACITY_STORAGE                            :{BLACK}Capacity: {NUM} MW, {NUM} MWh stored, round trip {NUM}%
 STR_GRID_PLANT_INFO_FUEL                                        :{BLACK}Fuel: {STRING}, efficiency {NUM}%

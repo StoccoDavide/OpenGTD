@@ -735,7 +735,7 @@ struct GridToolbarWindow : Window {
 				_grid_plant_site_status = GetString(STR_GRID_PLANT_PICKER_SITE_OK, TileX(tile), TileY(tile), GetGridPlantTypeInfo(type).name);
 			} else {
 				EncodedString &msg = res.GetEncodedMessage();
-				_grid_plant_site_status = GetString(STR_GRID_PLANT_PICKER_SITE_BAD, TileX(tile), TileY(tile), msg.empty() ? GetString(res.GetErrorMessage()) : msg.GetDecodedString());
+				_grid_plant_site_status = GetString(STR_GRID_PLANT_PICKER_SITE_BAD, TileX(tile), TileY(tile), GetGridPlantTypeInfo(type).name, msg.empty() ? GetString(res.GetErrorMessage()) : msg.GetDecodedString());
 			}
 			SetSelectionRed(res.Failed());
 		}

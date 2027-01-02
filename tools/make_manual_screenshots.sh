@@ -25,7 +25,7 @@ crop() { # source name width height x y
 F=$(shot toolbar opengtd_tutorial.sav)
 crop "$F" toolbar 1024 600 0 0
 crop "$F" structure 525 265 0 75
-crop "$F" overview 540 250 0 341
+crop "$F" overview 935 340 0 254
 F=$(shot loading opengtd_tutorial.sav); crop "$F" loading 800 480 112 60
 F=$(shot town opengtd_tutorial.sav); crop "$F" town 328 272 0 28
 F=$(shot story opengtd_tutorial.sav); crop "$F" story 1024 490 0 0
@@ -43,9 +43,9 @@ shotfile() { # name screenshot-name -> the screenshot file
 	ls "run/tests/shot_$1/screenshot/$2.png" 2>/dev/null
 }
 shotg plants 16000 -t 2020
-crop "$(shotfile plants plants_nuclear)" plant_nuclear 525 130 0 28
-crop "$(shotfile plants plants_picker)" plant_picker 875 200 0 28
-crop "$(shotfile plants plants_picker)" plants 880 360 140 230
+crop "$(shotfile plants plants_nuclear)" plant_nuclear 540 220 0 28
+crop "$(shotfile plants plants_picker)" plant_picker 795 452 0 28
+crop "$(shotfile plants plants)" plants 880 360 140 252
 # Line types around a town on a hilly map (gtd_linescene), at the interface scale of 1x.
 export OPENGTD_EXTRA_CFG='gui_scale = 100\n[game_creation]\nvariety = 5\n[difficulty]\nterrain_type = 4'
 shotg lines 3400 -t 2020
