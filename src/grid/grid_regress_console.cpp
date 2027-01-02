@@ -8,6 +8,7 @@
 /** @file grid_regress_console.cpp Console regression tests of fixed power grid bugs (headless tests only). */
 
 #include "../stdafx.h"
+#include "../core/format.hpp"
 #include "../console_func.h"
 #include "../console_internal.h"
 #include "../command_func.h"

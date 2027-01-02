@@ -8,6 +8,7 @@
 /** @file grid_plant_console.cpp Console commands and headless tests of player-built power plants. */
 
 #include "../stdafx.h"
+#include "../core/format.hpp"
 #include "../console_func.h"
 #include "../console_internal.h"
 #include "../command_func.h"

@@ -13,6 +13,7 @@
  */
 
 #include "../stdafx.h"
+#include "../core/format.hpp"
 #include "../window_gui.h"
 #include "../window_func.h"
 #include "../viewport_func.h"

@@ -8,6 +8,7 @@
 /** @file grid_planner_console.cpp Console test of the power line route planner. */
 
 #include "../stdafx.h"
+#include "../core/format.hpp"
 #include "../console_func.h"
 #include "../console_internal.h"
 #include "../command_func.h"

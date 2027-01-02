@@ -26,6 +26,7 @@
  */
 
 #include "../stdafx.h"
+#include "../core/format.hpp"
 #include "../company_base.h"
 #include "../company_func.h"
 #include "../console_func.h"
