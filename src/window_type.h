@@ -779,6 +779,12 @@ enum class WindowClass : uint16_t {
 	 */
 	GridStatisticsGraph,
 
+	/**
+	 * OpenGTD power station picker; %Window numbers:
+	 *   - 0 = #GridPlantPickerWidgets
+	 */
+	GridPlantPicker,
+
 	Invalid = 0xFFFF, ///< Invalid window.
 };
 

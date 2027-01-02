@@ -156,11 +156,26 @@ Fix GridFuelCostPerMWh(GridFuel fuel, int32_t year, uint efficiency_permille)
  */
 uint GridPlantEfficiency(const GridPlant *p)
 {
-	const GridPlantTypeInfo &info = GetGridPlantTypeInfo(p->type);
+	if (p->IsIndustryPlant()) {
+		const GridPlantTypeInfo &info = GetGridPlantTypeInfo(p->type);
+		if (info.fuel == GridFuel::None || info.efficiency == 0) return 0;
+		return GridSteamEfficiency(TimerGameCalendar::year.base());
+	}
+	return GridPlantTypeEfficiency(p->type, TimerGameCalendar::year.base());
+}
+
+/**
+ * Net efficiency of a new player-built plant of a technology in a year: coal and oil plants are
+ * capped by the average new steam plant of the year, the others have the value of the plant table.
+ * @param type Technology.
+ * @param year Calendar year.
+ * @return Permille, 0 without fuel.
+ */
+uint GridPlantTypeEfficiency(GridPlantType type, int32_t year)
+{
+	const GridPlantTypeInfo &info = GetGridPlantTypeInfo(type);
 	if (info.fuel == GridFuel::None || info.efficiency == 0) return 0;
-	uint steam = GridSteamEfficiency(TimerGameCalendar::year.base());
-	if (p->IsIndustryPlant()) return steam;
-	if (info.fuel == GridFuel::Coal || info.fuel == GridFuel::Oil) return std::min<uint>(steam, info.efficiency);
+	if (info.fuel == GridFuel::Coal || info.fuel == GridFuel::Oil) return std::min<uint>(GridSteamEfficiency(year), info.efficiency);
 	return info.efficiency;
 }
 

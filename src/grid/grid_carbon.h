@@ -47,6 +47,7 @@ uint GridRegulatorPriceCap(int32_t year);
 Fix GridRegulatorPriceCapAmount(Fix revenue, uint avg_tariff, uint price_cap);
 void GridOnMonthRegulator();
 void GridBuildRegulatorLines(CompanyID company, std::vector<std::string> &lines);
+uint GridLicenceRevokeStrikes();
 
 /** Sandbox scores of a company. */
 struct GridCompanyScores {

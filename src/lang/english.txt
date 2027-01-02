@@ -6130,6 +6130,27 @@ STR_GRID_OVERVIEW_KPI_REGULATOR_FINED                           :{RED}fined{BLAC
 STR_GRID_OVERVIEW_KPI_REGULATOR_REWARDED                        :{GREEN}rewarded{BLACK}
 STR_GRID_OVERVIEW_KPI_REGULATOR_NEUTRAL                         :no verdict
 STR_GRID_OVERVIEW_CAPTION                                       :{WHITE}Power Grid Overview
+STR_GRID_OVERVIEW_DASHBOARD_TOOLTIP                             :{BLACK}Key figures of the four sections with the last 12 months. Click a section to open its graph
+STR_GRID_OVERVIEW_SECTION_SUPPLY                                :Supply
+STR_GRID_OVERVIEW_SECTION_MONEY                                 :Money
+STR_GRID_OVERVIEW_SECTION_ENVIRONMENT                           :Environment
+STR_GRID_OVERVIEW_SECTION_REGULATOR                             :Regulator
+STR_GRID_OVERVIEW_SECTION_HEADER                                :{GOLD}{STRING}
+STR_GRID_OVERVIEW_TILE_HEADING                                  :{WHITE}{STRING}
+STR_GRID_OVERVIEW_TILE_RELIABILITY                              :{BLACK}Reliability {RAW_STRING}
+STR_GRID_OVERVIEW_TILE_SPARE                                    :{BLACK}Spare {RAW_STRING} of {NUM} MW firm
+STR_GRID_OVERVIEW_TILE_UNITS_OUT                                :{BLACK}Units out: {RAW_STRING}
+STR_GRID_OVERVIEW_TILE_RESULT_LAST                              :{BLACK}Last month {RAW_STRING}
+STR_GRID_OVERVIEW_TILE_RESULT_NOW                               :{BLACK}This month {RAW_STRING}
+STR_GRID_OVERVIEW_TILE_CASH                                     :{BLACK}Cash {CURRENCY_LONG}
+STR_GRID_OVERVIEW_TILE_CO2                                      :{BLACK}CO2 last month {RAW_STRING}
+STR_GRID_OVERVIEW_TILE_CO2_YEAR                                 :{BLACK}12 months {RAW_STRING}
+STR_GRID_OVERVIEW_TILE_TARGET                                   :{BLACK}Target below {NUM} by {NUM}
+STR_GRID_OVERVIEW_TILE_NO_TARGET                                :{BLACK}No CO2 target yet
+STR_GRID_OVERVIEW_TILE_VERDICT                                  :{BLACK}Verdict: {STRING}
+STR_GRID_OVERVIEW_TILE_STRIKES                                  :{BLACK}Licence strikes {RAW_STRING}
+STR_GRID_OVERVIEW_TILE_STRIKES_VALUE                            :{NUM}/{NUM}
+STR_GRID_OVERVIEW_TILE_OPPOSITION                               :{BLACK}Opposition {RAW_STRING}
 STR_GRID_OVERVIEW_STRUCTURES                                    :Substations: {NUM}   Pylons: {NUM}
 STR_GRID_OVERVIEW_LINES                                         :Line spans: {NUM} (total {NUM} tiles), tripped: {NUM}
 STR_GRID_OVERVIEW_PLANTS                                        :Wind turbines: {NUM}   Solar farms: {NUM}   Batteries: {NUM}
@@ -6414,8 +6435,49 @@ STR_GRID_FUEL_GAS                                               :gas
 STR_GRID_FUEL_URANIUM                                           :uranium
 STR_GRID_TOOLBAR_PLANT                                          :Plant
 STR_GRID_TOOLBAR_PLANT_TOOLTIP                                  :{BLACK}Build a power station: choose the technology (coal, oil, gas, hydro, nuclear, pumped hydro, wind, solar, battery). Each needs a suitable site and is available from its year
-STR_GRID_PLANT_PICKER_ITEM                                      :{STRING}: {NUM} MW, {CURRENCY_SHORT}, {STRING}, {NUM} kg CO2/MWh
-STR_GRID_PLANT_PICKER_ITEM_LOCKED                               :{STRING}: available from {NUM}
+STR_GRID_PLANT_PICKER_CAPTION                                   :{WHITE}Power Stations
+STR_GRID_PLANT_PICKER_LIST_TOOLTIP                              :{BLACK}Power station technologies with their costs this year. Click one to build it, then click the site on the map
+STR_GRID_PLANT_PICKER_INFO_TOOLTIP                              :{BLACK}Details of the selected technology. The levelised cost spreads the build cost (at your loan interest) and the fixed O&M over the energy of a typical year, plus the running cost
+STR_GRID_PLANT_PICKER_ROW_NAME                                  :{BLACK}{STRING}  {GOLD}{NUM} MW
+STR_GRID_PLANT_PICKER_ROW_NAME_STORAGE                          :{BLACK}{STRING}  {GOLD}{NUM} MW, {NUM} MWh
+STR_GRID_PLANT_PICKER_ROW_COST                                  :{BLACK}Build {CURRENCY_LONG}, running {RAW_STRING}, O&M {CURRENCY_LONG}/yr
+STR_GRID_PLANT_PICKER_ROW_LCOE                                  :{BLACK}Levelised {GOLD}{RAW_STRING}{BLACK} at {NUM}% load, CO2 {NUM} kg, outages {NUM}.{NUM}%
+STR_GRID_PLANT_PICKER_ROW_STORAGE                               :{BLACK}Storage {GOLD}{RAW_STRING}{BLACK} per MWh released, round trip {NUM}%
+STR_GRID_PLANT_PICKER_ROW_LOCKED                                :{RED}Not available before {NUM}
+STR_GRID_PLANT_PICKER_HINT                                      :{BLACK}Click a technology, then the site on the map
+STR_GRID_PLANT_PICKER_SITE_OK                                   :{GREEN}Tile {NUM},{NUM}: the siting rules allow {STRING} here
+STR_GRID_PLANT_PICKER_SITE_BAD                                  :{RED}Tile {NUM},{NUM}: not here{RAW_STRING}
+STR_GRID_PLANT_INFO_CAPACITY                                    :{BLACK}Capacity: {NUM} MW
+STR_GRID_PLANT_INFO_CAPACITY_STORAGE                            :{BLACK}Capacity: {NUM} MW, {NUM} MWh stored, round trip {NUM}%
+STR_GRID_PLANT_INFO_FUEL                                        :{BLACK}Fuel: {STRING}, efficiency {NUM}%
+STR_GRID_PLANT_INFO_NO_FUEL                                     :{BLACK}Fuel: none
+STR_GRID_PLANT_INFO_BUILD                                       :{BLACK}Build cost: {CURRENCY_LONG}
+STR_GRID_PLANT_INFO_RUNNING                                     :{BLACK}Running cost: {RAW_STRING} (fuel {RAW_STRING}, carbon {RAW_STRING}, variable O&M {RAW_STRING})
+STR_GRID_PLANT_INFO_LOCAL_FUEL                                  :{BLACK}Fuel at the market price; {NUM}% of it with a {STRING} source within {NUM} tiles
+STR_GRID_PLANT_INFO_FIXED_OM                                    :{BLACK}Fixed O&M: {CURRENCY_LONG} per year
+STR_GRID_PLANT_INFO_OUTAGES                                     :{BLACK}Forced outage rate {NUM}.{NUM}% (repair about {NUM} day{P "" s}), maintenance {NUM} days a year
+STR_GRID_PLANT_INFO_NO_OUTAGES                                  :{BLACK}Forced outages: none (many small units)
+STR_GRID_PLANT_INFO_SITE                                        :{BLACK}Site: {RAW_STRING}
+STR_GRID_PLANT_INFO_AVAILABLE                                   :{GREEN}Available this year
+STR_GRID_PLANT_INFO_LOCKED                                      :{RED}Not available before {NUM}: not yet in commercial use
+STR_GRID_PLANT_INFO_RETIRED                                     :{RED}No longer built after {NUM}
+STR_GRID_PLANT_INFO_LCOE                                        :{BLACK}Levelised cost: {GOLD}{RAW_STRING}{BLACK} at {NUM}% load, {NUM} years at {NUM}% interest
+STR_GRID_PLANT_INFO_STORAGE_COST                                :{BLACK}Storage cost: {GOLD}{RAW_STRING}{BLACK} per MWh released (one cycle a day, charging energy not included)
+STR_GRID_PLANT_SITE_ANYWHERE                                    :anywhere
+STR_GRID_PLANT_SITE_WATER                                       :water within {NUM} tiles
+STR_GRID_PLANT_SITE_RIVER                                       :a river within {NUM} tiles
+STR_GRID_PLANT_SITE_HEIGHT                                      :a height difference of {NUM} levels within {NUM} tiles
+STR_GRID_PLANT_SITE_TOWNS                                       :away from towns (+{NUM}% opposition, refused from 60%)
+STR_GRID_PLANT_SITE_AND                                         :{RAW_STRING}, {RAW_STRING}
+STR_GRID_MONEY_PER_MWH                                          :{RAW_STRING}{DECIMAL}{RAW_STRING}/MWh
+STR_GRID_PLANT_CARD_RUNNING                                     :{GREEN}Running: {NUM} of {NUM} MW
+STR_GRID_PLANT_CARD_IDLE                                        :{BLACK}Idle: 0 of {NUM} MW
+STR_GRID_PLANT_CARD_CHARGING                                    :{GREEN}Charging: {NUM} MW, stored {NUM} of {NUM} MWh
+STR_GRID_PLANT_CARD_STORED                                      :{BLACK}Output {NUM} of {NUM} MW, stored {NUM} of {NUM} MWh
+STR_GRID_PLANT_CARD_FORCED                                      :{RED}Failed: {NUM} MW under repair, back in about {NUM} day{P "" s}
+STR_GRID_PLANT_CARD_PLANNED                                     :{ORANGE}Planned maintenance: {NUM} MW out, back in about {NUM} day{P "" s}
+STR_GRID_PLANT_CARD_UNCONNECTED                                 :{RED}Not connected: no substation of yours within {NUM} tiles
+STR_GRID_PLANT_CARD_STRANDED                                    :{RED}Stranded: its substation reaches no customer
 STR_GRID_PLANT_SUMMARY                                          :{STRING}: {NUM} / {NUM} MW
 STR_GRID_PLANT_SUMMARY_STORAGE                                  :{STRING}: {NUM} / {NUM} MW, stored {NUM} / {NUM} MWh
 STR_GRID_PLANT_DETAIL_FUEL                                      :Fuel: {STRING}, efficiency {NUM}%, fuel cost {CURRENCY_LONG} per 100 MWh

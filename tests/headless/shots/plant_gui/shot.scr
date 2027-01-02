@@ -1,0 +1,5 @@
+gtd_show closeall
+gtd_show toolbar
+gtd_plantwindow picker ccgt
+screenshot no_con plant_picker
+schedule on-next-calendar-month scripts/shot2.scr

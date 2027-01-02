@@ -63,10 +63,44 @@ Fix GridPlantMonthlyMaintenance(ObjectType object);
 Fix GridPlantEnergyCapacity(GridPlantType type);
 uint GridPlantStructureOpposition(ObjectType object);
 
+/** Decision figures of a technology in the current year, for the plant picker and the plant windows (read only). */
+struct GridPlantTypeFigures {
+	bool available; ///< It can be built this year.
+	Money build_cost; ///< Build cost now (inflation, construction cost setting, learning curve).
+	Money fixed_om; ///< Fixed operation and maintenance per year.
+	uint efficiency; ///< Net efficiency (fuel to electricity, or round trip of storage) in permille, 0 for none.
+	Fix fuel; ///< Fuel per MWh at the market price (no local discount).
+	Fix carbon; ///< Carbon price of the direct CO2 per MWh.
+	Fix variable_om; ///< Variable (non fuel) O&M per MWh of fuel burning plants.
+	uint load_factor; ///< Load factor assumed for the levelised cost, permille.
+	uint interest; ///< Interest rate of the levelised cost, percent (the company's loan interest).
+	Fix lcoe; ///< Levelised cost per MWh (0 for storage).
+
+	/**
+	 * Running cost of one MWh: fuel, carbon and variable O&M.
+	 * @return Money per MWh.
+	 */
+	Fix Running() const { return this->fuel + this->carbon + this->variable_om; }
+};
+
+static constexpr uint GRID_LCOE_LIFE_YEARS = 25; ///< Book life of the levelised cost (the convention of BALANCE.md).
+
+GridPlantTypeFigures GridGetPlantTypeFigures(GridPlantType type);
+uint GridPlantTypeLoadFactor(GridPlantType type);
+std::string GridPlantTypeSitingSummary(GridPlantType type);
+std::string GridFormatMoneyPerMWh(Fix money);
+
 CommandCost GridCheckPlantSiting(TileIndex tile, GridPlantType type);
 CommandCost GridCheckPlantBuild(TileIndex tile, ObjectType object, uint &extra);
 
 /* grid_plants.cpp */
+/** Reliability of a technology (DECISIONS 72). */
+struct GridOutageData {
+	uint16_t forced_permille; ///< Forced outage rate: share of the running time a unit is out after a failure, permille (0 = never fails).
+	uint16_t repair_hours; ///< Mean repair time of a forced outage in hours.
+	uint8_t maintenance_days; ///< Days of planned maintenance per year.
+};
+const GridOutageData &GridPlantTypeOutageData(GridPlantType type);
 /** A generating unit that failed (forced outage) in this hour. */
 struct GridUnitTrip {
 	GridPlantID plant; ///< The plant of the unit.

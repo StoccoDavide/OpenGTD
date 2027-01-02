@@ -30,13 +30,6 @@ static constexpr uint GRID_NIGHT_LAST_HOUR = 5; ///< Storage charges from spare 
 /** Output of every plant in the previous hour (derived each hour from the saved outputs, not saved). */
 static std::map<GridPlantID, Fix> _grid_prev_output;
 
-/** Reliability of a technology (DECISIONS 72). */
-struct GridOutageData {
-	uint16_t forced_permille; ///< Forced outage rate: share of the running time a unit is out after a failure, permille (0 = never fails).
-	uint16_t repair_hours; ///< Mean repair time of a forced outage in hours.
-	uint8_t maintenance_days; ///< Days of planned maintenance per year.
-};
-
 /**
  * Forced outage rates, repair times and planned maintenance per technology, in the order of #GridPlantType.
  * Typical values of the NERC GADS and UK availability statistics: coal and oil steam units about 4-6 %
@@ -60,6 +53,17 @@ static const GridOutageData _grid_outage_data[] = {
 	{  0,   0,  0 }, // PumpedHydro
 };
 static_assert(std::size(_grid_outage_data) == to_underlying(GridPlantType::End));
+
+/**
+ * Reliability data of a technology (forced outage rate, repair time and planned maintenance).
+ * @param type Technology.
+ * @return Its outage data.
+ */
+const GridOutageData &GridPlantTypeOutageData(GridPlantType type)
+{
+	assert(type < GridPlantType::End);
+	return _grid_outage_data[to_underlying(type)];
+}
 
 static constexpr uint GRID_INDUSTRY_UNIT_MW = 40; ///< Size of one unit of a map power station (see GridPlant::GetCapacity).
 

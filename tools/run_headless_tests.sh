@@ -200,6 +200,10 @@ L=$(run plants_siting 5 4242 tests/headless/plants_siting -g -t 2020); check "pl
 L=$(run plants_1950 5 4242 tests/headless/plants_year -g -t 1950); check "plants: unlocks in 1950" "GTD_PLANTTEST_YEAR year=1950 coal=ok oil=ok ocgt=locked ccgt=locked hydro=ok nuclear=locked pumped=ok wind=locked solar=locked battery=locked$" "$L"
 L=$(run plants_1965 5 4242 tests/headless/plants_year -g -t 1965); check "plants: unlocks in 1965" "GTD_PLANTTEST_YEAR year=1965 coal=ok oil=ok ocgt=ok ccgt=locked hydro=ok nuclear=ok pumped=ok wind=locked solar=locked battery=locked$" "$L"
 L=$(run plants_2020 5 4242 tests/headless/plants_year -g -t 2020); check "plants: all available in 2020" "GTD_PLANTTEST_YEAR year=2020 coal=ok oil=ok ocgt=ok ccgt=ok hydro=ok nuclear=ok pumped=ok wind=ok solar=ok battery=ok$" "$L"
+# The power station picker window lists every technology with its figures (GUI, read only; DECISIONS 85).
+L=$(run plants_picker_2020 5 4242 tests/headless/plants_picker -g -t 2020); check "plant picker lists all technologies in 2020" "GTD_PICKER open=1 year=2020 rows=10 available=10$" "$L"
+check "plant picker rows carry costs and a levelised cost" "GTD_PICKER_ROW tech=ccgt available=1 build=[1-9][0-9]* om=[1-9][0-9]* running_x100=[1-9][0-9]* lcoe_x100=[1-9][0-9]* load=600 lines=3$" "$L"
+L=$(run plants_picker_1950 5 4242 tests/headless/plants_picker -g -t 1950); check "plant picker greys the technologies of later years in 1950" "GTD_PICKER open=1 year=1950 rows=10 available=4$" "$L"
 export OPENGTD_EXTRA_CFG='[difficulty]\nindustry_density = 0'
 # A new company in 1950 builds a coal plant, substations and the line with its own money (maximum loan).
 L=$(run plants_starter 5000 4242 tests/headless/plants_starter -g -t 1950); check "plants: starter coal grid affordable with the maximum loan" "GTD_PLANTTEST starter PASS" "$L"

@@ -41,6 +41,7 @@ enum GridOverviewWidgets : WidgetID {
 	WID_GRO_TARIFF_DOWN, ///< Lower the tariff.
 	WID_GRO_TARIFF_UP, ///< Raise the tariff.
 	WID_GRO_STATISTICS, ///< Open the grid statistics graph.
+	WID_GRO_DASHBOARD, ///< Key figures of the sections with sparklines.
 };
 
 /** Widgets of the #GridStructureWindow class. */
@@ -58,6 +59,17 @@ enum GridStructureWidgets : WidgetID {
 	WID_GRS_LOCATION, ///< Centre view on the structure.
 	WID_GRS_SEL_GOV, ///< Selection showing the governor buttons (substations only).
 	WID_GRS_SEL_PST, ///< Selection showing the phase shifter buttons (pylons and substations only).
+	WID_GRS_SEL_PLANT, ///< Selection showing the plant card (player-built plants only).
+	WID_GRS_PLANT_CARD, ///< Picture, status and key figures of a player-built plant.
+};
+
+/** Widgets of the #GridPlantPickerWindow class. */
+enum GridPlantPickerWidgets : WidgetID {
+	WID_GPP_CAPTION, ///< Caption.
+	WID_GPP_LIST, ///< List of the technologies.
+	WID_GPP_SCROLLBAR, ///< Scrollbar of the list.
+	WID_GPP_INFO, ///< Details of the selected technology.
+	WID_GPP_STATUS, ///< Siting check of the tile under the cursor.
 };
 
 /** Widgets of the #GridPlannerWindow class. */

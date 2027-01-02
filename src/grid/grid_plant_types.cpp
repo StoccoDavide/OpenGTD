@@ -15,12 +15,16 @@
 #include "../company_func.h"
 #include "../economy_func.h"
 #include "../strings_func.h"
+#include "../currency_func.h"
 #include "../timer/timer_game_calendar.h"
 #include "grid.h"
 #include "grid_sim.h"
 #include "grid_plant_types.h"
+#include "grid_carbon.h"
 
 #include "../table/strings.h"
+
+#include <cmath>
 
 #include "../safeguards.h"
 
@@ -314,6 +318,106 @@ uint GridPlantStructureOpposition(ObjectType object)
 {
 	GridPlantType type = GridPlantTypeForObject(object);
 	return type == GridPlantType::End ? 0 : GetGridPlantTypeInfo(type).structure_opposition;
+}
+
+/**
+ * Load factor assumed for the levelised cost of a technology: the share of the year it runs at full
+ * power. Coal 70 %, combined cycle 60 %, wind 20.5 % and solar 16 % are the values of the cost table
+ * of BALANCE.md (wind and solar as measured in the balance runs); oil runs mid merit (30 %) and the
+ * open cycle gas turbine covers peaks (10 %). Hydro runs its daily water and storage one full cycle a
+ * day (energy hours / 24), nuclear whenever it is available (forced outages and refuelling of the
+ * outage table).
+ * @param type Technology.
+ * @return Permille, 0 for the map power stations.
+ */
+uint GridPlantTypeLoadFactor(GridPlantType type)
+{
+	const GridPlantTypeInfo &info = GetGridPlantTypeInfo(type);
+	switch (type) {
+		case GridPlantType::Wind: return 205;
+		case GridPlantType::Solar: return 160;
+		case GridPlantType::Coal: return 700;
+		case GridPlantType::Oil: return 300;
+		case GridPlantType::GasOCGT: return 100;
+		case GridPlantType::GasCCGT: return 600;
+		case GridPlantType::Nuclear: {
+			const GridOutageData &d = GridPlantTypeOutageData(type);
+			return 1000 - d.forced_permille - d.maintenance_days * 1000 / 365;
+		}
+		default: break;
+	}
+	if (info.energy_hours > 0) return info.energy_hours * 1000 / 24;
+	return 0;
+}
+
+/**
+ * Decision figures of a technology now: costs at the current year and inflation, and its levelised
+ * cost of electricity from the same tables the game charges (build cost, fixed O&M, fuel market,
+ * carbon price, variable O&M), with the build cost annualised at the company's loan interest over
+ * #GRID_LCOE_LIFE_YEARS and the energy of #GridPlantTypeLoadFactor. Reads the game state only.
+ * @param type Technology (a player-built one).
+ * @return The figures.
+ */
+GridPlantTypeFigures GridGetPlantTypeFigures(GridPlantType type)
+{
+	const GridPlantTypeInfo &info = GetGridPlantTypeInfo(type);
+	const int32_t year = TimerGameCalendar::year.base();
+	GridPlantTypeFigures f{};
+	f.available = GridIsPlantTypeAvailable(type);
+	f.build_cost = info.object == INVALID_OBJECT_TYPE ? Money{0} : GridGetStructureBuildCost(info.object);
+	f.fixed_om = info.object == INVALID_OBJECT_TYPE ? Money{0} : Money{FixToInt(GridPlantMonthlyMaintenance(info.object) * 12)};
+	f.efficiency = info.kind == GridPlantKind::Battery ? info.efficiency : GridPlantTypeEfficiency(type, year);
+	if (info.fuel != GridFuel::None && f.efficiency > 0) {
+		/* As GridPlantFuelCost and GridPlantBurnFuel, without the local discount near a mine or well. */
+		f.fuel = FixMul(GridFuelCostPerMWh(info.fuel, year, f.efficiency), GridMoneyUnit()) / GRID_PRICE_DEFLATOR;
+		f.variable_om = GridRunningPrice(GridPriceItem::ThermalVariableOM);
+	}
+	if (!GridPlantIsStorage(info.kind)) f.carbon = FixMul(GridPlantTypeCO2PerMWh(type), GridCarbonPrice());
+	f.load_factor = GridPlantTypeLoadFactor(type);
+	f.interest = _economy.interest_rate;
+
+	if (f.load_factor > 0 && info.capacity > 0) {
+		/* Capital recovery factor: the yearly payment of an annuity that repays the build cost. */
+		const double i = f.interest / 100.0;
+		const double crf = i > 0 ? i / (1.0 - std::pow(1.0 + i, -static_cast<double>(GRID_LCOE_LIFE_YEARS))) : 1.0 / GRID_LCOE_LIFE_YEARS;
+		const double per_year = static_cast<double>(f.build_cost) * crf + static_cast<double>(f.fixed_om);
+		const double mwh_per_year = info.capacity * 8760.0 * f.load_factor / 1000.0;
+		f.lcoe = static_cast<Fix>(per_year / mwh_per_year * FIX_ONE) + f.Running();
+	}
+	return f;
+}
+
+/**
+ * Short description of the siting rules of a technology, from its row of the plant table.
+ * @param type Technology.
+ * @return The text, e.g. "water within 4 tiles".
+ */
+std::string GridPlantTypeSitingSummary(GridPlantType type)
+{
+	const GridPlantTypeInfo &info = GetGridPlantTypeInfo(type);
+	std::vector<std::string> parts;
+	if (info.river_radius > 0) parts.push_back(GetString(STR_GRID_PLANT_SITE_RIVER, info.river_radius));
+	if (info.water_radius > 0) parts.push_back(GetString(STR_GRID_PLANT_SITE_WATER, info.water_radius));
+	if (info.head_radius > 0) parts.push_back(GetString(STR_GRID_PLANT_SITE_HEIGHT, info.head, info.head_radius));
+	if (info.town_opposition > 0) parts.push_back(GetString(STR_GRID_PLANT_SITE_TOWNS, info.town_opposition / 10));
+	if (parts.empty()) return GetString(STR_GRID_PLANT_SITE_ANYWHERE);
+	std::string text = parts[0];
+	for (size_t i = 1; i < parts.size(); i++) text = GetString(STR_GRID_PLANT_SITE_AND, text, parts[i]);
+	return text;
+}
+
+/**
+ * Money per MWh with two decimals, in the currency of the game (grid prices per MWh are a few pounds
+ * in a game started in 1950, which whole pounds would round away).
+ * @param money Money per MWh (fixed point).
+ * @return The text, e.g. "£2.55/MWh".
+ */
+std::string GridFormatMoneyPerMWh(Fix money)
+{
+	const CurrencySpec &spec = GetCurrency();
+	const int64_t hundredths = (money * spec.rate * 100 + (money >= 0 ? FIX_HALF : -FIX_HALF)) / FIX_ONE;
+	return GetString(STR_GRID_MONEY_PER_MWH, spec.symbol_pos.Test(CurrencySymbolPosition::Prefix) ? spec.prefix : std::string{},
+		hundredths, 2, spec.symbol_pos.Test(CurrencySymbolPosition::Suffix) ? spec.suffix : std::string{});
 }
 
 /**

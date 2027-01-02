@@ -1,0 +1,4 @@
+gtd_show closeall
+gtd_plantwindow ccgt
+screenshot no_con plant_structure
+schedule on-next-calendar-month scripts/shot3.scr

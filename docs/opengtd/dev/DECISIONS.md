@@ -939,3 +939,52 @@ ASSESSMENT_1 §4.6: towns never shrank.
 
 ## 84. OpenGFX 8.0
 The base graphics are OpenGFX 8.0 (released 2026-01-04) instead of 7.1. With 7.1 the main menu warned that 143 sprites expected by OpenTTD 16 were missing. Graphics do not affect the simulation, so saves and test hashes are unchanged.
+
+## 85. Plant picker, plant card and overview dashboard (round 2)
+- **Picker window instead of a text dropdown.** *Plant* (P) opens the *Power Stations* window: a
+  list (`WWT_MATRIX`, as the build-vehicle list; not OpenTTD's `PickerWindow`, which needs a NewGRF
+  feature, badges and collections and shows only small squares) with one row per technology: a
+  picture drawn like the map (base set building plus the procedural parts of the plant drawing
+  code, one zoom step out), name and MW, build cost, running cost per MWh, fixed O&M per year,
+  levelised cost with its load factor, CO2 per MWh and forced outage rate. Technologies not yet
+  available are greyed (checker) with their first year. A details panel shows the selected
+  technology with a larger picture, the running cost split into fuel, carbon and variable O&M,
+  the local fuel discount, outage and maintenance figures, the siting rules (built from the plant
+  table fields) and the levelised cost assumptions. Clicking an available row builds it with the
+  next click on the map (the toolbar stays the owner of the placement; closing the picker ends
+  the tool). While placing, the tile under the cursor is checked with `GridCheckPlantBuild`
+  (unlock year, water, river, height, towns; read only): the selection turns red where the plant
+  is refused and the status line of the picker says why (green when allowed).
+- **Figures from the game's tables** (`GridGetPlantTypeFigures`, read only): build cost
+  (`GridGetStructureBuildCost`, with the learning curve), fixed O&M (`GridPlantMonthlyMaintenance`
+  x 12), fuel per MWh at the market price with the efficiency of a new plant of the year
+  (`GridPlantTypeEfficiency`, now also used by `GridPlantEfficiency`, same results), the carbon
+  price of its direct CO2 and the variable O&M, as charged by the dispatch. The levelised cost
+  annualises the build cost at the company's loan interest over 25 years (the convention of the
+  cost table of BALANCE.md) and adds the fixed O&M over the energy of a typical year: load factor
+  coal 70 %, CCGT 60 %, wind 20.5 %, solar 16 % (BALANCE.md), oil 30 % (mid merit), OCGT 10 %
+  (peaks), hydro its daily water (50 %), nuclear its availability from the outage table (88 %).
+  Storage shows its cost per MWh released at one cycle a day (charging energy not included) and
+  its round trip efficiency instead. In 2020 at *Low* construction cost the values times 53 give
+  coal about 102, CCGT 58, wind 63 and solar 36 2020s pounds per MWh, as in BALANCE.md.
+- **One money format per MWh.** Per-MWh figures are a few pounds in a game started in 1950, so
+  whole pounds (`{CURRENCY_LONG}`) would round them away: `GridFormatMoneyPerMWh` shows two
+  decimals in the game's currency (rate, prefix and suffix), e.g. "£2.55/MWh". Build costs and
+  yearly O&M stay `{CURRENCY_LONG}`. The tariff line of the overview is left as it is (economy
+  work in parallel).
+- **Structure window of a plant**: a card above the text with the picture, the picker's lines of
+  its technology and the current status (running/idle output, charging and stored energy, forced
+  outage or planned maintenance with the days left). The text lines below are unchanged (the
+  console prints them for the tests).
+- **Overview dashboard**: four sections above the text, Supply (reliability, spare firm capacity,
+  units out), Money (result last month and this month, cash), Environment (CO2 last month and over
+  12 months against the current target) and Regulator (verdict, licence strikes x/12, most opposed
+  town), coloured with the thresholds of the key figure lines, each with a sparkline of the last
+  12 months (served share, result, CO2 intensity, blackout minutes). Clicking a section opens its
+  page of the statistics graph. The text below is `GridBuildOverviewLines` unchanged, grouped under
+  the same four headings: the builder reports the section of each line (optional argument), so
+  lines added by any sub-builder land in its section. The key figure lines themselves are shown as
+  the dashboard; the console output (`gtd_overview` and the tests) is unchanged.
+- **Test**: `gtd_plantwindow pickerlist` opens the picker and reports its rows
+  (`GTD_PICKER open=1 year=2020 rows=10 available=10`); the headless tests check 2020 (all ten)
+  and 1950 (six greyed).
