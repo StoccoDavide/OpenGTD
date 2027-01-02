@@ -779,6 +779,12 @@ enum class WindowClass : uint16_t {
 	 */
 	GridStatisticsGraph,
 
+	/**
+	 * OpenGTD requests, contracts and events; %Window numbers:
+	 *   - 0 = #GridContractsWidgets
+	 */
+	GridContracts,
+
 	Invalid = 0xFFFF, ///< Invalid window.
 };
 

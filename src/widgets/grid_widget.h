@@ -31,6 +31,18 @@ enum GridToolbarWidgets : WidgetID {
 	WID_GRT_UPGRADE_LINE, ///< Rebuild a span as the selected line type.
 	WID_GRT_INTERCONNECTOR, ///< Build or upgrade an interconnector at a substation near the map edge.
 	WID_GRT_PLANT, ///< Choose and build a power plant.
+	WID_GRT_CONTRACTS, ///< Open the requests, contracts and events.
+};
+
+enum GridContractsWidgets : WidgetID {
+	WID_GRC_CAPTION, ///< Caption.
+	WID_GRC_LEDGER, ///< Contracts line of the ledger and the state of the setting.
+	WID_GRC_DETAIL, ///< Terms of the selected request.
+	WID_GRC_PANEL, ///< List of the offers, contracts and events.
+	WID_GRC_SCROLLBAR, ///< Scrollbar of the list.
+	WID_GRC_ACCEPT, ///< Accept the selected offer.
+	WID_GRC_DECLINE, ///< Decline the selected offer.
+	WID_GRC_LOCATION, ///< Centre the view on the selected request.
 };
 
 /** Widgets of the #GridOverviewWindow class. */

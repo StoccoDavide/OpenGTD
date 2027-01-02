@@ -31,6 +31,7 @@
 #include "grid.h"
 #include "grid_cmd.h"
 #include "grid_console.h"
+#include "grid_events.h"
 #include "../network/network.h"
 #include "grid_sim.h"
 #include "grid_planner.h"
@@ -1042,4 +1043,5 @@ void GridRegisterConsoleCommands()
 	GridRegressRegisterConsoleCommands();
 	GridNewsRegisterConsoleCommands();
 	GridRulesRegisterConsoleCommands();
+	GridEventsRegisterConsoleCommands();
 }

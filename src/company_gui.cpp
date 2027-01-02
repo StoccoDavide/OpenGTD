@@ -60,6 +60,7 @@ static void ShowCompanyInfrastructure(CompanyID company);
 /** List of revenues (OpenGTD: only electricity sales earn money; the vehicle revenue rows are hidden). */
 static const std::initializer_list<ExpensesType> _expenses_list_revenue = {
 	ExpensesType::TrainRevenue,
+	ExpensesType::RoadVehRevenue,
 };
 
 /** List of operating expenses. */

@@ -36,6 +36,7 @@
 #include "grid_flow.h"
 #include "grid_dynamics.h"
 #include "grid_sim.h"
+#include "grid_events.h"
 #include "grid_gui.h"
 #include "grid_line_types.h"
 #include "grid_interconnector.h"
@@ -70,7 +71,7 @@ static const uint16_t _grid_solar_curve[GRID_HOURS_PER_DAY] = {
  */
 Fix GridDemandCurve(uint hour)
 {
-	return GridDemandCurveNow(hour);
+	return GridEventsAdjustDemand(GridDemandCurveNow(hour));
 }
 
 /**
@@ -1351,6 +1352,7 @@ static void GridOnMonth()
 	GridOnMonthSociety();
 	GridOnMonthIndustries();
 	GridNewsOnMonth();
+	GridEventsOnMonth();
 	InvalidateWindowClassesData(WindowClass::GridOverview);
 	InvalidateWindowClassesData(WindowClass::GridStatisticsGraph);
 }

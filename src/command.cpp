@@ -58,6 +58,7 @@
 #include "grid/grid_cmd.h"
 #include "grid/grid_planner_cmd.h"
 #include "grid/grid_interconnector.h"
+#include "grid/grid_events.h"
 #include "misc/endian_buffer.hpp"
 #include "string_func.h"
 
